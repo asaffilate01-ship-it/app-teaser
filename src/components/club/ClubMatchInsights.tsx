@@ -3,7 +3,7 @@ import { WagonWheelField } from "@/components/WagonWheelField";
 import type { WheelBall } from "@/lib/wagon-geometry";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, MapPin, Trophy, Target, Activity, Users } from "lucide-react";
+import { CalendarDays, MapPin, Trophy, Target, Activity, Users, RefreshCw } from "lucide-react";
 import { TeamCrest } from "@/components/scorer/Broadcast";
 import type { MatchRecord, PlatformDashboardData } from "@/lib/platform-cloud";
 import { loadMatchInsights, type InsightInnings } from "@/lib/match-insights-cloud";
@@ -233,6 +233,8 @@ function InsightsBoard({
     queryKey: ["match-insights", match.id],
     queryFn: () => loadMatchInsights(match.id),
     refetchInterval: isLive ? 15_000 : false,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
   });
   const innings = query.data ?? [];
   const [inningsId, setInningsId] = useState<string | null>(null);
@@ -265,14 +267,13 @@ function InsightsBoard({
             </select>
           )}
           {innings.length > 1 && (
-            <div className="insights-toggle" role="tablist" aria-label="Innings">
+            <div className="insights-toggle flex-wrap" role="group" aria-label="Choose innings">
               {innings.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={current?.id === item.id}
-                  className={current?.id === item.id ? "is-active" : ""}
+                  aria-pressed={current?.id === item.id}
+                  className={`min-h-11 ${current?.id === item.id ? "is-active" : ""}`}
                   onClick={() => setInningsId(item.id)}
                 >
                   {teamInitials(teamName(data, item.battingTeamId))} innings
@@ -282,11 +283,55 @@ function InsightsBoard({
           )}
         </div>
       </div>
-      {query.isError ? (
+      <div className="broadcast-panel flex flex-wrap items-center justify-between gap-3 p-3">
+        <div className="min-w-0 space-y-1 text-xs">
+          <p role="status" className="font-semibold">
+            {query.isPaused
+              ? "Offline — refresh paused"
+              : query.isError
+                ? "Refresh failed"
+                : query.isFetching
+                  ? "Refreshing match insights…"
+                  : query.data
+                    ? "Match insights loaded"
+                    : "Waiting for match insights"}
+          </p>
+          {query.dataUpdatedAt > 0 && (
+            <p className="insights-muted">
+              Last successful fetch:{" "}
+              {new Date(query.dataUpdatedAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })}
+              {" · "}
+              {isLive ? "Auto-refresh every 15 seconds when visible" : "Completed match"}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className="action-secondary min-h-11 shrink-0"
+          disabled={query.isFetching || query.isPaused}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh insights
+        </button>
+      </div>
+      {query.data && (query.isError || query.isPaused) && (
+        <p className="broadcast-panel p-3 text-sm" role="status">
+          Showing the last successfully loaded figures. They may be out of date.
+        </p>
+      )}
+      {query.isError && !query.data ? (
         <div className="broadcast-panel insights-empty" role="alert">
           <p className="text-sm">
-            Match insights could not be loaded. They'll retry automatically.
+            Match insights could not be loaded. Use Refresh insights to try again.
           </p>
+        </div>
+      ) : query.isPending && query.isPaused ? (
+        <div className="broadcast-panel insights-empty" role="status">
+          <p className="text-sm">Connect to the internet to load match insights.</p>
         </div>
       ) : query.isPending ? (
         <div className="grid gap-4 lg:grid-cols-5" aria-busy="true">
