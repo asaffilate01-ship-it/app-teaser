@@ -1185,6 +1185,7 @@ function LiveMatch({
   const syncLabel = syncChipLabel({
     status: cloudSync.status,
     pending: cloudSync.pendingCount,
+    queueUnreadable: cloudSync.queueUnreadable,
     online: typeof navigator === "undefined" ? true : navigator.onLine,
   });
   const saveAndSync = (
