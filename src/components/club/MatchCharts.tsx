@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { PlayerComparison } from "@/components/club/PlayerComparison";
 import { manhattan, partnerships, worm, type InsightInningsData } from "@/lib/match-insights";
 import { teamInitials } from "@/lib/match-broadcast";
 
-type ChartKind = "manhattan" | "worm" | "partnerships";
+type ChartKind = "manhattan" | "worm" | "partnerships" | "comparison";
 
 const SERIES = ["series-a", "series-b", "series-c", "series-d"] as const;
 
@@ -34,20 +35,20 @@ export function MatchCharts({
     <article className="broadcast-panel" aria-label="More charts">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="panel-kicker">More charts</h3>
-        <div className="insights-toggle" role="tablist" aria-label="Chart type">
+        <div className="insights-toggle flex-wrap" role="group" aria-label="Chart type">
           {(
             [
               ["manhattan", "Manhattan"],
               ["worm", "Worm"],
               ["partnerships", "Partnerships"],
+              ["comparison", "Compare players"],
             ] as const
           ).map(([value, label]) => (
             <button
               key={value}
               type="button"
-              role="tab"
-              aria-selected={kind === value}
-              className={kind === value ? "is-active" : ""}
+              aria-pressed={kind === value}
+              className={`min-h-11 ${kind === value ? "is-active" : ""}`}
               onClick={() => setKind(value)}
             >
               {label}
@@ -55,7 +56,7 @@ export function MatchCharts({
           ))}
         </div>
       </div>
-      {kind !== "partnerships" && withBalls.length > 0 && (
+      {(kind === "manhattan" || kind === "worm") && withBalls.length > 0 && (
         <div className="insights-legend mt-3">
           {labels.map((label, index) => (
             <span key={withBalls[index]!.id}>
@@ -73,6 +74,13 @@ export function MatchCharts({
         {kind === "manhattan" && <ManhattanChart innings={withBalls} ballsPerOver={ballsPerOver} />}
         {kind === "worm" && (
           <WormChart innings={withBalls} ballsPerOver={ballsPerOver} maxOvers={maxOvers} />
+        )}
+        {kind === "comparison" && (
+          <PlayerComparison
+            innings={innings}
+            ballsPerOver={ballsPerOver}
+            playerName={playerName}
+          />
         )}
         {kind === "partnerships" && (
           <PartnershipList innings={innings} playerName={playerName} teamName={teamName} />
