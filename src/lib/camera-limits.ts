@@ -15,3 +15,21 @@ export function directorGridClass(count: number): string {
   if (count <= 9) return "grid-cols-2 lg:grid-cols-3";
   return "grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
 }
+
+/** Keep focus and comparison angles valid when devices are removed or reordered. */
+export function directorVisibleDevices<T extends { id: string }>(
+  devices: readonly T[],
+  view: "one" | "two" | "four",
+  focus: string | null,
+  secondary: string | null,
+): T[] {
+  const available = [...new Map(devices.map((device) => [device.id, device])).values()];
+  if (view === "four") return available.slice(0, MAX_CAMERA_PHONES);
+  const first = available.find((device) => device.id === focus) ?? available[0];
+  if (!first) return [];
+  if (view === "one") return [first];
+  const second =
+    available.find((device) => device.id === secondary && device.id !== first.id) ??
+    available.find((device) => device.id !== first.id);
+  return second ? [first, second] : [first];
+}
