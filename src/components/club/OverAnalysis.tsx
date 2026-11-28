@@ -52,7 +52,11 @@ export function OverAnalysis({
               <tr className="border-b border-border">
                 {["Over", "Legal balls", "Runs", "Wkts", "Score", "Overs", "Run rate"].map(
                   (label) => (
-                    <th key={label} scope="col" className="whitespace-nowrap px-2 py-3 font-semibold">
+                    <th
+                      key={label}
+                      scope="col"
+                      className="whitespace-nowrap px-2 py-3 font-semibold"
+                    >
                       {label}
                     </th>
                   ),
