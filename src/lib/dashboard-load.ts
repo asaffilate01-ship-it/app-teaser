@@ -58,3 +58,38 @@ export function requireDashboardCount(result: {
     throw new Error("An exact workspace count could not be verified.");
   return result.count;
 }
+
+/** Verify that paged analytics did not silently lose rows or return duplicates.
+ * The caller supplies a stable, unique order and an exact count on every page.
+ * Counts changing mid-fetch require a retry rather than publishing partial figures.
+ */
+export async function collectVerifiedDashboardPages<T extends { id: string }>(
+  load: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
+    data: T[] | null;
+    error: { message: string } | null;
+    count: number | null;
+  }>,
+): Promise<T[]> {
+  let expected: number | null = null;
+  const seen = new Set<string>();
+  const records = await collectDashboardPages(async (from, to) => {
+    const result = await load(from, to);
+    const count = requireDashboardCount(result);
+    if (expected !== null && count !== expected)
+      throw new Error("Match records changed during loading. Refresh the analysis.");
+    expected = count;
+    if (!Array.isArray(result.data)) throw new Error("Match records could not be loaded.");
+    for (const row of result.data) {
+      if (!row.id || seen.has(row.id))
+        throw new Error("Duplicate or invalid match record. Refresh the analysis.");
+      seen.add(row.id);
+    }
+    return result.data;
+  });
+  if (records.length !== expected)
+    throw new Error("Match records are incomplete. Refresh the analysis.");
+  return records;
+}
