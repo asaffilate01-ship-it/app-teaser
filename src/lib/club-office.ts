@@ -170,6 +170,7 @@ export function selectionWarnings(
 export type BookingStatus = "requested" | "confirmed" | "declined" | "cancelled";
 
 export function seatsLeft(seats: number, bookings: { status: BookingStatus }[]): number {
+  if (!Number.isSafeInteger(seats) || seats < 0) return 0;
   return Math.max(
     0,
     seats - bookings.filter((b) => b.status === "requested" || b.status === "confirmed").length,
@@ -185,7 +186,7 @@ export function rideBlocker(input: {
   rideCancelled: boolean;
 }): string | null {
   if (input.rideCancelled) return "This ride was cancelled.";
-  if (input.seatsLeft <= 0) return "This car is full.";
+  if (!Number.isSafeInteger(input.seatsLeft) || input.seatsLeft <= 0) return "This car is full.";
   if (input.isJunior && !input.driverApproved)
     return "Junior players can only travel with a driver approved by the safeguarding officer.";
   if (input.isJunior && !input.guardianConsent) return "A parent or guardian must agree first.";
@@ -218,10 +219,12 @@ export function availableToLend(
   stock: number,
   loans: { quantity: number; returnedAt: string | null }[],
 ): number {
-  return Math.max(
-    0,
-    stock - loans.filter((loan) => !loan.returnedAt).reduce((sum, loan) => sum + loan.quantity, 0),
-  );
+  if (!Number.isSafeInteger(stock) || stock < 0) return 0;
+  const active = loans.filter((loan) => !loan.returnedAt);
+  if (active.some((loan) => !Number.isSafeInteger(loan.quantity) || loan.quantity <= 0)) return 0;
+  const borrowed = active.reduce((sum, loan) => sum + loan.quantity, 0);
+  if (!Number.isSafeInteger(borrowed)) return 0;
+  return Math.max(0, stock - borrowed);
 }
 
 export const officeAreas = [

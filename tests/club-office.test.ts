@@ -267,3 +267,23 @@ test("calendar export folds UTF-8 lines and prevents injected properties", () =>
   assert.ok(unfolded.includes("DESCRIPTION:First\\nATTENDEE:unexpected"));
   assert.ok(!unfolded.includes("\r\nATTENDEE:"));
 });
+
+test("travel and equipment capacity fail closed on invalid counts", () => {
+  for (const count of [-1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(seatsLeft(count, []), 0);
+    assert.equal(availableToLend(count, []), 0);
+    assert.equal(
+      rideBlocker({
+        isJunior: false,
+        driverApproved: true,
+        guardianConsent: true,
+        seatsLeft: count,
+        rideCancelled: false,
+      }),
+      "This car is full.",
+    );
+    assert.equal(availableToLend(5, [{ quantity: count, returnedAt: null }]), 0);
+  }
+  assert.equal(availableToLend(5, [{ quantity: 2, returnedAt: null }]), 3);
+  assert.equal(seatsLeft(4, [{ status: "confirmed" }, { status: "cancelled" }]), 3);
+});
