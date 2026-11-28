@@ -30,12 +30,7 @@ export function PlayerComparison({
         }))
       : bowlingComparison(innings.balls, ballsPerOver).map((line) => ({
           id: line.playerId,
-          values: [
-            String(line.wickets),
-            String(line.runs),
-            line.overs,
-            rate(line.economy),
-          ],
+          values: [String(line.wickets), String(line.runs), line.overs, rate(line.economy)],
         }));
   const metrics =
     mode === "batting"
@@ -92,29 +87,31 @@ function ComparisonTable({
       </p>
     );
   }
+  const selectors = [
+    ["First player", left.id, setFirst],
+    ["Second player", right.id, setSecond],
+  ] as const;
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        {([["First player", left.id, setFirst], ["Second player", right.id, setSecond]] as const).map(
-          ([label, selected, choose]) => (
-            <label key={label} className="block min-w-0">
-              <span className="office-label">{label}</span>
-              <select
-                className="scorer-input min-h-11 w-full"
-                value={selected}
-                onChange={(event) => choose(event.target.value)}
-              >
-                {entries
-                  .filter((entry) => label === "First player" || entry.id !== left.id)
-                  .map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {playerName(entry.id)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          ),
-        )}
+        {selectors.map(([label, selected, choose]) => (
+          <label key={label} className="block min-w-0">
+            <span className="office-label">{label}</span>
+            <select
+              className="scorer-input min-h-11 w-full"
+              value={selected}
+              onChange={(event) => choose(event.target.value)}
+            >
+              {entries
+                .filter((entry) => label === "First player" || entry.id !== left.id)
+                .map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {playerName(entry.id)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        ))}
       </div>
       <table className="w-full table-fixed text-left text-sm tabular-nums">
         <caption className="sr-only">Selected player comparison</caption>
