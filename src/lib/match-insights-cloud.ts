@@ -1,4 +1,5 @@
 import { getCloudClient } from "@/lib/cloud";
+import { appendDashboardGroup, collectVerifiedDashboardPages } from "./dashboard-load.ts";
 import type { DismissalType, FieldZone } from "@/lib/cricket";
 import type { InsightBall, InsightInningsData } from "@/lib/match-insights";
 
@@ -12,26 +13,34 @@ const count = (value: unknown) => {
 /** Loads every confirmed ball of a match the signed-in member can view, grouped by innings. */
 export async function loadMatchInsights(matchId: string): Promise<InsightInnings[]> {
   const client = getCloudClient();
-  const [inningsResult, deliveriesResult] = await Promise.all([
-    client
-      .from("innings")
-      .select("id,innings_number,batting_team_id,bowling_team_id,target")
-      .eq("match_id", matchId)
-      .order("innings_number"),
-    client
-      .from("deliveries")
-      .select(
-        "innings_id,sequence,over_number,legal_ball,batter_runs,extras,striker_id,non_striker_id,bowler_id,fielding_zone,dismissal",
-      )
-      .eq("match_id", matchId)
-      .is("superseded_by", null)
-      .is("voided_by_event_id", null)
-      .order("sequence"),
+  const [inningsRows, deliveryRows] = await Promise.all([
+    collectVerifiedDashboardPages((from, to) =>
+      client
+        .from("innings")
+        .select("id,innings_number,batting_team_id,bowling_team_id,target", { count: "exact" })
+        .eq("match_id", matchId)
+        .order("innings_number")
+        .order("id")
+        .range(from, to),
+    ),
+    collectVerifiedDashboardPages((from, to) =>
+      client
+        .from("deliveries")
+        .select(
+          "id,innings_id,sequence,over_number,legal_ball,batter_runs,extras,striker_id,non_striker_id,bowler_id,fielding_zone,dismissal",
+          { count: "exact" },
+        )
+        .eq("match_id", matchId)
+        .is("superseded_by", null)
+        .is("voided_by_event_id", null)
+        .order("sequence")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  if (inningsResult.error) throw new Error(inningsResult.error.message);
-  if (deliveriesResult.error) throw new Error(deliveriesResult.error.message);
   const ballsByInnings = new Map<string, InsightBall[]>();
-  for (const row of (deliveriesResult.data ?? []) as Record<string, unknown>[]) {
+  const inningsIds = new Set(inningsRows.map((row) => row.id));
+  for (const row of deliveryRows as Record<string, unknown>[]) {
     const extras = (row["extras"] ?? {}) as Record<string, unknown>;
     const dismissal = row["dismissal"] as { type?: DismissalType; batterId?: string } | null;
     const ball: InsightBall = {
@@ -51,9 +60,11 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
       dismissalType: dismissal?.type ?? null,
     };
     const key = String(row["innings_id"]);
-    ballsByInnings.set(key, [...(ballsByInnings.get(key) ?? []), ball]);
+    if (!inningsIds.has(key))
+      throw new Error("Match innings changed during loading. Refresh the analysis.");
+    appendDashboardGroup(ballsByInnings, key, ball);
   }
-  return ((inningsResult.data ?? []) as Record<string, unknown>[]).map((row) => ({
+  return (inningsRows as Record<string, unknown>[]).map((row) => ({
     id: String(row["id"]),
     number: Number(row["innings_number"]),
     battingTeamId: String(row["batting_team_id"]),
