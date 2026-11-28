@@ -173,3 +173,30 @@ test("partnerships split at each wicket, include extras and credit each batter's
     unbroken: true,
   });
 });
+
+test("penalty extras count towards the team score but not the bowler's conceded runs", () => {
+  const balls = [
+    ball(0, { batterRuns: 1, nonStrikerId: "b" }),
+    ball(0, { penalty: 5, nonStrikerId: "b", legal: false }),
+  ];
+  assert.equal(overProgression(balls).at(-1)?.totalRuns, 6);
+  assert.equal(worm(balls).at(-1)?.total, 6);
+  assert.equal(manhattan([balls])[0]?.innings[0]?.runs, 6);
+  assert.equal(partnerships(balls)[0]?.runs, 6);
+  assert.equal(topBowlers(balls)[0]?.runs, 1);
+  assert.equal(topBatters(balls)[0]?.runs, 1);
+});
+
+test("a non-striker run-out marks the dismissed batter, not the striker", () => {
+  const lines = topBatters([
+    ball(0, {
+      strikerId: "a",
+      nonStrikerId: "b",
+      dismissalType: "run-out",
+      dismissedId: "b",
+    }),
+  ]);
+  assert.equal(lines.find((line) => line.playerId === "a")?.out, false);
+  assert.equal(lines.find((line) => line.playerId === "b")?.out, true);
+  assert.equal(lines.find((line) => line.playerId === "b")?.balls, 0);
+});
