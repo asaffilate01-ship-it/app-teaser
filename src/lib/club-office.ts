@@ -197,17 +197,37 @@ export interface TimeSlot {
   endsAt: string;
 }
 
+/** Require a real ISO calendar instant with an explicit timezone; never infer device-local time. */
+function bookingInstant(value: string | null): number | null {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/i.test(value)
+  ) return null;
+  const instant = Date.parse(value);
+  const day = value.slice(0, 10);
+  const midnight = Date.parse(day + "T00:00:00Z");
+  if (
+    !Number.isFinite(instant) ||
+    !Number.isFinite(midnight) ||
+    new Date(midnight).toISOString().slice(0, 10) !== day
+  ) return null;
+  return instant;
+}
+
 export function validBookingWindow(startsAt: string | null, endsAt: string | null): boolean {
-  if (!startsAt || !endsAt) return false;
-  const start = Date.parse(startsAt);
-  const end = Date.parse(endsAt);
-  return Number.isFinite(start) && Number.isFinite(end) && start < end;
+  const start = bookingInstant(startsAt);
+  const end = bookingInstant(endsAt);
+  return start !== null && end !== null && start < end;
 }
 
 export function overlaps(a: TimeSlot, b: TimeSlot): boolean {
-  if (!validBookingWindow(a.startsAt, a.endsAt) || !validBookingWindow(b.startsAt, b.endsAt))
-    return false;
-  return new Date(a.startsAt) < new Date(b.endsAt) && new Date(b.startsAt) < new Date(a.endsAt);
+  const aStart = bookingInstant(a.startsAt);
+  const aEnd = bookingInstant(a.endsAt);
+  const bStart = bookingInstant(b.startsAt);
+  const bEnd = bookingInstant(b.endsAt);
+  if (aStart === null || aEnd === null || bStart === null || bEnd === null) return false;
+  if (aStart >= aEnd || bStart >= bEnd) return false;
+  return aStart < bEnd && bStart < aEnd;
 }
 
 export function clashes<T extends TimeSlot>(candidate: TimeSlot, taken: T[]): T[] {
