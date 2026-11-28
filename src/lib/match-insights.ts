@@ -17,6 +17,7 @@ export interface InsightBall {
   noBall: number;
   bye: number;
   legBye: number;
+  penalty?: number;
   strikerId: string;
   bowlerId: string;
   fieldZone: FieldZone;
@@ -38,7 +39,7 @@ export interface OverPoint {
 }
 
 export const ballTotal = (ball: InsightBall) =>
-  ball.batterRuns + ball.wide + ball.noBall + ball.bye + ball.legBye;
+  ball.batterRuns + ball.wide + ball.noBall + ball.bye + ball.legBye + (ball.penalty ?? 0);
 
 /** Runs, wickets and running run rate for each over that has at least one ball. */
 export function overProgression(balls: InsightBall[], ballsPerOver = 6): OverPoint[] {
@@ -113,21 +114,22 @@ export interface BatterLine {
 /** Highest run scorers; ties go to the batter who faced fewer balls. Wides are not balls faced. */
 export function topBatters(balls: InsightBall[], limit = 3): BatterLine[] {
   const lines = new Map<string, BatterLine>();
+  const getLine = (playerId: string): BatterLine => {
+    const existing = lines.get(playerId);
+    if (existing) return existing;
+    const line = { playerId, runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+    lines.set(playerId, line);
+    return line;
+  };
   for (const ball of balls) {
-    const line = lines.get(ball.strikerId) ?? {
-      playerId: ball.strikerId,
-      runs: 0,
-      balls: 0,
-      fours: 0,
-      sixes: 0,
-      out: false,
-    };
+    const line = getLine(ball.strikerId);
     line.runs += ball.batterRuns;
     if (ball.wide === 0) line.balls += 1;
     if (ball.batterRuns === 4) line.fours += 1;
     if (ball.batterRuns === 6) line.sixes += 1;
-    if (ball.dismissalType) line.out = true;
-    lines.set(ball.strikerId, line);
+    if (ball.dismissalType) {
+      getLine(ball.dismissedId ?? ball.strikerId).out = true;
+    }
   }
   return [...lines.values()].sort((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, limit);
 }
@@ -207,6 +209,7 @@ export function insightsFromMatch(match: CricketMatch): InsightInningsData[] {
         noBall: ball.extras.noBall,
         bye: ball.extras.bye,
         legBye: ball.extras.legBye,
+        penalty: ball.extras.penalty,
         strikerId: ball.strikerId,
         nonStrikerId: ball.nonStrikerId,
         bowlerId: ball.bowlerId,
