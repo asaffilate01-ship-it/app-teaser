@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Banknote } from "lucide-react";
+import { Banknote, Download } from "lucide-react";
+import { feeReportCsv, filterFeeReport, type FeeReportFilter } from "@/lib/fee-report";
+import { downloadCsv } from "@/lib/stats-export";
 import { can } from "@/lib/platform";
 import {
   currencyDigits,
@@ -7,6 +9,7 @@ import {
   feeTotals,
   formatMoney,
   isOverdue,
+  localPaymentDay,
   maxPayment,
   toMinor,
   type ChargeLike,
@@ -57,7 +60,7 @@ function asCharge(charge: FeeCharge): ChargeLike {
   };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localPaymentDay;
 
 function statusPill(charge: FeeCharge) {
   if (charge.status === "paid") return <Pill tone="good">Paid</Pill>;
@@ -378,41 +381,85 @@ function Schedules({ data, club, act }: OfficeProps) {
 }
 
 function Charges({ data, club, organisationId, act }: OfficeProps) {
-  const [filter, setFilter] = useState<"owed" | "all">("owed");
+  const [filter, setFilter] = useState<FeeReportFilter>("owed");
+  const [search, setSearch] = useState("");
+  const [currency, setCurrency] = useState("");
   const [paying, setPaying] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
   const [reference, setReference] = useState("");
-  const rows = data.charges.filter(
-    (charge) => filter === "all" || charge.status === "due" || charge.status === "part_paid",
-  );
+  const reportRows = data.charges.map((charge) => ({
+    ...asCharge(charge),
+    id: charge.id,
+    playerName: nameOfPlayer(club, charge.player_id),
+    description: charge.description,
+  }));
+  const filtered = filterFeeReport(reportRows, filter, currency, search, today());
+  const ids = new Set(filtered.map((row) => row.id));
+  const rows = data.charges.filter((charge) => ids.has(charge.id));
+  const reportCurrencies = [...new Set(reportRows.map((row) => row.currency))].sort();
   return (
     <OfficeCard
-      title="Who owes what"
-      description="Every payment is logged with who recorded it."
+      title="Fee register"
+      description="Review loaded charges and payments. Each payment is logged with who recorded it."
       action={
-        <span className="flex gap-1">
-          <button
-            type="button"
-            className="office-choice"
-            aria-pressed={filter === "owed"}
-            onClick={() => setFilter("owed")}
-          >
-            Still owed
-          </button>
-          <button
-            type="button"
-            className="office-choice"
-            aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
-          >
-            All
-          </button>
-        </span>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={!filtered.length}
+          onClick={() => downloadCsv(`criclume-fees-${today()}.csv`, feeReportCsv(filtered))}
+        >
+          <Download className="size-4" aria-hidden="true" /> Export filtered CSV
+        </button>
       }
     >
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        <OfficeField label="Find a player or fee">
+          <input
+            type="search"
+            className="scorer-input min-h-11"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search fee register"
+          />
+        </OfficeField>
+        <OfficeField label="Payment status">
+          <select
+            className="scorer-input min-h-11"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as FeeReportFilter)}
+          >
+            <option value="owed">Still owed</option>
+            <option value="overdue">Overdue</option>
+            <option value="paid">Paid</option>
+            <option value="waived">Waived</option>
+            <option value="all">All statuses</option>
+          </select>
+        </OfficeField>
+        <OfficeField label="Currency">
+          <select
+            className="scorer-input min-h-11"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+          >
+            <option value="">All currencies</option>
+            {reportCurrencies.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </OfficeField>
+      </div>
+      <p className="office-meta mb-3" role="status">
+        Showing {rows.length} of {reportRows.length} loaded charges.
+      </p>
+      <p className="office-meta mb-3">
+        Exports contain member financial information. Keep them private. This is a filtered
+        register of loaded records, not a certified full ledger.
+      </p>
       {rows.length === 0 ? (
-        <Empty>{filter === "owed" ? "Everyone is paid up." : "No charges yet."}</Empty>
+        <Empty>No loaded charges match these filters.</Empty>
       ) : (
         <div className="space-y-2">
           {rows.map((charge) => {
