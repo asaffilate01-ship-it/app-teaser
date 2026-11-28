@@ -42,6 +42,7 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
       noBall: count(extras["noBall"]),
       bye: count(extras["bye"]),
       legBye: count(extras["legBye"]),
+      penalty: count(extras["penalty"]),
       strikerId: String(row["striker_id"]),
       nonStrikerId: row["non_striker_id"] ? String(row["non_striker_id"]) : undefined,
       dismissedId: dismissal?.batterId,
