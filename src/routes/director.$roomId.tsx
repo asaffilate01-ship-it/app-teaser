@@ -17,7 +17,7 @@ import { CameraReplayLibrary } from "@/components/CameraReplayLibrary";
 import { CameraCommandConfirmations } from "@/components/CameraCommandConfirmations";
 import { CameraCloudRecordingPanel } from "@/components/CameraCloudRecordingPanel";
 import { Cloud } from "lucide-react";
-import { directorGridClass, MAX_CAMERA_PHONES } from "@/lib/camera-limits";
+import { directorGridClass, directorVisibleDevices } from "@/lib/camera-limits";
 import { freshCameraPresence } from "@/lib/camera-command-receipts";
 import { getCloudClient, isCloudConfigured, type CameraPresence } from "@/lib/cloud";
 import {
@@ -97,6 +97,7 @@ function ScopedCameraDirector({
   }, []);
   const [view, setView] = useState<ViewMode>("four");
   const [focus, setFocus] = useState<string | null>(null);
+  const [secondary, setSecondary] = useState<string | null>(null);
   const [soundDevice, setSoundDevice] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [cloudRecordingOpen, setCloudRecordingOpen] = useState(false);
@@ -350,10 +351,7 @@ function ScopedCameraDirector({
   const currentPresence = (deviceId: string) =>
     freshCameraPresence(presence[deviceId], deviceId, presenceNow);
   const recordingCount = devices.filter((device) => currentPresence(device.id)?.recording).length;
-  const displayed =
-    view === "one"
-      ? devices.filter((device) => device.id === (focus ?? devices[0]?.id))
-      : devices.slice(0, view === "two" ? 2 : MAX_CAMERA_PHONES);
+  const displayed = directorVisibleDevices(devices, view, focus, secondary);
 
   return (
     <main
@@ -397,7 +395,7 @@ function ScopedCameraDirector({
                 type="button"
                 onClick={() => setView(mode)}
                 aria-pressed={view === mode}
-                className={view === mode ? "is-active" : ""}
+                className={`min-h-11 ${view === mode ? "is-active" : ""}`}
               >
                 {mode === "one" ? "Focus" : mode === "two" ? "2 cameras" : "Grid"}
               </button>
@@ -434,6 +432,53 @@ function ScopedCameraDirector({
           </p>
         )}
 
+        {view !== "four" && displayed.length > 0 && (
+          <div className="broadcast-panel mt-4 grid gap-3 p-3 sm:grid-cols-2">
+            <label className="block min-w-0">
+              <span className="office-label">Primary camera</span>
+              <select
+                className="scorer-input min-h-11 w-full"
+                value={displayed[0]!.id}
+                onChange={(event) => setFocus(event.target.value)}
+              >
+                {devices.map((device) => (
+                  <option key={device.id} value={device.id}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {view === "two" && displayed[1] && (
+              <label className="block min-w-0">
+                <span className="office-label">Second camera</span>
+                <select
+                  className="scorer-input min-h-11 w-full"
+                  value={displayed[1].id}
+                  onChange={(event) => setSecondary(event.target.value)}
+                >
+                  {devices
+                    .filter((device) => device.id !== displayed[0]!.id)
+                    .map((device) => (
+                      <option key={device.id} value={device.id}>
+                        {device.label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {devices.length === 0 && (
+          <p className="broadcast-panel mt-4 p-4 text-sm" role="status">
+            No paired cameras are available. Pair a phone in the club workspace, then refresh
+            devices.
+          </p>
+        )}
+        {view === "two" && displayed.length === 1 && (
+          <p className="scoreboard-muted mt-3 text-sm" role="status">
+            Pair another camera to use the two-angle view.
+          </p>
+        )}
         <CameraCommandConfirmations
           roomId={roomId}
           devices={devices}
@@ -511,6 +556,7 @@ function ScopedCameraDirector({
                     <button
                       onClick={() => setSoundDevice(soundDevice === device.id ? null : device.id)}
                       className="action-secondary min-h-9 text-xs"
+                      aria-pressed={soundDevice === device.id}
                       aria-label={
                         soundDevice === device.id ? "Mute this camera" : "Unmute this camera"
                       }
