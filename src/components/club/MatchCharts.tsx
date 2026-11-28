@@ -76,11 +76,7 @@ export function MatchCharts({
           <WormChart innings={withBalls} ballsPerOver={ballsPerOver} maxOvers={maxOvers} />
         )}
         {kind === "comparison" && (
-          <PlayerComparison
-            innings={innings}
-            ballsPerOver={ballsPerOver}
-            playerName={playerName}
-          />
+          <PlayerComparison innings={innings} ballsPerOver={ballsPerOver} playerName={playerName} />
         )}
         {kind === "partnerships" && (
           <PartnershipList innings={innings} playerName={playerName} teamName={teamName} />
