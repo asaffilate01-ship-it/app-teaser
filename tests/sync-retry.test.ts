@@ -25,3 +25,15 @@ test("sync chip says plainly what is saved and what is waiting", () => {
     "Retrying · 2 changes to send",
   );
 });
+
+test("unreadable scoring queues never claim all changes were sent", () => {
+  for (const status of ["synced", "offline", "error", "connecting", "conflict"]) {
+    assert.equal(syncChipLabel({ status, pending: 0, online: true, queueUnreadable: true }), "Queue needs recovery");
+  }
+});
+
+test("invalid queue counts never imply successful sync", () => {
+  for (const pending of [-1, NaN, Infinity, 0.5]) {
+    assert.equal(syncChipLabel({ status: "synced", pending, online: true }), "Sync status unknown");
+  }
+});
