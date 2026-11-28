@@ -4,6 +4,7 @@ import {
   appendDashboardGroup,
   collectDashboardPages,
   collectDashboardRows,
+  collectVerifiedDashboardPages,
   dashboardIdBatchSize,
   dashboardMaxPages,
   dashboardPageSize,
@@ -88,5 +89,59 @@ test("missing, invalid or failed exact counts are not treated as zero", () => {
   assert.throws(
     () => requireDashboardCount({ count: 0, error: { message: "Access denied" } }),
     /Access denied/,
+  );
+});
+
+test("verified analytics loads every delivery past the default REST cap", async () => {
+  const source = Array.from({ length: 1201 }, (_, index) => ({ id: String(index) }));
+  const result = await collectVerifiedDashboardPages(async (from, to) => ({
+    data: source.slice(from, to + 1),
+    error: null,
+    count: source.length,
+  }));
+  assert.deepEqual(result, source);
+});
+
+test("verified analytics rejects a partial response rather than publishing incomplete figures", async () => {
+  await assert.rejects(
+    collectVerifiedDashboardPages(async () => ({
+      data: [{ id: "first" }],
+      error: null,
+      count: 2,
+    })),
+    /incomplete/,
+  );
+});
+
+test("verified analytics rejects duplicate records and changing counts", async () => {
+  const firstPage = Array.from({ length: dashboardPageSize }, (_, index) => ({
+    id: String(index),
+  }));
+  await assert.rejects(
+    collectVerifiedDashboardPages(async (from) => ({
+      data: from === 0 ? firstPage : [{ id: "0" }],
+      error: null,
+      count: dashboardPageSize + 1,
+    })),
+    /Duplicate/,
+  );
+  await assert.rejects(
+    collectVerifiedDashboardPages(async (from) => ({
+      data: from === 0 ? firstPage : [{ id: "last" }],
+      error: null,
+      count: dashboardPageSize + (from === 0 ? 1 : 2),
+    })),
+    /changed during loading/,
+  );
+});
+
+test("verified analytics distinguishes empty results from unavailable counts", async () => {
+  assert.deepEqual(
+    await collectVerifiedDashboardPages(async () => ({ data: [], error: null, count: 0 })),
+    [],
+  );
+  await assert.rejects(
+    collectVerifiedDashboardPages(async () => ({ data: [], error: null, count: null })),
+    /exact workspace count/,
   );
 });
