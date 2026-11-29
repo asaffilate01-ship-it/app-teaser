@@ -381,7 +381,7 @@ function PlatformWorkspace() {
     memberships.find((item) => item.organisationId === selectedOrganisationId) ?? memberships[0]!;
   return (
     <OperationalPlatform
-      key={`${selected.organisationId}:${selected.role}`}
+      key={`${session.user.id}:${selected.organisationId}:${selected.role}`}
       membership={selected}
       memberships={memberships}
       onSelectOrganisation={selectOrganisation}
