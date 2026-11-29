@@ -353,6 +353,15 @@ function Header({
 function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; region: Region }) {
   const { t } = useI18n();
   const highlights = [3, 2, 4, 1, 8, 10];
+  const heroFeatures = [0, 1, 4, 8, 10].map((index) => t.hero.features[index]!);
+  const previews = [
+    { id: "scoring", desktop: 1, phone: 2 },
+    { id: "analysis", desktop: 3, phone: 6 },
+    { id: "league", desktop: 8, phone: 9 },
+    { id: "screens", desktop: 0, phone: 5 },
+  ] as const;
+  const [previewId, setPreviewId] = useState<(typeof previews)[number]["id"]>("scoring");
+  const preview = previews.find((item) => item.id === previewId) ?? previews[0];
   const heroPlans = [
     {
       name: t.pricing.plans[0]!.name,
@@ -389,7 +398,7 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
             <span className="size-1.5 rounded-full bg-gold" aria-hidden />
             {t.hero.kicker}
           </p>
-          <h1 className="text-[2.8rem] font-bold leading-[1.05] tracking-tight md:text-6xl lg:text-[5.2rem]">
+          <h1 className="text-[clamp(2.25rem,5vw,4.75rem)] font-bold leading-[1.05] tracking-tight [overflow-wrap:anywhere]">
             {t.hero.l1}
             <br />
             {t.hero.l2}
@@ -402,17 +411,37 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
           <p className="text-sm leading-relaxed text-muted-foreground md:max-w-xl md:text-base">
             {t.hero.body}
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-            <button
-              onClick={() => window.location.assign("/app")}
-              className="brand-gradient glow inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-sm font-bold uppercase tracking-wider text-primary-foreground active:scale-[0.98]"
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link
+              to="/app"
+              className="brand-gradient glow inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-center text-sm font-bold text-primary-foreground"
             >
-              {t.hero.ctaPrimary} <ArrowRight className="size-4" />
-            </button>
+              <Play className="size-4 shrink-0" aria-hidden="true" />
+              {t.hero.ctaPrimary}
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/platform"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-center text-sm font-semibold text-foreground"
+            >
+              <Building2 className="size-4 shrink-0 text-gold" aria-hidden="true" />
+              {t.login.requestInvite}
+            </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link
+              to="/live"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-foreground"
+            >
+              <Activity className="size-4 text-gold" aria-hidden="true" />
+              {t.nav.liveScores}
+            </Link>
             <button
+              type="button"
               onClick={() => onNavigate("screens")}
-              className="inline-flex h-12 items-center justify-center rounded-full border border-border bg-card px-7 text-sm font-semibold text-foreground active:scale-[0.98]"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-foreground"
             >
+              <Images className="size-4 text-gold" aria-hidden="true" />
               {t.hero.ctaSecondary}
             </button>
           </div>
@@ -421,11 +450,11 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
               {t.hero.featuresLabel}
             </p>
-            <ul className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-              {t.hero.features.map((f) => (
+            <ul className="flex flex-wrap gap-2">
+              {heroFeatures.map((f) => (
                 <li
                   key={f}
-                  className="flex shrink-0 snap-start items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
                 >
                   <Check className="size-3.5 text-gold" aria-hidden />
                   {f}
@@ -435,14 +464,40 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
           </div>
         </section>
 
-        <section aria-label={t.hero.previewLabel} className="min-w-0 lg:-mr-8 xl:-mr-16">
+        <section aria-label={t.hero.previewLabel} className="min-w-0 space-y-3">
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.screensTab.kicker}>
+            {previews.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === previewId}
+                onClick={() => setPreviewId(item.id)}
+                className={`min-h-11 rounded-xl border px-2 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  item.id === previewId
+                    ? "border-gold/50 bg-gold/10 text-gold"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.screensTab.filters[item.id]}
+              </button>
+            ))}
+          </div>
           <HeroShowcase
-            desktop={screenShots[1]!}
-            phone={screenShots[2]!}
-            desktopAlt={`${t.screensTab.items[1]!.label} — ${t.screensTab.items[1]!.caption}`}
-            phoneAlt={`${t.screensTab.items[2]!.label} — ${t.screensTab.items[2]!.caption}`}
-            chips={t.screensTab.chips}
+            desktop={screenShots[preview.desktop]!}
+            phone={screenShots[preview.phone]!}
+            desktopAlt={t.screensTab.items[preview.desktop]!.label}
+            phoneAlt={t.screensTab.items[preview.phone]!.label}
+            chips={[]}
           />
+          <div className="space-y-1 text-center" aria-live="polite">
+            <p className="text-xs font-semibold text-gold">{t.hero.previewLabel}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {t.screensTab.items[preview.desktop]!.label}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t.screensTab.items[preview.desktop]!.caption}
+            </p>
+          </div>
         </section>
       </div>
 
