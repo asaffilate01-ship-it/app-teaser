@@ -9,7 +9,14 @@ export function retryDelayMs(attempt: number): number {
 }
 
 /** Plain-language line for the scorer's sync chip. */
-export function syncChipLabel(input: { status: string; pending: number; online: boolean }): string {
+export function syncChipLabel(input: {
+  status: string;
+  pending: number;
+  online: boolean;
+  queueUnreadable?: boolean;
+}): string {
+  if (input.queueUnreadable) return "Queue needs recovery";
+  if (!Number.isSafeInteger(input.pending) || input.pending < 0) return "Sync status unknown";
   const waiting =
     input.pending > 0
       ? `${input.pending} ${input.pending === 1 ? "change" : "changes"} to send`
