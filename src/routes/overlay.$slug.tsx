@@ -134,7 +134,7 @@ function ScopedOverlay({
     const load = () =>
       void fetchGroundNames(slug)
         .then((next) => active && setNames(next))
-        .catch(() => undefined);
+        .catch(() => active && setNames({}));
     load();
     const timer = window.setInterval(load, 60_000);
     return () => {
@@ -162,7 +162,14 @@ function ScopedOverlay({
     const timer = window.setTimeout(() => setMoment(null), MOMENT_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed?.runs, feed?.wickets, feed?.overs]);
+  }, [
+    feed?.runs,
+    feed?.wickets,
+    feed?.overs,
+    feed?.battingTeamId,
+    feed?.inningsNumber,
+    feed?.superOver,
+  ]);
 
   const factCount = feed?.facts.length ?? 0;
   useEffect(() => {
