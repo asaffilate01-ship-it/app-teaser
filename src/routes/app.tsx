@@ -1186,6 +1186,7 @@ function LiveMatch({
     status: cloudSync.status,
     pending: cloudSync.pendingCount,
     online: typeof navigator === "undefined" ? true : navigator.onLine,
+    queueUnreadable: cloudSync.queueUnreadable,
   });
   const saveAndSync = (
     next: CricketMatch,
