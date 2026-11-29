@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchDeskCounts, matchesInCompetition, selectDeskMatches } from "../src/lib/match-desk.ts";
+import {
+  matchDeskCounts,
+  matchesInCompetition,
+  nextScheduledMatch,
+  selectDeskMatches,
+} from "../src/lib/match-desk.ts";
 
 const teams = [
   { id: "a", name: "Café Cricket", shortName: "CAF" },
@@ -74,4 +79,18 @@ test("competition scoping preserves the selected competition and distinguishes u
   assert.deepEqual(matchesInCompetition(rows, "unassigned"), [rows[2]]);
   assert.deepEqual(matchesInCompetition(rows, "unavailable"), []);
   assert.equal(matchDeskCounts(matchesInCompetition(rows, "league")).scheduled, 1);
+});
+
+test("up next uses future confirmed scheduled matches only", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const rows = [
+    ...matches,
+    { ...base, id: "past", status: "scheduled", scheduledAt: "2026-11-28T12:00:00Z" },
+    { ...base, id: "draft", status: "draft", scheduledAt: "2026-11-30T12:00:00Z" },
+    { ...base, id: "invalid", status: "scheduled", scheduledAt: "invalid" },
+    { ...base, id: "missing", status: "scheduled", scheduledAt: null },
+  ];
+  assert.equal(nextScheduledMatch(rows, now)?.id, "earlier");
+  assert.equal(nextScheduledMatch(rows, Date.parse("2027-01-02T00:00:00Z")), null);
+  assert.equal(nextScheduledMatch(rows, NaN), null);
 });
