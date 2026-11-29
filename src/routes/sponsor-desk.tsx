@@ -434,7 +434,8 @@ function Campaigns() {
           <MapPin className="size-4 text-gold" /> Check a place
         </h3>
         <p className="office-meta mb-3">
-          Check eligibility by location, campaign dates and enabled media. Actual rotation may differ.
+          Check eligibility by location, campaign dates and enabled media. Actual rotation may
+          differ.
         </p>
         <div className="grid gap-2 sm:grid-cols-3">
           <input
@@ -487,7 +488,9 @@ function Campaigns() {
                     {campaign.status === "live" ? "Enabled" : campaign.status}
                   </span>
                   {testing && (
-                    <span className={`office-pill ${reaches && eligible ? "office-pill-good" : ""}`}>
+                    <span
+                      className={`office-pill ${reaches && eligible ? "office-pill-good" : ""}`}
+                    >
                       {reaches && eligible ? "Eligible here" : "Not currently eligible"}
                     </span>
                   )}
@@ -529,7 +532,10 @@ function Campaigns() {
                     disabled={busy || Boolean(error) || Boolean(blocker)}
                     title={blocker ?? undefined}
                     onClick={() =>
-                      void run(() => setCampaignStatus(campaign.id, "live"), "Campaign enabled — serving depends on dates and targeting")
+                      void run(
+                        () => setCampaignStatus(campaign.id, "live"),
+                        "Campaign enabled — serving depends on dates and targeting",
+                      )
                     }
                   >
                     <Play className="size-4" /> Enable
