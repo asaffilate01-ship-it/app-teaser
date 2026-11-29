@@ -455,8 +455,8 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
         Showing {rows.length} of {reportRows.length} loaded charges.
       </p>
       <p className="office-meta mb-3">
-        Exports contain member financial information. Keep them private. This is a filtered
-        register of loaded records, not a certified full ledger.
+        Exports contain member financial information. Keep them private. This is a filtered register
+        of loaded records, not a certified full ledger.
       </p>
       {rows.length === 0 ? (
         <Empty>No loaded charges match these filters.</Empty>
