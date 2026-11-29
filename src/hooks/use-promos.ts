@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getMemberPromos,
@@ -16,6 +16,7 @@ import {
   type PromoSurface,
 } from "@/lib/promo-targeting";
 import { housePromos } from "@/lib/house-promos";
+import { currentScopedValue, promoScopeKey } from "@/lib/promo-attribution";
 
 type PromoSet = Record<PromoSlot, PromoItem[]>;
 
@@ -28,13 +29,29 @@ type PromoSet = Record<PromoSlot, PromoItem[]>;
 export function usePromos(options: {
   surface: PromoSurface;
   slug?: string;
-  member?: { organisationId: string | null } | null;
+  member?: { organisationId: string | null; userId?: string } | null;
+  enabled?: boolean;
 }) {
-  const { surface, slug, member } = options;
-  const [loaded, setLoaded] = useState<PromoSet>({ top: [], side: [] });
+  const { surface, slug, member, enabled = true } = options;
+  const signedIn = member != null;
+  const organisationId = member?.organisationId ?? null;
+  const scope = promoScopeKey({
+    surface,
+    slug,
+    userId: member?.userId,
+    organisationId,
+    signedIn,
+    enabled,
+  });
+  const [loaded, setLoaded] = useState<{ scope: string; value: PromoSet } | null>(null);
   const promos = useMemo(
-    () => fillPromoSlots(loaded, { top: [], side: [] }, housePromos),
-    [loaded],
+    () =>
+      fillPromoSlots(
+        (enabled && currentScopedValue(loaded, scope)) || { top: [], side: [] },
+        { top: [], side: [] },
+        housePromos,
+      ),
+    [enabled, loaded, scope],
   );
   const fetchPublic = useServerFn(getPromos);
   const fetchMember = useServerFn(getMemberPromos);
@@ -43,11 +60,11 @@ export function usePromos(options: {
   const reportViewer = useServerFn(reportViewerBoardPlays);
   // On a public scoreboard, a signed-in viewer's plays can count for their own club.
   const [viewerSignedIn, setViewerSignedIn] = useState(false);
-  const queue = useRef<string[]>([]);
-  const signedIn = member != null;
-  const organisationId = member?.organisationId ?? null;
+  // Each attribution scope has its own pending plays; discard unsent old-scope batches.
+  const queue = useMemo(() => ({ ids: [] as string[] }), [scope, viewerSignedIn]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     const load = async () => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
@@ -55,7 +72,7 @@ export function usePromos(options: {
         const next = signedIn
           ? await fetchMember({ data: { organisationId } })
           : await fetchPublic({ data: slug ? { surface, slug } : { surface } });
-        if (active) setLoaded(next);
+        if (active) setLoaded({ scope, value: next });
       } catch {
         // No ads is a fine outcome.
       }
@@ -67,7 +84,7 @@ export function usePromos(options: {
       active = false;
       window.clearInterval(timer);
     };
-  }, [surface, slug, signedIn, organisationId, fetchMember, fetchPublic]);
+  }, [surface, slug, signedIn, organisationId, fetchMember, fetchPublic, enabled, scope]);
 
   useEffect(() => {
     if (surface !== "scoreboard" || !slug) return;
@@ -83,9 +100,10 @@ export function usePromos(options: {
   }, [surface, slug]);
 
   useEffect(() => {
+    if (!enabled) return;
     const flush = () => {
-      const batch = [...new Set(queue.current)].slice(0, 20);
-      queue.current = [];
+      const batch = [...new Set(queue.ids)].slice(0, 20);
+      queue.ids = [];
       if (batch.length === 0) return;
       const sent = signedIn
         ? reportMember({ data: { organisationId, creativeIds: batch } })
@@ -99,7 +117,6 @@ export function usePromos(options: {
     const timer = window.setInterval(flush, 30_000);
     return () => {
       window.clearInterval(timer);
-      flush();
     };
   }, [
     surface,
@@ -110,16 +127,19 @@ export function usePromos(options: {
     reportMember,
     reportPublic,
     reportViewer,
+    enabled,
+    queue,
   ]);
 
   const onPlay = useCallback(
     (creativeId: string) => {
+      if (!enabled) return;
       const item = [...promos.top, ...promos.side].find((entry) => entry.creativeId === creativeId);
       if (!item || !countsTowardShare(item)) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      queue.current.push(creativeId);
+      queue.ids.push(creativeId);
     },
-    [promos],
+    [enabled, promos, queue],
   );
 
   return { promos, onPlay };
