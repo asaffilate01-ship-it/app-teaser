@@ -27,7 +27,7 @@ export function useAppPromos(cloudMatchId?: string | null) {
             .select("owner_organisation_id")
             .eq("id", matchId)
             .maybeSingle();
-          const owner = !error ? data?.owner_organisation_id ?? null : null;
+          const owner = !error ? (data?.owner_organisation_id ?? null) : null;
           resolve(
             scorerPromoOrganisation({
               cloudMatchId: matchId,
