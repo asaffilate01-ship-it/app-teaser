@@ -95,7 +95,9 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
               </a>
             ))}
             {rows.length > 3 && (
-              <p className="text-xs text-muted-foreground">+{rows.length - 3} more in fixture list</p>
+              <p className="text-xs text-muted-foreground">
+                +{rows.length - 3} more in fixture list
+              </p>
             )}
           </section>
         ))}
@@ -107,7 +109,10 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
         ) : (
           <ul className="divide-y divide-border">
             {summary.upcoming.slice(0, 5).map((fixture) => (
-              <li key={fixture.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <li
+                key={fixture.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3"
+              >
                 <a
                   href={`#fixture-${fixture.id}`}
                   className="text-sm font-semibold text-gold underline"
