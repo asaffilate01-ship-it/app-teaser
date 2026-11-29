@@ -30,6 +30,7 @@ import { fixtureCalendarIcs } from "@/lib/fixture-calendar";
 import { findFixtureStartConflict, reviewFixtureSchedule } from "@/lib/fixture-scheduling";
 import { FixtureBuilder } from "@/components/league/FixtureBuilder";
 import { readSection, platformSections } from "@/lib/navigation";
+import { orderWorkspaceItems, workspacePriority } from "@/lib/workspace-priority";
 import { cameraLimitChoices } from "@/lib/camera-limits";
 import { GroundScreenControl } from "@/components/club/GroundScreenControl";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -756,6 +757,8 @@ function OperationalPlatform({
   const setTab = (section: PlatformTab) =>
     void navigate({ search: { section }, resetScroll: true });
   const dashboard = usePlatformDashboard(membership.organisationId, membership.role);
+  const priority = workspacePriority(membership.role, membership.organisationKind);
+  const navigationItems = orderWorkspaceItems(tabDefinitions, priority);
   const [leagueStart, setLeagueStart] = useState<"live" | "stats">("live");
   const { promos, onPlay } = usePromos({
     surface: "app",
@@ -842,8 +845,8 @@ function OperationalPlatform({
             label="Workspace section"
             value={tab}
             onChange={setTab}
-            items={tabDefinitions}
-            mobilePrimary={["overview", "office", "league", "capture"]}
+            items={navigationItems}
+            mobilePrimary={priority}
             layout="rail"
           />
           <div className="min-w-0 lg:pt-6">
