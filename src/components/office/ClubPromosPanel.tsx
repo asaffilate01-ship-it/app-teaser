@@ -259,7 +259,9 @@ function ScopedClubPromos({ organisationId }: { organisationId: string }) {
         </p>
       )}
       {previewWarning && !error && (
-        <p className="office-meta mb-4">Some media previews could not load. Refresh to try again.</p>
+        <p className="office-meta mb-4">
+          Some media previews could not load. Refresh to try again.
+        </p>
       )}
       <form
         className="grid gap-3 sm:grid-cols-2"
