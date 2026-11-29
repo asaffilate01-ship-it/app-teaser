@@ -238,7 +238,11 @@ function ScopedClubPromos({ organisationId }: { organisationId: string }) {
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="office-meta" role="status">
-          {loading ? "Refreshing sponsor inventory…" : `${rows?.length ?? 0} loaded adverts`}
+          {loading
+            ? "Refreshing sponsor inventory…"
+            : rows
+              ? `${rows.length} loaded adverts`
+              : "Sponsor inventory unavailable"}
         </p>
         <button
           type="button"
