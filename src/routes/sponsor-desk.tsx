@@ -434,7 +434,7 @@ function Campaigns() {
           <MapPin className="size-4 text-gold" /> Check a place
         </h3>
         <p className="office-meta mb-3">
-          See which live campaigns a viewer in this place would get.
+          Check eligibility by location, campaign dates and enabled media. Actual rotation may differ.
         </p>
         <div className="grid gap-2 sm:grid-cols-3">
           <input
@@ -466,6 +466,9 @@ function Campaigns() {
         </section>
       )}
 
+      {data.campaigns.length > 0 && filtered.length === 0 && (
+        <p className="office-meta">No loaded campaigns match these filters.</p>
+      )}
       {filtered.map((campaign) => {
         const creatives = data.creatives.filter((item) => item.campaign_id === campaign.id);
         const reaches = matchesTarget(campaign, visitor);
@@ -481,7 +484,7 @@ function Campaigns() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h3>{campaign.advertiser}</h3>
                   <span className={`office-pill ${statusTone[campaign.status]}`}>
-                    {campaign.status}
+                    {campaign.status === "live" ? "Enabled" : campaign.status}
                   </span>
                   {testing && (
                     <span className={`office-pill ${reaches && eligible ? "office-pill-good" : ""}`}>
@@ -734,6 +737,7 @@ function CampaignForm({
     cities: initial.cities.join(", "),
   });
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
   const set = <K extends keyof CampaignDraft>(key: K, value: CampaignDraft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
   const currencyOptions = useMemo(
@@ -742,18 +746,33 @@ function CampaignForm({
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (draft.surfaces.length === 0) return void toast.error("Choose at least one screen.");
-    setBusy(true);
-    await onSave({
+    if (lock.current) return;
+    if (!validCampaignCountryInput(places.countries)) {
+      toast.error("Enter two-letter country codes, or leave the field blank for all countries.");
+      return;
+    }
+    const next = {
       ...draft,
       advertiser: draft.advertiser.trim(),
       name: draft.name.trim(),
-      click_url: draft.click_url?.trim() ? draft.click_url.trim() : null,
+      click_url: draft.click_url?.trim() || null,
       countries: parsePlaceList(places.countries, { countryCodes: true }),
       regions: parsePlaceList(places.regions),
       cities: parsePlaceList(places.cities),
-    });
-    setBusy(false);
+    };
+    const error = campaignDraftError(next);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    try {
+      await onSave(next);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   };
   return (
     <form onSubmit={(event) => void submit(event)} className="office-card space-y-3">
@@ -906,7 +925,7 @@ function CampaignForm({
         </div>
       </fieldset>
       <div className="flex justify-end gap-2">
-        <button type="button" className="action-secondary" onClick={onCancel}>
+        <button type="button" className="action-secondary" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" className="action-primary" disabled={busy}>
