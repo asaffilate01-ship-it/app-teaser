@@ -1,5 +1,6 @@
 import { getCloudClient } from "@/lib/cloud";
 import type { PromoSlot, PromoSurface } from "@/lib/promo-targeting";
+import { readPayoutEstimates } from "@/lib/payout-estimates";
 
 /** Data for CricLume's ads desk. Every read and write is limited to CricLume staff by the database. */
 export interface PromoCampaign {
@@ -169,7 +170,7 @@ export async function loadPayouts(from: string, to: string): Promise<PayoutRow[]
     p_to: to,
   });
   if (error) throw error;
-  return (data ?? []) as PayoutRow[];
+  return readPayoutEstimates(data);
 }
 
 export interface ClubPlanRow {
