@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { toast } from "sonner";
 import {
   Coins,
+  Download,
   Globe,
   ImagePlus,
   LoaderCircle,
@@ -33,6 +34,8 @@ import {
   type StaffPlanFilter,
 } from "@/lib/staff-organisation-control";
 import { formatMoney, periodRange, type EarningsPeriod } from "@/lib/promo-earnings";
+import { filterPayoutEstimates, payoutEstimatesCsv } from "@/lib/payout-estimates";
+import { downloadCsv } from "@/lib/stats-export";
 import {
   matchesTarget,
   parsePlaceList,
@@ -944,72 +947,159 @@ function CampaignForm({
 
 function Payouts() {
   const [period, setPeriod] = useState<EarningsPeriod>("lastMonth");
-  const [rows, setRows] = useState<PayoutRow[] | null>(null);
+  const [search, setSearch] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const { from, to } = periodRange(period);
+  const scope = `${from}:${to}:${attempt}`;
+  const [result, setResult] = useState<{
+    scope: string;
+    rows: PayoutRow[] | null;
+    error: string;
+  } | null>(null);
   useEffect(() => {
     let active = true;
-    setRows(null);
-    const { from, to } = periodRange(period);
     loadPayouts(from, to)
-      .then((next) => active && setRows(next))
+      .then((rows) => {
+        if (active) setResult({ scope, rows, error: "" });
+      })
       .catch((reason) => {
-        if (active) setRows([]);
-        toast.error(friendly(reason));
+        if (active) setResult({ scope, rows: null, error: friendly(reason) });
       });
     return () => {
       active = false;
     };
-  }, [period]);
+  }, [from, to, scope]);
+  const current = result?.scope === scope ? result : null;
+  const rows = current?.rows ?? null;
+  const filtered = filterPayoutEstimates(rows ?? [], search, currency);
+  const codes = [...new Set((rows ?? []).map((row) => row.currency))].sort();
   return (
-    <section className="office-card space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="office-card space-y-4" aria-busy={!current}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3>What each club has earned</h3>
+          <h3>Club payout estimates</h3>
           <p className="office-meta">
-            Campaign price × the club's share of that campaign's plays × the club's revenue share at
-            the time.
+            Campaign price × the club's share of recorded plays × its revenue share at the time.
+            These are estimates, not approved or settled payments.
+          </p>
+          <p className="office-meta mt-1">
+            {from} to {to} · UTC
           </p>
         </div>
-        <div className="flex gap-1.5">
-          {(
-            [
-              ["month", "This month"],
-              ["lastMonth", "Last month"],
-              ["year", "This year"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="office-choice"
-              aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          onClick={() => setAttempt((value) => value + 1)}
+          disabled={!current}
+        >
+          Refresh estimates
+        </button>
       </div>
-      {!rows ? (
-        <p className="office-meta flex items-center gap-2">
-          <LoaderCircle className="size-4 animate-spin" /> Loading…
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Reporting period">
+        {(
+          [
+            ["month", "This month"],
+            ["lastMonth", "Last month"],
+            ["year", "This year"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className="office-choice min-h-11"
+            aria-pressed={period === value}
+            onClick={() => {
+              setPeriod(value);
+              setCurrency("");
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {!current ? (
+        <p className="office-meta flex items-center gap-2" role="status">
+          <LoaderCircle className="size-4 animate-spin" /> Loading payout estimates…
         </p>
-      ) : rows.length === 0 ? (
-        <p className="office-meta">No club plays in this period.</p>
+      ) : current.error ? (
+        <p role="alert" className="rounded-lg border border-amber-300/30 p-3 text-sm">
+          Payout estimates could not be verified. Refresh to try again. {current.error}
+        </p>
+      ) : rows && rows.length === 0 ? (
+        <p className="office-meta">No club plays returned for this period.</p>
       ) : (
-        <ul className="divide-y divide-border">
-          {rows.map((row) => (
-            <li
-              key={`${row.organisation_id}-${row.currency}`}
-              className="flex items-center justify-between gap-2 py-2.5 text-sm"
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="office-label">Search organisation</span>
+              <input
+                type="search"
+                className="scorer-input min-h-11"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="office-label">Currency</span>
+              <select
+                className="scorer-input min-h-11"
+                value={currency}
+                onChange={(event) => setCurrency(event.target.value)}
+              >
+                <option value="">All currencies</option>
+                {codes.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+                {currency && !codes.includes(currency) && (
+                  <option value={currency}>{currency} (unavailable)</option>
+                )}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="office-meta" role="status">
+              Showing {filtered.length} of {rows?.length ?? 0} loaded estimates.
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              disabled={!filtered.length}
+              onClick={() =>
+                downloadCsv(
+                  `criclume-payout-estimates-${from}-${to}.csv`,
+                  payoutEstimatesCsv(filtered, from, to),
+                )
+              }
             >
-              <div>
-                <p className="font-semibold">{row.organisation_name}</p>
-                <p className="office-meta">{Number(row.plays).toLocaleString()} plays</p>
-              </div>
-              <strong>{formatMoney(Number(row.estimated_earnings ?? 0), row.currency)}</strong>
-            </li>
-          ))}
-        </ul>
+              <Download className="size-4" aria-hidden="true" /> Export filtered estimates
+            </button>
+          </div>
+          {filtered.length === 0 ? (
+            <p className="office-meta">No loaded estimates match these filters.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {filtered.map((row) => (
+                <li
+                  key={`${row.organisation_id}-${row.currency}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold">{row.organisation_name}</p>
+                    <p className="office-meta">{row.plays.toLocaleString()} recorded plays</p>
+                  </div>
+                  <strong>{formatMoney(row.estimated_earnings, row.currency)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="office-meta">
+            Financial information is private. Exports cover loaded records only and do not
+            constitute payment instructions, verified impression counts or a reconciled ledger.
+          </p>
+        </>
       )}
     </section>
   );
