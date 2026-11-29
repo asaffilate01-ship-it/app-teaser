@@ -186,3 +186,23 @@ export function fillPromoSlots(
 export function countsTowardShare(item: Pick<PromoItem, "source">): boolean {
   return (item.source ?? "paid") === "paid";
 }
+
+/** Conservative client-side viewability signal, not certified billable impression evidence. */
+export function promoViewable(input: {
+  documentVisible: boolean;
+  intersectionRatio: number;
+  mediaReady: boolean;
+}): boolean {
+  return (
+    input.documentVisible &&
+    input.mediaReady &&
+    Number.isFinite(input.intersectionRatio) &&
+    input.intersectionRatio >= 0.5 &&
+    input.intersectionRatio <= 1
+  );
+}
+
+/** Require sustained viewability before reporting a graphic or a playing video. */
+export function promoViewabilityMs(kind: PromoKind): number {
+  return kind === "video" ? 2_000 : 1_000;
+}
