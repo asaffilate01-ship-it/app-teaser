@@ -233,7 +233,8 @@ export function AdEarningsPanel({
             </ul>
             {!filtered.length && <Empty>No loaded estimates match these filters.</Empty>}
             <p className="office-meta">
-              Keep financial exports private. Totals and exports cover filtered, loaded records only.
+              Keep financial exports private. Totals and exports cover filtered, loaded records
+              only.
             </p>
           </div>
         )}
