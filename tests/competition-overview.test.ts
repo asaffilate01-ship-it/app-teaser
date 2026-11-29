@@ -32,10 +32,22 @@ test("competition progress distinguishes results, cancellations and scheduling g
   assert.equal(summary.finished, 2);
   assert.equal(summary.signedOff, 1);
   assert.equal(summary.cancelled, 1);
-  assert.deepEqual(summary.pendingResults.map((row) => row.id), ["pending"]);
-  assert.deepEqual(summary.missingSchedule.map((row) => row.id), ["draft"]);
-  assert.deepEqual(summary.missingGround.map((row) => row.id), ["draft"]);
-  assert.deepEqual(summary.upcoming.map((row) => row.id), ["next"]);
+  assert.deepEqual(
+    summary.pendingResults.map((row) => row.id),
+    ["pending"],
+  );
+  assert.deepEqual(
+    summary.missingSchedule.map((row) => row.id),
+    ["draft"],
+  );
+  assert.deepEqual(
+    summary.missingGround.map((row) => row.id),
+    ["draft"],
+  );
+  assert.deepEqual(
+    summary.upcoming.map((row) => row.id),
+    ["next"],
+  );
 });
 
 test("next fixtures are chronological and live counts stay within the selected competition", () => {
@@ -51,7 +63,16 @@ test("next fixtures are chronological and live counts stay within the selected c
     { id: "other", competitionId: "other", status: "live" },
   ] as MatchRecord[];
   const summary = competitionOverview("cup", rows, matches, now);
-  assert.deepEqual(summary.upcoming.map((row) => row.id), ["earlier", "later"]);
-  assert.deepEqual(summary.liveMatches.map((row) => row.id), ["live", "break"]);
-  assert.deepEqual(summary.missingSchedule.map((row) => row.id), ["invalid"]);
+  assert.deepEqual(
+    summary.upcoming.map((row) => row.id),
+    ["earlier", "later"],
+  );
+  assert.deepEqual(
+    summary.liveMatches.map((row) => row.id),
+    ["live", "break"],
+  );
+  assert.deepEqual(
+    summary.missingSchedule.map((row) => row.id),
+    ["invalid"],
+  );
 });
