@@ -77,3 +77,25 @@ export function matchesInCompetition<T extends Pick<MatchRecord, "competitionId"
   if (scope === "unassigned") return matches.filter((match) => match.competitionId === null);
   return matches.filter((match) => match.competitionId === scope);
 }
+
+/** A confirmed upcoming start excludes drafts, overdue fixtures and invalid dates. */
+export function nextScheduledMatch<T extends DeskMatch>(
+  matches: readonly T[],
+  now: number,
+): T | null {
+  if (!Number.isFinite(now)) return null;
+  return (
+    matches
+      .filter(
+        (match) =>
+          match.status === "scheduled" &&
+          match.scheduledAt !== null &&
+          Number.isFinite(Date.parse(match.scheduledAt)) &&
+          Date.parse(match.scheduledAt) >= now,
+      )
+      .sort(
+        (a, b) =>
+          Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!) || a.id.localeCompare(b.id),
+      )[0] ?? null
+  );
+}
