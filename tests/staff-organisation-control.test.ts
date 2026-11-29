@@ -24,7 +24,9 @@ test("staff organisation register combines name, type and plan filters", () => {
     row("c", { organisation_name: "North League", kind: "league", plan: "league" }),
   ];
   assert.deepEqual(
-    filterStaffOrganisations(rows, " RIVERSIDE ", "club", "club").map((item) => item.organisation_id),
+    filterStaffOrganisations(rows, " RIVERSIDE ", "club", "club").map(
+      (item) => item.organisation_id,
+    ),
     ["b"],
   );
   assert.equal(filterStaffOrganisations(rows, "", "all", "league").length, 1);
