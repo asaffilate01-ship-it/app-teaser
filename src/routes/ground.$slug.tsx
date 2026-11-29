@@ -208,7 +208,11 @@ function ScopedGroundScreen({ slug }: { slug: string }) {
     return (
       <main className="gs-viewport">
         <div className="gs-stage gs-waiting">
-          <p>{missing ? "This scoreboard is unavailable or is not public yet." : "Connecting to the live score…"}</p>
+          <p>
+            {missing
+              ? "This scoreboard is unavailable or is not public yet."
+              : "Connecting to the live score…"}
+          </p>
         </div>
       </main>
     );
