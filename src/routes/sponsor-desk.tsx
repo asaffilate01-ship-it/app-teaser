@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Coins,
@@ -19,6 +19,12 @@ import { GoogleButton } from "@/components/app-shell/GoogleButton";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
+import {
+  filterStaffOrganisations,
+  staffPlanChange,
+  staffPlanOverview,
+  type StaffPlanFilter,
+} from "@/lib/staff-organisation-control";
 import { formatMoney, periodRange, type EarningsPeriod } from "@/lib/promo-earnings";
 import {
   matchesTarget,
@@ -102,17 +108,20 @@ function friendly(reason: unknown): string {
 
 function SponsorDesk() {
   const { configured, session, loading, requestLink, signOut } = useCloudSession();
-  const [staff, setStaff] = useState<boolean | null>(null);
+  const [staffCheck, setStaffCheck] = useState<{ userId: string; allowed: boolean } | null>(null);
   const [tab, setTab] = useState<DeskTab>("campaigns");
   const userId = session?.user.id ?? null;
+  const staff = staffCheck?.userId === userId ? staffCheck?.allowed : null;
 
   useEffect(() => {
     if (!userId) {
-      setStaff(null);
+      setStaffCheck(null);
       return;
     }
     let active = true;
-    void isPromoStaff(userId).then((value) => active && setStaff(value));
+    void isPromoStaff(userId)
+      .then((allowed) => active && setStaffCheck({ userId, allowed }))
+      .catch(() => active && setStaffCheck({ userId, allowed: false }));
     return () => {
       active = false;
     };
@@ -187,10 +196,10 @@ function SponsorDesk() {
                 </button>
               ))}
             </div>
-            {tab === "campaigns" && <Campaigns />}
-            {tab === "payouts" && <Payouts />}
-            {tab === "plans" && <Plans />}
-            {tab === "domains" && <ClubDomains />}
+            {tab === "campaigns" && <Campaigns key={userId} />}
+            {tab === "payouts" && <Payouts key={userId} />}
+            {tab === "plans" && <Plans key={userId} />}
+            {tab === "domains" && <ClubDomains key={userId} />}
           </>
         )}
       </main>
@@ -887,56 +896,167 @@ function Payouts() {
 
 function Plans() {
   const [rows, setRows] = useState<ClubPlanRow[] | null>(null);
-  const reload = useCallback(() => {
-    loadClubPlans()
-      .then(setRows)
-      .catch((reason) => {
-        setRows([]);
-        toast.error(friendly(reason));
-      });
-  }, []);
-  useEffect(reload, [reload]);
-  const change = async (row: ClubPlanRow, plan: ClubPlanRow["plan"], video: boolean) => {
+  const [search, setSearch] = useState("");
+  const [planFilter, setPlanFilter] = useState<StaffPlanFilter>("all");
+  const [kind, setKind] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const active = useRef(false);
+  const generation = useRef(0);
+  const reload = useCallback(async () => {
+    const request = ++generation.current;
     try {
-      await setClubPlan(row.organisation_id, plan, video);
-      toast.success(
-        `${row.organisation_name} now earns ${adRevenueSharePercent(plan, { videoAddon: video })}% of its ad money`,
-      );
-      reload();
+      const next = await loadClubPlans();
+      if (active.current && request === generation.current) {
+        setRows(next);
+        setError("");
+      }
     } catch (reason) {
-      toast.error(friendly(reason));
+      if (active.current && request === generation.current) setError(friendly(reason));
+    }
+  }, []);
+  useEffect(() => {
+    active.current = true;
+    void reload();
+    return () => {
+      active.current = false;
+      generation.current += 1;
+    };
+  }, [reload]);
+
+  const change = async (row: ClubPlanRow, plan: ClubPlanRow["plan"], video: boolean) => {
+    if (lock.current || error || !active.current) return;
+    const next = staffPlanChange(plan, video);
+    if (
+      !window.confirm(
+        `Change ${row.organisation_name} to ${next.plan}, video ${next.video ? "on" : "off"}? This changes recorded plan access, not payment confirmation.`,
+      )
+    )
+      return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      await setClubPlan(row.organisation_id, next.plan, next.video);
+      if (!active.current) return;
+      toast.success("Plan update requested. Verify the refreshed allocation.");
+      await reload();
+    } catch (reason) {
+      if (active.current) {
+        setError(friendly(reason));
+        toast.error(friendly(reason));
+      }
+    } finally {
+      lock.current = false;
+      if (active.current) setBusy(false);
     }
   };
+  const summary = rows ? staffPlanOverview(rows) : null;
+  const filtered = rows ? filterStaffOrganisations(rows, search, planFilter, kind) : [];
+  const kinds = [...new Set((rows ?? []).map((row) => row.kind))].sort();
+
   return (
-    <section className="office-card space-y-3">
-      <div>
-        <h3>Club plans</h3>
-        <p className="office-meta">
-          Set each club's plan while payments are arranged directly. The plan decides its ad revenue
-          share.
-        </p>
+    <section className="office-card space-y-4" aria-busy={busy}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3>Organisation plan register</h3>
+          <p className="office-meta">
+            Recorded plan allocations determine ad revenue share. They do not verify payment.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          className="action-secondary min-h-11"
+          onClick={() => void reload()}
+        >
+          Refresh register
+        </button>
       </div>
-      {!rows ? (
+      {error && (
+        <p role="alert" className="rounded-lg border border-amber-300/30 p-3 text-sm text-amber-200">
+          Register could not be verified. Refresh before changing a plan. {error}
+        </p>
+      )}
+      {summary && (
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+          {[
+            ["Organisations loaded", summary.organisations],
+            ["Starter", summary.starter],
+            ["Club", summary.club],
+            ["League", summary.league],
+            ["Video add-on", summary.video],
+          ].map(([label, count]) => (
+            <div key={label} className="office-stat">
+              <span className="office-label">{label}</span>
+              <strong className="tabular-nums">{count}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+      {rows && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="office-label">Find an organisation</span>
+            <input
+              type="search"
+              className="scorer-input min-h-11"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="office-label">Plan</span>
+            <select
+              className="scorer-input min-h-11"
+              value={planFilter}
+              onChange={(event) => setPlanFilter(event.target.value as StaffPlanFilter)}
+            >
+              <option value="all">All plans</option>
+              <option value="starter">Starter</option>
+              <option value="club">Club</option>
+              <option value="league">League</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="office-label">Organisation type</span>
+            <select
+              className="scorer-input min-h-11"
+              value={kind}
+              onChange={(event) => setKind(event.target.value)}
+            >
+              <option value="all">All types</option>
+              {kinds.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {!rows && !error ? (
         <p className="office-meta flex items-center gap-2">
           <LoaderCircle className="size-4 animate-spin" /> Loading…
         </p>
-      ) : rows.length === 0 ? (
-        <p className="office-meta">No clubs yet.</p>
+      ) : rows && filtered.length === 0 ? (
+        <p className="office-meta">No loaded organisations match these filters.</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((row) => (
+          {filtered.map((row) => (
             <li key={row.organisation_id} className="office-row">
               <div className="min-w-0">
                 <p className="font-semibold">{row.organisation_name}</p>
                 <p className="office-meta">
-                  {row.kind} · earns{" "}
+                  {row.kind} · {row.status} · earns{" "}
                   {adRevenueSharePercent(row.plan, { videoAddon: row.video_addon })}%
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <select
                   aria-label={`Plan for ${row.organisation_name}`}
-                  className="scorer-input !h-10 !w-auto"
+                  className="scorer-input !h-11 !w-auto"
+                  disabled={busy || Boolean(error)}
                   value={row.plan}
                   onChange={(event) =>
                     void change(row, event.target.value as ClubPlanRow["plan"], row.video_addon)
@@ -948,9 +1068,9 @@ function Plans() {
                 </select>
                 <button
                   type="button"
-                  className="office-choice"
+                  className="office-choice min-h-11"
                   aria-pressed={row.video_addon}
-                  disabled={row.plan === "starter"}
+                  disabled={busy || Boolean(error) || row.plan === "starter"}
                   onClick={() => void change(row, row.plan, !row.video_addon)}
                 >
                   Video add-on
@@ -959,6 +1079,11 @@ function Plans() {
             </li>
           ))}
         </ul>
+      )}
+      {rows && (
+        <p className="office-meta" role="status">
+          Showing {filtered.length} of {rows.length} loaded organisations.
+        </p>
       )}
     </section>
   );
