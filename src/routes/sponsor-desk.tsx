@@ -974,7 +974,10 @@ function Plans() {
         </button>
       </div>
       {error && (
-        <p role="alert" className="rounded-lg border border-amber-300/30 p-3 text-sm text-amber-200">
+        <p
+          role="alert"
+          className="rounded-lg border border-amber-300/30 p-3 text-sm text-amber-200"
+        >
           Register could not be verified. Refresh before changing a plan. {error}
         </p>
       )}
