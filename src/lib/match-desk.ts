@@ -67,3 +67,13 @@ export function selectDeskMatches<T extends DeskMatch>(
       return dateValue(b.updatedAt, 0) - dateValue(a.updatedAt, 0) || a.id.localeCompare(b.id);
     });
 }
+
+/** An explicit competition filter never falls back to all matches if the competition disappears. */
+export function matchesInCompetition<T extends Pick<MatchRecord, "competitionId">>(
+  matches: readonly T[],
+  scope: string,
+): T[] {
+  if (scope === "all") return [...matches];
+  if (scope === "unassigned") return matches.filter((match) => match.competitionId === null);
+  return matches.filter((match) => match.competitionId === scope);
+}
