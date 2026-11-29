@@ -83,6 +83,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { ResultsDesk } from "@/components/league/ResultsDesk";
+import { CompetitionControlCentre } from "@/components/league/CompetitionControlCentre";
 import { GoogleButton } from "@/components/app-shell/GoogleButton";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { ClubMatchInsights } from "@/components/club/ClubMatchInsights";
@@ -1548,6 +1549,7 @@ function Competitions({
   const scheduling = reviewFixtureSchedule(data.fixtures);
   return (
     <div className="space-y-5">
+      <CompetitionControlCentre data={data} />
       <ResultsDesk organisationId={data.organisationId} />
       <CompetitionNetwork data={data} kind={kind} role={role} onChanged={onChanged} />
       {can(role, "competition.manage") && <CompetitionForm data={data} run={run} />}
