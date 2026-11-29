@@ -5,6 +5,8 @@ import {
   choosePromos,
   matchesTarget,
   parsePlaceList,
+  promoViewabilityMs,
+  promoViewable,
   readVisitorPlace,
   type VisitorPlace,
 } from "../src/lib/promo-targeting.ts";
@@ -137,4 +139,19 @@ test("only paid adverts count toward a club's revenue share", () => {
   assert.equal(countsTowardShare(advert("p", "paid")), true);
   assert.equal(countsTowardShare(advert("c", "club")), false);
   assert.equal(countsTowardShare(housePromos.top[0]!), false);
+});
+
+test("promos need loaded media, a visible document and at least half the slot in view", () => {
+  const visible = { documentVisible: true, intersectionRatio: 0.5, mediaReady: true };
+  assert.equal(promoViewable(visible), true);
+  assert.equal(promoViewable({ ...visible, documentVisible: false }), false);
+  assert.equal(promoViewable({ ...visible, mediaReady: false }), false);
+  for (const intersectionRatio of [0, 0.49, NaN, Infinity, 1.1]) {
+    assert.equal(promoViewable({ ...visible, intersectionRatio }), false);
+  }
+});
+
+test("video promo measurements require a longer sustained view than graphics", () => {
+  assert.equal(promoViewabilityMs("image"), 1000);
+  assert.equal(promoViewabilityMs("video"), 2000);
 });
