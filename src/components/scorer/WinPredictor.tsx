@@ -18,7 +18,7 @@ function Worm({ points, firstName }: { points: WinPoint[]; firstName: string }) 
   return (
     <figure
       className="win-worm"
-      aria-label={`${firstName} win chance over the match, now ${last.firstTeamWin}%`}
+      aria-label={`${firstName} reconstructed win estimates; latest plotted estimate ${last.firstTeamWin}%`}
     >
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <line x1={0} x2={width} y1={height / 2} y2={height / 2} className="win-worm-mid" />
@@ -35,6 +35,10 @@ function Worm({ points, firstName }: { points: WinPoint[]; firstName: string }) 
         <span>{points[0]!.label}</span>
         <span>{last.label}</span>
       </figcaption>
+      <p className="scoreboard-muted mt-1 text-xs">
+        Reconstructed estimates for regular innings using the current match conditions, not archived
+        forecasts.
+      </p>
     </figure>
   );
 }
@@ -239,7 +243,8 @@ export function WinPredictor({
         </>
       ) : null}
       <p className="win-note">
-        Estimate from score, wickets, balls left and conditions. Not an official result.
+        Estimate from score, wickets, balls left and conditions. Not an official result. Historical
+        estimates are omitted when the chase has a revised rain target or over limit.
       </p>
     </section>
   );
