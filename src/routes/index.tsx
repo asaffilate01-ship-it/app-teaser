@@ -353,6 +353,7 @@ function Header({
 function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; region: Region }) {
   const { t } = useI18n();
   const highlights = [3, 2, 4, 1, 8, 10];
+  const heroFeatures = [0, 1, 4, 8, 10].map((index) => t.hero.features[index]!);
   const previews = [
     { id: "scoring", desktop: 1, phone: 2 },
     { id: "analysis", desktop: 3, phone: 6 },
@@ -450,7 +451,7 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
               {t.hero.featuresLabel}
             </p>
             <ul className="flex flex-wrap gap-2">
-              {[0, 1, 4, 8, 10].map((index) => t.hero.features[index]!).map((f) => (
+              {heroFeatures.map((f) => (
                 <li
                   key={f}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
