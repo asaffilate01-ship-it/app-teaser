@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { lockDarkWhileMounted } from "@/lib/theme";
+import { createLivePolling } from "@/lib/live-polling";
 import { Maximize } from "lucide-react";
 import { isCloudConfigured } from "@/lib/cloud";
 import { useCloudSession } from "@/hooks/use-cloud-session";
@@ -51,9 +52,13 @@ export const Route = createFileRoute("/ground/$slug")({
 
 /** Widescreen (16:9) ground screen: pages turn automatically or as the club picks, with optional replays. */
 function GroundScreen() {
-  // Broadcast and camera screens always stay dark, whatever look the visitor picked.
-  useEffect(() => lockDarkWhileMounted(), []);
   const { slug } = Route.useParams();
+  const { session } = useCloudSession();
+  return <ScopedGroundScreen key={`${slug}:${session?.user.id ?? "public"}`} slug={slug} />;
+}
+
+function ScopedGroundScreen({ slug }: { slug: string }) {
+  useEffect(() => lockDarkWhileMounted(), []);
   const { session } = useCloudSession();
   const [board, setBoard] = useState<(PublicBoardInput & { matchId: string }) | null>(null);
   const [missing, setMissing] = useState(false);
@@ -73,20 +78,36 @@ function GroundScreen() {
     }
     let active = true;
     const load = async () => {
-      const [next, nextSettings] = await Promise.all([
-        fetchPublicBoard(slug),
-        fetchGroundSettings(slug),
-      ]);
-      if (!active) return;
-      setBoard(next);
-      setMissing(!next);
-      setSettings(nextSettings);
+      try {
+        const [next, nextSettings] = await Promise.all([
+          fetchPublicBoard(slug),
+          fetchGroundSettings(slug),
+        ]);
+        if (!active) return;
+        setBoard(next);
+        setMissing(!next);
+        setSettings(nextSettings);
+        if (!next || !nextSettings.showNames) setNames({});
+      } catch {
+        if (!active) return;
+        setBoard(null);
+        setNames({});
+        setMissing(true);
+      }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 4_000);
+    const polling = createLivePolling({
+      load,
+      interval: () => 4_000,
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+    });
+    const reconnect = () => void polling.request();
+    void polling.request();
+    window.addEventListener("online", reconnect);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      polling.dispose();
+      window.removeEventListener("online", reconnect);
     };
   }, [slug]);
 
@@ -97,7 +118,10 @@ function GroundScreen() {
       return;
     }
     let active = true;
-    const load = () => void fetchGroundNames(slug).then((value) => active && setNames(value));
+    const load = () =>
+      void fetchGroundNames(slug)
+        .then((value) => active && setNames(value))
+        .catch(() => active && setNames({}));
     load();
     const timer = window.setInterval(load, 30_000);
     return () => {
@@ -114,7 +138,10 @@ function GroundScreen() {
       return;
     }
     let active = true;
-    const load = () => void loadGroundControl(matchId).then((row) => active && setControl(row));
+    const load = () =>
+      void loadGroundControl(matchId)
+        .then((row) => active && setControl(row))
+        .catch(() => active && setControl(null));
     load();
     const timer = window.setInterval(load, 4_000);
     return () => {
@@ -143,7 +170,10 @@ function GroundScreen() {
     };
   }, []);
 
-  const view = useMemo(() => (board ? buildGroundBoard(board, names) : null), [board, names]);
+  const view = useMemo(
+    () => (board ? buildGroundBoard(board, settings.showNames ? names : {}) : null),
+    [board, names, settings.showNames],
+  );
   const available = useMemo(
     () => (view ? availablePages(view) : (["score"] as GroundPageId[])),
     [view],
@@ -178,7 +208,7 @@ function GroundScreen() {
     return (
       <main className="gs-viewport">
         <div className="gs-stage gs-waiting">
-          <p>{missing ? "This scoreboard is not public yet." : "Connecting to the live score…"}</p>
+          <p>{missing ? "This scoreboard is unavailable or is not public yet." : "Connecting to the live score…"}</p>
         </div>
       </main>
     );
