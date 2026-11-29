@@ -18,6 +18,8 @@ export interface InsightBall {
   bye: number;
   legBye: number;
   penalty?: number;
+  /** Runs deducted from the team score, not from individual batters or bowlers. */
+  wicketPenalty?: number | undefined;
   strikerId: string;
   bowlerId: string;
   fieldZone: FieldZone;
@@ -38,8 +40,10 @@ export interface OverPoint {
   runRate: number;
 }
 
-export const ballTotal = (ball: InsightBall) =>
+export const grossBallTotal = (ball: InsightBall) =>
   ball.batterRuns + ball.wide + ball.noBall + ball.bye + ball.legBye + (ball.penalty ?? 0);
+
+export const ballTotal = (ball: InsightBall) => grossBallTotal(ball) - (ball.wicketPenalty ?? 0);
 
 /** Runs, wickets and running run rate for each over that has at least one ball. */
 export function overProgression(balls: InsightBall[], ballsPerOver = 6): OverPoint[] {
@@ -180,20 +184,6 @@ export interface InsightInningsData {
 /** Turns a scorer match snapshot into chart data. Only one-innings-a-side matches get a chase target. */
 export function insightsFromMatch(match: CricketMatch): InsightInningsData[] {
   return match.innings.map((innings, index) => {
-    const previous = match.innings[index - 1];
-    const previousRuns = previous
-      ? previous.deliveries.reduce(
-          (sum, ball) =>
-            sum +
-            ball.batterRuns +
-            ball.extras.wide +
-            ball.extras.noBall +
-            ball.extras.bye +
-            ball.extras.legBye +
-            ball.extras.penalty,
-          0,
-        )
-      : 0;
     return {
       id: innings.id,
       number: innings.number,
@@ -210,6 +200,7 @@ export function insightsFromMatch(match: CricketMatch): InsightInningsData[] {
         bye: ball.extras.bye,
         legBye: ball.extras.legBye,
         penalty: ball.extras.penalty,
+        wicketPenalty: ball.wicketPenalty,
         strikerId: ball.strikerId,
         nonStrikerId: ball.nonStrikerId,
         bowlerId: ball.bowlerId,
