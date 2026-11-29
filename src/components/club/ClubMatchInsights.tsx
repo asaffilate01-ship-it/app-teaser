@@ -1,5 +1,6 @@
 import { MatchCharts } from "@/components/club/MatchCharts";
 import { OverAnalysis } from "@/components/club/OverAnalysis";
+import { InningsCoachingEvidence } from "@/components/club/InningsCoachingEvidence";
 import { WagonWheelField } from "@/components/WagonWheelField";
 import type { WheelBall } from "@/lib/wagon-geometry";
 import { useMemo, useState } from "react";
@@ -485,6 +486,7 @@ export function InningsDashboard({
           />
         </div>
       </div>
+      <InningsCoachingEvidence balls={innings.balls} />
       <OverAnalysis innings={innings} ballsPerOver={perOver} />
       <MatchCharts
         innings={innings}
