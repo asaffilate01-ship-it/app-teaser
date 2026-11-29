@@ -1,10 +1,19 @@
-import type { CricketMatch, Delivery, DeliveryStyle, Innings } from "./cricket.ts";
+import {
+  deliveryRuns,
+  type CricketMatch,
+  type Delivery,
+  type DeliveryStyle,
+  type Innings,
+} from "./cricket.ts";
 
 export type Phase = "Powerplay" | "Middle" | "Death";
 
 export interface SplitRow {
   label: string;
   balls: number;
+  /** Gross runs before team wicket deductions. */
+  grossRuns: number;
+  wicketDeductions: number;
   runs: number;
   wickets: number;
   dots: number;
@@ -45,26 +54,18 @@ export function phaseOf(
 
 const row = (label: string, deliveries: readonly Delivery[]): SplitRow => {
   const balls = deliveries.filter((d) => d.legal).length;
-  const runs = deliveries.reduce(
-    (sum, d) =>
-      sum +
-      d.batterRuns +
-      d.extras.wide +
-      d.extras.noBall +
-      d.extras.bye +
-      d.extras.legBye +
-      d.extras.penalty,
-    0,
-  );
+  const grossRuns = deliveries.reduce((sum, d) => sum + deliveryRuns(d), 0);
+  const wicketDeductions = deliveries.reduce((sum, d) => sum + (d.wicketPenalty ?? 0), 0);
+  const runs = grossRuns - wicketDeductions;
   return {
     label,
     balls,
+    grossRuns,
+    wicketDeductions,
     runs,
     wickets: deliveries.filter((d) => d.dismissal).length,
-    dots: deliveries.filter(
-      (d) => d.legal && d.batterRuns === 0 && !d.extras.bye && !d.extras.legBye && !d.dismissal,
-    ).length,
-    boundaries: deliveries.filter((d) => d.batterRuns >= 4).length,
+    dots: deliveries.filter((d) => d.legal && deliveryRuns(d) === 0 && !d.dismissal).length,
+    boundaries: deliveries.filter((d) => d.batterRuns === 4 || d.batterRuns === 6).length,
     runRate: balls ? Math.round(((runs * 6) / balls) * 100) / 100 : 0,
   };
 };
@@ -103,5 +104,8 @@ export function bowlingTypeSplits(deliveries: readonly Delivery[]): SplitRow[] {
         deliveries.filter((d) => d.deliveryStyle === style),
       ),
     ),
-  ].filter((item) => item.balls > 0 || item.runs > 0);
+  ].filter(
+    (item) =>
+      item.balls > 0 || item.grossRuns > 0 || item.wicketDeductions > 0 || item.wickets > 0,
+  );
 }
