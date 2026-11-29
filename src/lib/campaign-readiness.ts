@@ -31,7 +31,8 @@ export function validCampaignCountryInput(value: string): boolean {
 }
 
 export function campaignDraftError(draft: CampaignDraft): string | null {
-  if (!draft.advertiser.trim() || !draft.name.trim()) return "Enter an advertiser and campaign name.";
+  if (!draft.advertiser.trim() || !draft.name.trim())
+    return "Enter an advertiser and campaign name.";
   if (!calendarDay(draft.starts_on)) return "Enter a valid start date.";
   if (draft.ends_on && (!calendarDay(draft.ends_on) || draft.ends_on < draft.starts_on))
     return "End date must be on or after the start date.";
