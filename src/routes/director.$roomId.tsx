@@ -175,6 +175,13 @@ function ScopedCameraDirector({
               fail(new Error("Live camera connection failed. Reconnect to try again."));
               return;
             }
+            if (state === "disconnected") {
+              setStreams((previous) => {
+                const next = { ...previous };
+                delete next[deviceId];
+                return next;
+              });
+            }
             setStates((previous) => ({ ...previous, [deviceId]: state }));
           },
           onError: (error) => {
@@ -296,6 +303,7 @@ function ScopedCameraDirector({
       connections.clear();
       applyDevices([], false);
       setArms([]);
+      setRoom(null);
       setMessage(error instanceof Error ? error.message : "Could not verify camera access.");
     } finally {
       if (current()) {
@@ -407,7 +415,12 @@ function ScopedCameraDirector({
   if (authorised === false)
     return <DirectorGate text="Your account is not authorised to direct this match's cameras." />;
   if (authorised === null || !room)
-    return <DirectorGate text={message || "Loading private live camera feeds…"} />;
+    return (
+      <DirectorGate
+        text={message || "Loading private live camera feeds…"}
+        retry={Boolean(message)}
+      />
+    );
 
   const armedDevices = devices.filter((device) =>
     arms.some((arm) => arm.device_id === device.id && arm.armed && arm.consent_confirmed),
@@ -733,12 +746,21 @@ function DirectorVideo({ stream, muted }: { stream: MediaStream | null; muted: b
   );
 }
 
-function DirectorGate({ text }: { text: string }) {
+function DirectorGate({ text, retry = false }: { text: string; retry?: boolean }) {
   return (
     <main className="scoreboard-stage flex min-h-screen items-center justify-center px-5 text-center">
       <div className="broadcast-panel max-w-md p-8">
         <Camera className="mx-auto mb-4 size-10 text-gold" aria-hidden="true" />
         <p>{text}</p>
+        {retry && (
+          <button
+            type="button"
+            className="action-primary mt-5"
+            onClick={() => window.location.reload()}
+          >
+            Retry camera access
+          </button>
+        )}
         <Link to="/platform" search={{ section: "capture" }} className="action-secondary mt-5">
           Back to club workspace
         </Link>
