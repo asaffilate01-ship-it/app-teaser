@@ -19,6 +19,7 @@ import { CameraCloudRecordingPanel } from "@/components/CameraCloudRecordingPane
 import { Cloud } from "lucide-react";
 import { directorGridClass, directorVisibleDevices } from "@/lib/camera-limits";
 import { freshCameraPresence } from "@/lib/camera-command-receipts";
+import { createDirectorConnections } from "@/lib/director-connections";
 import { getCloudClient, isCloudConfigured, type CameraPresence } from "@/lib/cloud";
 import {
   connectLiveCamera,
@@ -104,14 +105,50 @@ function ScopedCameraDirector({
   const [commandRefreshKey, setCommandRefreshKey] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const liveRef = useRef<Map<string, LiveCameraSession>>(new Map());
-  const connectingRef = useRef<Set<string>>(new Set());
-  const activeRef = useRef(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const connections = useRef(createDirectorConnections<LiveCameraSession>()).current;
+  const activeRef = useRef(false);
+  const scopeRef = useRef(0);
+  const refreshLock = useRef(false);
+  const sessionUserId = session?.user.id;
+
+  const applyDevices = useCallback(
+    (next: DeviceRecord[], open: boolean) => {
+      const ids = new Set(next.map((device) => device.id));
+      const visible = open ? ids : new Set<string>();
+      connections.retain([...visible]);
+      setDevices(next);
+      setStreams((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([id]) => visible.has(id))),
+      );
+      setStates((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([id]) => visible.has(id))),
+      );
+      setPresence((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([id]) => ids.has(id))),
+      );
+      setSoundDevice((previous) => (previous && visible.has(previous) ? previous : null));
+    },
+    [connections],
+  );
 
   const connectDevice = useCallback(
     async (deviceId: string) => {
-      if (liveRef.current.has(deviceId) || connectingRef.current.has(deviceId)) return;
-      connectingRef.current.add(deviceId);
+      if (!activeRef.current) return;
+      const attempt = connections.begin(deviceId);
+      if (!attempt) return;
+      const current = () => activeRef.current && connections.current(deviceId, attempt);
+      const fail = (error: unknown) => {
+        if (!current() || !connections.fail(deviceId, attempt)) return;
+        setStreams((previous) => {
+          const next = { ...previous };
+          delete next[deviceId];
+          return next;
+        });
+        setStates((previous) => ({ ...previous, [deviceId]: "failed" }));
+        setMessage(error instanceof Error ? error.message : "Private camera stream failed.");
+      };
+      setStates((previous) => ({ ...previous, [deviceId]: "connecting" }));
       try {
         const connection = await connectLiveCamera({
           roomId,
@@ -119,66 +156,110 @@ function ScopedCameraDirector({
           identity: "director:" + crypto.randomUUID(),
           mode: "director",
           onReady: (from) => {
-            if (from === deviceId) {
-              void liveRef.current
-                .get(deviceId)
-                ?.watch(deviceId)
-                .catch((error: unknown) => setMessage(String(error)));
+            if (current() && from === deviceId) {
+              void connections.get(deviceId)?.watch(deviceId).catch(fail);
             }
           },
           onStream: (from, stream) => {
-            if (!activeRef.current || from !== deviceId) return;
-            setStreams((current) => {
-              const next = { ...current };
+            if (!current() || from !== deviceId) return;
+            setStreams((previous) => {
+              const next = { ...previous };
               if (stream) next[deviceId] = stream;
               else delete next[deviceId];
               return next;
             });
           },
           onStatus: (from, state) => {
-            if (activeRef.current && from === deviceId) {
-              setStates((current) => ({ ...current, [deviceId]: state }));
+            if (!current() || from !== deviceId) return;
+            if (state === "failed") {
+              fail(new Error("Live camera connection failed. Reconnect to try again."));
+              return;
             }
+            if (state === "disconnected") {
+              setStreams((previous) => {
+                const next = { ...previous };
+                delete next[deviceId];
+                return next;
+              });
+            }
+            setStates((previous) => ({ ...previous, [deviceId]: state }));
           },
           onError: (error) => {
-            if (activeRef.current) setMessage(error);
+            if (current()) setMessage(error);
           },
         });
-        if (!activeRef.current) {
-          connection.close();
-          return;
-        }
-        liveRef.current.set(deviceId, connection);
+        if (!connections.attach(deviceId, attempt, connection)) return;
         await connection.watch(deviceId);
       } catch (error) {
-        if (activeRef.current) {
-          setMessage(error instanceof Error ? error.message : "Private camera stream failed.");
-        }
-      } finally {
-        connectingRef.current.delete(deviceId);
+        fail(error);
       }
     },
-    [roomId],
+    [connections, roomId],
+  );
+
+  const loadRoom = useCallback(
+    async (current: () => boolean) => {
+      const client = getCloudClient();
+      const access = await client.rpc("can_direct_camera_room", { p_room_id: roomId });
+      if (access.error) throw access.error;
+      if (!current()) return false;
+      if (access.data !== true) {
+        connections.clear();
+        applyDevices([], false);
+        setArms([]);
+        setRoom(null);
+        setAuthorised(false);
+        return false;
+      }
+      const [roomResult, deviceResult, armResult] = await Promise.all([
+        client.from("camera_rooms").select("id,name,status,match_id").eq("id", roomId).single(),
+        client
+          .from("camera_devices")
+          .select("id,label,angle")
+          .eq("room_id", roomId)
+          .is("removed_at", null),
+        client
+          .from("camera_recording_arms")
+          .select("device_id,armed,consent_confirmed")
+          .eq("room_id", roomId),
+      ]);
+      if (roomResult.error) throw roomResult.error;
+      if (deviceResult.error) throw deviceResult.error;
+      if (armResult.error) throw armResult.error;
+      if (!current()) return false;
+      const nextRoom = roomResult.data as RoomRecord;
+      const nextDevices = (deviceResult.data ?? []) as DeviceRecord[];
+      setRoom(nextRoom);
+      applyDevices(nextDevices, nextRoom.status === "open");
+      setArms((armResult.data ?? []) as RecordingArm[]);
+      setAuthorised(true);
+      if (nextRoom.status === "open")
+        void Promise.allSettled(nextDevices.map((device) => connectDevice(device.id)));
+      return true;
+    },
+    [applyDevices, connectDevice, connections, roomId],
   );
 
   useEffect(() => {
-    if (!configured || !session) return;
+    if (!configured || !sessionUserId) return;
     const client = getCloudClient();
+    const scope = ++scopeRef.current;
     activeRef.current = true;
+    refreshLock.current = false;
+    setAuthorised(null);
+    setRoom(null);
+    setRefreshing(false);
+    const current = () => activeRef.current && scopeRef.current === scope;
     let presenceChannel: ReturnType<typeof client.channel> | null = null;
     const load = async () => {
       try {
-        const access = await client.rpc("can_direct_camera_room", { p_room_id: roomId });
-        if (access.error) throw access.error;
-        if (!activeRef.current) return;
-        setAuthorised(access.data === true);
-        if (access.data !== true) return;
-
+        if (!(await loadRoom(current)) || !current()) return;
         await client.realtime.setAuth();
+        if (!current()) return;
         presenceChannel = client
           .channel("camera:" + roomId, { config: { private: true } })
           .on("presence", { event: "sync" }, () => {
-            if (!activeRef.current || !presenceChannel) return;
+            if (!current() || !presenceChannel) return;
             const members = Object.values(
               presenceChannel.presenceState(),
             ).flat() as unknown as CameraPresence[];
@@ -191,70 +272,61 @@ function ScopedCameraDirector({
             );
           })
           .subscribe();
-        const [roomResult, deviceResult, armResult] = await Promise.all([
-          client.from("camera_rooms").select("id,name,status,match_id").eq("id", roomId).single(),
-          client
-            .from("camera_devices")
-            .select("id,label,angle")
-            .eq("room_id", roomId)
-            .is("removed_at", null),
-          client
-            .from("camera_recording_arms")
-            .select("device_id,armed,consent_confirmed")
-            .eq("room_id", roomId),
-        ]);
-        if (roomResult.error) throw roomResult.error;
-        if (deviceResult.error) throw deviceResult.error;
-        if (armResult.error) throw armResult.error;
-        if (!activeRef.current) return;
-        setRoom(roomResult.data as RoomRecord);
-        const connectedDevices = (deviceResult.data ?? []) as DeviceRecord[];
-        setDevices(connectedDevices);
-        setArms((armResult.data ?? []) as RecordingArm[]);
-        await Promise.allSettled(connectedDevices.map((device) => connectDevice(device.id)));
       } catch (error) {
-        if (activeRef.current) {
-          setMessage(error instanceof Error ? error.message : "Camera room failed to load.");
-        }
+        if (!current()) return;
+        connections.clear();
+        applyDevices([], false);
+        setRoom(null);
+        setMessage(error instanceof Error ? error.message : "Camera room failed to load.");
       }
     };
     void load();
     return () => {
       activeRef.current = false;
+      scopeRef.current += 1;
       if (presenceChannel) void client.removeChannel(presenceChannel);
-      for (const connection of liveRef.current.values()) connection.close();
-      liveRef.current.clear();
+      connections.clear();
     };
-  }, [configured, roomId, session, connectDevice]);
+  }, [configured, roomId, sessionUserId, loadRoom, connections, applyDevices]);
 
   const refresh = async () => {
+    if (refreshLock.current || !activeRef.current || commandLock.current) return;
+    refreshLock.current = true;
+    setRefreshing(true);
     setMessage("");
+    const scope = scopeRef.current;
+    const current = () => activeRef.current && scopeRef.current === scope;
     try {
-      const client = getCloudClient();
-      const [deviceResult, armResult] = await Promise.all([
-        client
-          .from("camera_devices")
-          .select("id,label,angle")
-          .eq("room_id", roomId)
-          .is("removed_at", null),
-        client
-          .from("camera_recording_arms")
-          .select("device_id,armed,consent_confirmed")
-          .eq("room_id", roomId),
-      ]);
-      if (deviceResult.error) throw deviceResult.error;
-      if (armResult.error) throw armResult.error;
-      const nextDevices = (deviceResult.data ?? []) as DeviceRecord[];
-      setDevices(nextDevices);
-      setArms((armResult.data ?? []) as RecordingArm[]);
-      await Promise.allSettled(nextDevices.map((device) => connectDevice(device.id)));
+      await loadRoom(current);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not refresh cameras.");
+      if (!current()) return;
+      connections.clear();
+      applyDevices([], false);
+      setArms([]);
+      setRoom(null);
+      setMessage(error instanceof Error ? error.message : "Could not verify camera access.");
+    } finally {
+      if (current()) {
+        refreshLock.current = false;
+        setRefreshing(false);
+      }
     }
   };
 
+  const reconnect = (deviceId: string) => {
+    if (!authorised || refreshing || room?.status !== "open" || refreshLock.current) return;
+    if (!devices.some((device) => device.id === deviceId)) return;
+    connections.remove(deviceId);
+    setStreams((previous) => {
+      const next = { ...previous };
+      delete next[deviceId];
+      return next;
+    });
+    void connectDevice(deviceId);
+  };
+
   const command = async (action: "start" | "stop", deviceIds: string[]) => {
-    if (!session || !authorised || busy || commandLock.current) return;
+    if (!session || !authorised || busy || commandLock.current || refreshLock.current) return;
     const allowed = new Set(
       devices
         .filter((device) =>
@@ -343,7 +415,12 @@ function ScopedCameraDirector({
   if (authorised === false)
     return <DirectorGate text="Your account is not authorised to direct this match's cameras." />;
   if (authorised === null || !room)
-    return <DirectorGate text={message || "Loading private live camera feeds…"} />;
+    return (
+      <DirectorGate
+        text={message || "Loading private live camera feeds…"}
+        retry={Boolean(message)}
+      />
+    );
 
   const armedDevices = devices.filter((device) =>
     arms.some((arm) => arm.device_id === device.id && arm.armed && arm.consent_confirmed),
@@ -382,8 +459,14 @@ function ScopedCameraDirector({
               <span className="hero-chip">Room {room.status}</span>
             </div>
           </div>
-          <button onClick={() => void refresh()} className="action-secondary min-h-11">
-            <RefreshCw className="size-4" /> Refresh devices
+          <button
+            type="button"
+            disabled={refreshing || busy}
+            onClick={() => void refresh()}
+            className="action-secondary min-h-11"
+          >
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />{" "}
+            {refreshing ? "Refreshing devices…" : "Refresh devices"}
           </button>
         </header>
 
@@ -402,7 +485,7 @@ function ScopedCameraDirector({
             ))}
           </div>
           <button
-            disabled={busy || room.status !== "open" || armedDevices.length === 0}
+            disabled={busy || refreshing || room.status !== "open" || armedDevices.length === 0}
             onClick={() =>
               void command(
                 "start",
@@ -414,7 +497,7 @@ function ScopedCameraDirector({
             <Radio className="size-4" /> Record armed cameras
           </button>
           <button
-            disabled={busy || devices.length === 0}
+            disabled={busy || refreshing || devices.length === 0}
             onClick={() =>
               void command(
                 "stop",
@@ -514,13 +597,10 @@ function ScopedCameraDirector({
                           : "Waiting for private live camera…"}
                       </span>
                       <button
-                        onClick={() =>
-                          void (
-                            liveRef.current.get(device.id)?.watch(device.id) ??
-                            connectDevice(device.id)
-                          ).catch((error: unknown) => setMessage(String(error)))
-                        }
-                        className="action-secondary min-h-9 text-xs"
+                        type="button"
+                        disabled={refreshing || room.status !== "open"}
+                        onClick={() => reconnect(device.id)}
+                        className="action-secondary min-h-11 text-xs"
                       >
                         <RefreshCw className="size-3.5" aria-hidden="true" /> Reconnect
                       </button>
@@ -575,7 +655,7 @@ function ScopedCameraDirector({
                     </button>
                     {armed && (
                       <button
-                        disabled={busy || room.status !== "open"}
+                        disabled={busy || refreshing || room.status !== "open"}
                         onClick={() => void command("start", [device.id])}
                         className="action-primary min-h-9 text-xs"
                       >
@@ -666,12 +746,21 @@ function DirectorVideo({ stream, muted }: { stream: MediaStream | null; muted: b
   );
 }
 
-function DirectorGate({ text }: { text: string }) {
+function DirectorGate({ text, retry = false }: { text: string; retry?: boolean }) {
   return (
     <main className="scoreboard-stage flex min-h-screen items-center justify-center px-5 text-center">
       <div className="broadcast-panel max-w-md p-8">
         <Camera className="mx-auto mb-4 size-10 text-gold" aria-hidden="true" />
         <p>{text}</p>
+        {retry && (
+          <button
+            type="button"
+            className="action-primary mt-5"
+            onClick={() => window.location.reload()}
+          >
+            Retry camera access
+          </button>
+        )}
         <Link to="/platform" search={{ section: "capture" }} className="action-secondary mt-5">
           Back to club workspace
         </Link>
