@@ -51,9 +51,10 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   const peers = new Map<string, Peer>();
   let closed = false;
   let subscribed = false;
+  let joined = false;
 
   async function send(message: CameraSignal): Promise<void> {
-    if (closed || !subscribed) return;
+    if (closed || !subscribed) throw new Error("Live camera signalling is disconnected.");
     const result = await channel.send({ type: "broadcast", event: "rtc", payload: message });
     if (result !== "ok") throw new Error("Live camera signalling is unavailable.");
   }
@@ -159,21 +160,38 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   try {
     await new Promise<void>((resolve, reject) => {
       channel.subscribe((status, error) => {
+        if (closed) return;
         if (status === "SUBSCRIBED") {
           subscribed = true;
+          joined = true;
           resolve();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          reject(new Error(error?.message ?? "Private live-video access was denied."));
+          subscribed = false;
+          const failure = new Error(error?.message ?? "Private live-video access is unavailable.");
+          if (joined) {
+            if (mode === "director") onStatus?.(cameraId, "failed");
+            else onError?.(failure.message);
+          } else reject(failure);
         }
       });
     });
   } catch (error) {
+    closed = true;
+    subscribed = false;
     void client.removeChannel(channel);
     throw error;
   }
 
   if (mode === "camera") {
-    await send({ kind: "ready", from: identity });
+    try {
+      await send({ kind: "ready", from: identity });
+    } catch (error) {
+      closed = true;
+      subscribed = false;
+      for (const remoteId of peers.keys()) release(remoteId);
+      void client.removeChannel(channel);
+      throw error;
+    }
   }
 
   return {
