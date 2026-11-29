@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { Download, LoaderCircle } from "lucide-react";
+import { downloadCsv } from "@/lib/stats-export";
 import { getCloudClient } from "@/lib/cloud";
 import {
+  clubEarningsCsv,
+  filterClubEarnings,
   formatMoney,
+  readClubEarnings,
   periodRange,
   totalsByCurrency,
   type EarningsPeriod,
@@ -24,26 +28,50 @@ export function AdEarningsPanel({
 }: Pick<OfficeProps, "organisationId" | "role">) {
   const allowed = financeRoles.has(role);
   const [period, setPeriod] = useState<EarningsPeriod>("month");
-  const [rows, setRows] = useState<PromoEarningRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const { from, to } = periodRange(period);
+  const scope = JSON.stringify([organisationId, role, from, to, attempt]);
+  const [result, setResult] = useState<{
+    scope: string;
+    rows: PromoEarningRow[] | null;
+    error: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
     let active = true;
-    setRows(null);
-    setError(null);
-    const { from, to } = periodRange(period);
-    void getCloudClient()
-      .rpc("club_promo_earnings", { p_organisation_id: organisationId, p_from: from, p_to: to })
-      .then(({ data, error: failure }) => {
-        if (!active) return;
-        if (failure) setError("Ad earnings could not load. Try again shortly.");
-        else setRows((data ?? []) as PromoEarningRow[]);
-      });
+    const load = async () => {
+      try {
+        const { data, error } = await getCloudClient().rpc("club_promo_earnings", {
+          p_organisation_id: organisationId,
+          p_from: from,
+          p_to: to,
+        });
+        if (error) throw error;
+        const rows = readClubEarnings(data);
+        if (active) setResult({ scope, rows, error: null });
+      } catch {
+        if (active)
+          setResult({
+            scope,
+            rows: null,
+            error: "Ad earnings could not be verified. Refresh to try again.",
+          });
+      }
+    };
+    void load();
     return () => {
       active = false;
     };
-  }, [allowed, organisationId, period]);
+  }, [allowed, organisationId, from, to, scope]);
+
+  const current = result?.scope === scope ? result : null;
+  const rows = current?.rows ?? null;
+  const error = current?.error ?? null;
+  const filtered = filterClubEarnings(rows ?? [], search, currency);
+  const codes = [...new Set((rows ?? []).map((row) => row.currency))].sort();
 
   if (!allowed) {
     return (
@@ -53,7 +81,7 @@ export function AdEarningsPanel({
     );
   }
 
-  const totals = rows ? totalsByCurrency(rows) : [];
+  const totals = totalsByCurrency(filtered);
   return (
     <div className="space-y-4">
       <OfficeCard
@@ -83,7 +111,7 @@ export function AdEarningsPanel({
 
       <OfficeCard
         title="Your share"
-        description="Estimated from how often each ad ran on your screens. CricLume confirms the final amount when a campaign ends."
+        description="Estimates based on recorded ad plays. They do not confirm a settled payment or a reconciled ledger."
         action={
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Period">
             {periods.map(([value, label]) => (
@@ -92,7 +120,10 @@ export function AdEarningsPanel({
                 type="button"
                 className="office-choice px-3 text-xs font-bold"
                 aria-pressed={period === value}
-                onClick={() => setPeriod(value)}
+                onClick={() => {
+                  setPeriod(value);
+                  setCurrency("");
+                }}
               >
                 {label}
               </button>
@@ -100,17 +131,81 @@ export function AdEarningsPanel({
           </div>
         }
       >
-        {error && <p className="office-meta">{error}</p>}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="office-meta">
+            {from} to {to} · UTC
+          </p>
+          <button
+            type="button"
+            className="action-secondary min-h-11"
+            disabled={!current}
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            Refresh estimates
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="office-meta">
+            {error}
+          </p>
+        )}
         {!rows && !error && (
           <p className="office-meta flex items-center gap-2">
             <LoaderCircle className="size-4 animate-spin" /> Loading…
           </p>
         )}
         {rows && rows.length === 0 && (
-          <Empty>No ads have run on your screens in this period yet.</Empty>
+          <Empty>No campaign estimates returned for this period.</Empty>
         )}
         {rows && rows.length > 0 && (
           <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="office-label">Find advertiser or campaign</span>
+                <input
+                  type="search"
+                  className="scorer-input min-h-11"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="office-label">Currency</span>
+                <select
+                  className="scorer-input min-h-11"
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value)}
+                >
+                  <option value="">All currencies</option>
+                  {codes.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                  {currency && !codes.includes(currency) && (
+                    <option value={currency}>{currency} (unavailable)</option>
+                  )}
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="office-meta" role="status">
+                Showing {filtered.length} of {rows.length} loaded estimates.
+              </p>
+              <button
+                type="button"
+                className="action-secondary min-h-11"
+                disabled={!filtered.length}
+                onClick={() =>
+                  downloadCsv(
+                    `criclume-club-earnings-${from}-${to}.csv`,
+                    clubEarningsCsv(filtered, from, to),
+                  )
+                }
+              >
+                <Download className="size-4" aria-hidden="true" /> Export estimates
+              </button>
+            </div>
             <div className="grid gap-2 sm:grid-cols-3">
               {totals.map((total) => (
                 <div key={total.currency} className="office-stat">
@@ -120,9 +215,9 @@ export function AdEarningsPanel({
               ))}
             </div>
             <ul className="divide-y divide-border">
-              {rows.map((row) => (
+              {filtered.map((row) => (
                 <li
-                  key={row.campaign_id}
+                  key={`${row.campaign_id}:${row.currency}`}
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                 >
                   <div className="min-w-0">
@@ -136,6 +231,11 @@ export function AdEarningsPanel({
                 </li>
               ))}
             </ul>
+            {!filtered.length && <Empty>No loaded estimates match these filters.</Empty>}
+            <p className="office-meta">
+              Keep financial exports private. Totals and exports cover filtered, loaded records
+              only.
+            </p>
           </div>
         )}
       </OfficeCard>
