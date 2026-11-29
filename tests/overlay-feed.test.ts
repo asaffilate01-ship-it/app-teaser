@@ -70,3 +70,27 @@ test("moments: wicket beats boundary; fifty beats four; nothing on first load", 
   assert.equal(detectMoment(before, six)?.title, "SIX");
   assert.equal(detectMoment(before, before), null);
 });
+
+test("innings changes and score rollbacks do not trigger false broadcast highlights", () => {
+  const before = buildOverlayFeed(board({ inningsNumber: 1 }));
+  const boundary = [{ label: "4", kind: "boundary" }];
+  const changes = [
+    { battingTeamId: "a", inningsNumber: 2, runs: 104, wickets: 3 },
+    { inningsNumber: 2, runs: 104, wickets: 3 },
+    { inningsNumber: 1, runs: 96, overs: "12.1" },
+    { inningsNumber: 1, runs: 104, wickets: 1 },
+    { inningsNumber: 1, runs: 104, overs: "11.5" },
+    { inningsNumber: 1, runs: 104, superOver: true },
+  ];
+  for (const change of changes) {
+    const next = buildOverlayFeed(board({ ...change, recent: boundary }));
+    assert.equal(detectMoment(before, next), null);
+  }
+});
+
+test("an old boundary in the ball trail is not a new boundary without matching runs", () => {
+  const recent = [{ label: "6", kind: "boundary" }];
+  const before = buildOverlayFeed(board({ recent }));
+  const next = buildOverlayFeed(board({ runs: 101, overs: "12.1", recent }));
+  assert.equal(detectMoment(before, next), null);
+});

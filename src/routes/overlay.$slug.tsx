@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { lockDarkWhileMounted } from "@/lib/theme";
 import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import { fetchGroundNames } from "@/lib/ground-screen-cloud";
+import { createLivePolling } from "@/lib/live-polling";
 import type { PublicBoardInput } from "@/lib/ground-board";
 import {
   buildOverlayFeed,
@@ -47,13 +48,31 @@ const FACT_MS = 6000;
  * scoreboard; names only when the club switched them on (juniors need consent), else batting numbers.
  */
 function ScoreOverlay() {
-  // Broadcast and camera screens always stay dark, whatever look the visitor picked.
-  useEffect(() => lockDarkWhileMounted(), []);
   const { slug } = Route.useParams();
   const { layout = "bar", names: namesSetting } = Route.useSearch();
+  return (
+    <ScopedOverlay
+      key={`${slug}:${namesSetting ?? "on"}`}
+      slug={slug}
+      layout={layout}
+      namesSetting={namesSetting}
+    />
+  );
+}
+
+function ScopedOverlay({
+  slug,
+  layout,
+  namesSetting,
+}: {
+  slug: string;
+  layout: OverlayLayout;
+  namesSetting: "off" | undefined;
+}) {
+  useEffect(() => lockDarkWhileMounted(), []);
   const [board, setBoard] = useState<PublicBoardInput | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState(!isCloudConfigured());
   const [moment, setMoment] = useState<OverlayMoment | null>(null);
   const [factIndex, setFactIndex] = useState(0);
   const previous = useRef<OverlayFeed | null>(null);
@@ -66,22 +85,43 @@ function ScoreOverlay() {
   useEffect(() => {
     if (!isCloudConfigured()) return;
     let active = true;
-    const load = async () => {
-      const { data: next, error } = await getCloudClient().rpc("get_public_scoreboard", {
-        p_slug: slug,
-      });
+    const unavailable = () => {
       if (!active) return;
-      if (error || !next) setOffline(true);
-      else {
+      setBoard(null);
+      setNames({});
+      setMoment(null);
+      previous.current = null;
+      setOffline(true);
+    };
+    const load = async () => {
+      try {
+        const { data: next, error } = await getCloudClient().rpc("get_public_scoreboard", {
+          p_slug: slug,
+        });
+        if (!active) return;
+        if (error || !next) {
+          unavailable();
+          return;
+        }
         setBoard(next as unknown as PublicBoardInput);
         setOffline(false);
+      } catch {
+        unavailable();
       }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 4_000);
+    const polling = createLivePolling({
+      load,
+      interval: () => 4_000,
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+    });
+    const reconnect = () => void polling.request();
+    void polling.request();
+    window.addEventListener("online", reconnect);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      polling.dispose();
+      window.removeEventListener("online", reconnect);
     };
   }, [slug]);
 
@@ -94,7 +134,7 @@ function ScoreOverlay() {
     const load = () =>
       void fetchGroundNames(slug)
         .then((next) => active && setNames(next))
-        .catch(() => undefined);
+        .catch(() => active && setNames({}));
     load();
     const timer = window.setInterval(load, 60_000);
     return () => {
@@ -103,19 +143,33 @@ function ScoreOverlay() {
     };
   }, [slug, namesSetting]);
 
-  const feed = board ? buildOverlayFeed(board, names) : null;
+  const feed = board ? buildOverlayFeed(board, namesSetting === "off" ? {} : names) : null;
 
   // Flash a sting for wickets, boundaries and milestones.
   useEffect(() => {
-    if (!feed) return;
+    if (!feed) {
+      previous.current = null;
+      setMoment(null);
+      return;
+    }
     const next = detectMoment(previous.current, feed);
     previous.current = feed;
-    if (!next) return;
+    if (!next) {
+      setMoment(null);
+      return;
+    }
     setMoment(next);
     const timer = window.setTimeout(() => setMoment(null), MOMENT_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed?.runs, feed?.wickets, feed?.overs]);
+  }, [
+    feed?.runs,
+    feed?.wickets,
+    feed?.overs,
+    feed?.battingTeamId,
+    feed?.inningsNumber,
+    feed?.superOver,
+  ]);
 
   const factCount = feed?.facts.length ?? 0;
   useEffect(() => {

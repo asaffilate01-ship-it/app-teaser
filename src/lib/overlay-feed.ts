@@ -14,6 +14,9 @@ export interface OverlayBatter {
 }
 
 export interface OverlayFeed {
+  battingTeamId: string;
+  inningsNumber: number | null;
+  legalBalls: number;
   battingName: string;
   battingCode: string;
   bowlingCode: string;
@@ -178,6 +181,9 @@ export function buildOverlayFeed(
           : `v ${teamCode(bowling)}`;
 
   return {
+    battingTeamId: batting.id,
+    inningsNumber: typeof state["inningsNumber"] === "number" ? state["inningsNumber"] : null,
+    legalBalls: legal,
     battingName: batting.shortName || batting.name,
     battingCode: teamCode(batting),
     bowlingCode: teamCode(bowling),
@@ -210,6 +216,16 @@ export interface OverlayMoment {
  */
 export function detectMoment(prev: OverlayFeed | null, next: OverlayFeed): OverlayMoment | null {
   if (!prev) return null;
+  // New innings and score corrections establish a baseline, not a broadcast highlight.
+  if (
+    prev.battingTeamId !== next.battingTeamId ||
+    prev.inningsNumber !== next.inningsNumber ||
+    prev.superOver !== next.superOver ||
+    next.runs < prev.runs ||
+    next.wickets < prev.wickets ||
+    next.legalBalls < prev.legalBalls
+  )
+    return null;
   const sameBall =
     prev.runs === next.runs && prev.wickets === next.wickets && prev.overs === next.overs;
   if (sameBall) return null;
@@ -241,8 +257,9 @@ export function detectMoment(prev: OverlayFeed | null, next: OverlayFeed): Overl
     const who = striker
       ? `${striker.name} ${striker.runs} (${striker.balls})`
       : `${next.battingCode} ${next.runs}-${next.wickets}`;
-    if (last.label === "6") return { kind: "six", title: "SIX", detail: who };
-    if (last.label === "4") return { kind: "four", title: "FOUR", detail: who };
+    const addedRuns = next.runs - prev.runs;
+    if (last.label === "6" && addedRuns >= 6) return { kind: "six", title: "SIX", detail: who };
+    if (last.label === "4" && addedRuns >= 4) return { kind: "four", title: "FOUR", detail: who };
   }
   return null;
 }
