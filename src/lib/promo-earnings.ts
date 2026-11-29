@@ -1,3 +1,5 @@
+import { toCsv } from "./stats-export.ts";
+
 /** Pure helpers for the club's ad earnings view. */
 export interface PromoEarningRow {
   campaign_id: string;
@@ -59,4 +61,104 @@ export function formatMoney(amount: number, currency: string): string {
   } catch {
     return `${currency} ${amount.toFixed(2)}`;
   }
+}
+
+function nonNegative(value: unknown): number | null {
+  const number =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value)
+        ? Number(value)
+        : NaN;
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+/** Malformed earnings responses must not be interpreted as empty or zero-valued records. */
+export function readClubEarnings(value: unknown): PromoEarningRow[] {
+  if (!Array.isArray(value)) throw new Error("Club earnings could not be verified.");
+  const seen = new Set<string>();
+  return value.map((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new Error("Invalid campaign estimate.");
+    const row = item as Record<string, unknown>;
+    const id = row["campaign_id"];
+    const advertiser = row["advertiser"];
+    const name = row["campaign_name"];
+    const currency = row["currency"];
+    const plays = nonNegative(row["club_plays"]);
+    const share = nonNegative(row["share_percent"]);
+    const earnings = nonNegative(row["estimated_earnings"]);
+    if (
+      typeof id !== "string" ||
+      !id.trim() ||
+      typeof advertiser !== "string" ||
+      !advertiser.trim() ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof currency !== "string" ||
+      !/^[A-Z]{3}$/.test(currency) ||
+      plays === null ||
+      !Number.isSafeInteger(plays) ||
+      share === null ||
+      share > 100 ||
+      earnings === null
+    )
+      throw new Error("Invalid campaign estimate.");
+    const key = JSON.stringify([id, currency]);
+    if (seen.has(key)) throw new Error("Duplicate campaign estimate.");
+    seen.add(key);
+    return {
+      campaign_id: id,
+      advertiser,
+      campaign_name: name,
+      currency,
+      club_plays: plays,
+      share_percent: share,
+      estimated_earnings: earnings,
+    };
+  });
+}
+
+export function filterClubEarnings(
+  rows: readonly PromoEarningRow[],
+  search: string,
+  currency: string,
+): PromoEarningRow[] {
+  const query = search.trim().toLowerCase();
+  return rows.filter(
+    (row) =>
+      (!currency || row.currency === currency) &&
+      (!query || `${row.advertiser} ${row.campaign_name}`.toLowerCase().includes(query)),
+  );
+}
+
+/** Preserve the recorded estimates and reporting period, not payment or settlement instructions. */
+export function clubEarningsCsv(
+  rows: readonly PromoEarningRow[],
+  from: string,
+  to: string,
+): string {
+  const safeText = (value: string) => (/^[\s\uFEFF]*[=+\-@]/u.test(value) ? `'${value}` : value);
+  return toCsv([
+    [
+      "Advertiser",
+      "Campaign",
+      "Currency",
+      "Recorded plays",
+      "Share percent",
+      "Estimated earnings",
+      "From UTC",
+      "To UTC",
+    ],
+    ...rows.map((row) => [
+      safeText(row.advertiser),
+      safeText(row.campaign_name),
+      row.currency,
+      row.club_plays,
+      row.share_percent,
+      row.estimated_earnings,
+      from,
+      to,
+    ]),
+  ]);
 }
