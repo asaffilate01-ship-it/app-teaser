@@ -20,6 +20,13 @@ import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
 import {
+  campaignActivationError,
+  campaignDraftError,
+  filterCampaigns,
+  validCampaignCountryInput,
+  type CampaignFilter,
+} from "@/lib/campaign-readiness";
+import {
   filterStaffOrganisations,
   staffPlanChange,
   staffPlanOverview,
@@ -280,26 +287,52 @@ function Campaigns() {
   const [editing, setEditing] = useState<PromoCampaign | "new" | null>(null);
   const [place, setPlace] = useState({ country: "", region: "", city: "" });
 
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<CampaignFilter>("all");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(false);
+  const lock = useRef(false);
+  const requestId = useRef(0);
+
   const reload = useCallback(async () => {
+    const request = ++requestId.current;
     try {
       const next = await loadDesk();
+      const previews = await previewLinks(next.creatives.map((item) => item.media_path));
+      if (!active.current || request !== requestId.current) return;
       setData(next);
-      setLinks(await previewLinks(next.creatives.map((item) => item.media_path)));
+      setLinks(previews);
+      setError("");
     } catch (reason) {
-      toast.error(friendly(reason));
+      if (active.current && request === requestId.current) setError(friendly(reason));
     }
   }, []);
   useEffect(() => {
+    active.current = true;
     void reload();
+    return () => {
+      active.current = false;
+      requestId.current += 1;
+    };
   }, [reload]);
 
-  const run = async (action: () => Promise<unknown>, done: string) => {
+  const run = async (action: () => Promise<unknown>, done: string): Promise<boolean> => {
+    if (!active.current || lock.current || error) return false;
+    lock.current = true;
+    setBusy(true);
     try {
       await action();
+      if (!active.current) return false;
       toast.success(done);
       await reload();
+      return active.current;
     } catch (reason) {
-      toast.error(friendly(reason));
+      if (active.current) toast.error(friendly(reason));
+      return false;
+    } finally {
+      lock.current = false;
+      if (active.current) setBusy(false);
     }
   };
 
@@ -312,35 +345,86 @@ function Campaigns() {
   };
 
   if (!data) {
-    return (
+    return error ? (
+      <section className="office-card space-y-3" role="alert">
+        <p>Campaign register could not be loaded. {error}</p>
+        <button type="button" className="action-secondary" onClick={() => void reload()}>
+          Try again
+        </button>
+      </section>
+    ) : (
       <p className="office-meta flex items-center gap-2">
         <LoaderCircle className="size-4 animate-spin" /> Loading campaigns…
       </p>
     );
   }
 
+  const filtered = filterCampaigns(data.campaigns, search, statusFilter);
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="office-meta">
           {data.campaigns.filter((item) => item.status === "live").length} live ·{" "}
           {data.campaigns.length} total
         </p>
-        <button type="button" className="action-primary" onClick={() => setEditing("new")}>
+        <button
+          type="button"
+          className="action-primary"
+          disabled={busy || Boolean(error)}
+          onClick={() => setEditing("new")}
+        >
           <Plus className="size-4" /> New campaign
         </button>
       </div>
 
+      {error && (
+        <section className="office-card space-y-2" role="alert">
+          <p>Campaign data could not be refreshed. Changes are paused. {error}</p>
+          <button type="button" className="action-secondary" onClick={() => void reload()}>
+            Refresh register
+          </button>
+        </section>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="office-label">Search advertiser or campaign</span>
+          <input
+            type="search"
+            className="scorer-input min-h-11"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="office-label">Campaign status</span>
+          <select
+            className="scorer-input min-h-11"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as CampaignFilter)}
+          >
+            <option value="all">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="live">Enabled</option>
+            <option value="paused">Paused</option>
+            <option value="ended">Ended</option>
+          </select>
+        </label>
+      </div>
+      <p className="office-meta" role="status">
+        Showing {filtered.length} of {data.campaigns.length} loaded campaigns.
+      </p>
       {editing && (
         <CampaignForm
+          key={editing === "new" ? "new" : editing.id}
           initial={editing === "new" ? blankDraft() : editing}
           onCancel={() => setEditing(null)}
           onSave={async (draft) => {
-            await run(
+            const saved = await run(
               () => saveCampaign(editing === "new" ? null : editing.id, draft),
               editing === "new" ? "Campaign created" : "Campaign saved",
             );
-            setEditing(null);
+            if (saved) setEditing(null);
           }}
         />
       )}
@@ -382,9 +466,11 @@ function Campaigns() {
         </section>
       )}
 
-      {data.campaigns.map((campaign) => {
+      {filtered.map((campaign) => {
         const creatives = data.creatives.filter((item) => item.campaign_id === campaign.id);
         const reaches = matchesTarget(campaign, visitor);
+        const blocker = campaignActivationError(campaign, creatives, today);
+        const eligible = !blocker && campaign.status === "live" && campaign.starts_on <= today;
         return (
           <section
             key={campaign.id}
@@ -398,8 +484,8 @@ function Campaigns() {
                     {campaign.status}
                   </span>
                   {testing && (
-                    <span className={`office-pill ${reaches ? "office-pill-good" : ""}`}>
-                      {reaches ? "Shows here" : "Not shown here"}
+                    <span className={`office-pill ${reaches && eligible ? "office-pill-good" : ""}`}>
+                      {reaches && eligible ? "Eligible here" : "Not currently eligible"}
                     </span>
                   )}
                 </div>
@@ -426,6 +512,7 @@ function Campaigns() {
                   <button
                     type="button"
                     className="action-secondary"
+                    disabled={busy || Boolean(error)}
                     onClick={() =>
                       void run(() => setCampaignStatus(campaign.id, "paused"), "Campaign paused")
                     }
@@ -436,18 +523,19 @@ function Campaigns() {
                   <button
                     type="button"
                     className="action-primary"
-                    disabled={creatives.length === 0}
-                    title={creatives.length === 0 ? "Upload a banner first" : undefined}
+                    disabled={busy || Boolean(error) || Boolean(blocker)}
+                    title={blocker ?? undefined}
                     onClick={() =>
-                      void run(() => setCampaignStatus(campaign.id, "live"), "Campaign is live")
+                      void run(() => setCampaignStatus(campaign.id, "live"), "Campaign enabled — serving depends on dates and targeting")
                     }
                   >
-                    <Play className="size-4" /> Go live
+                    <Play className="size-4" /> Enable
                   </button>
                 )}
                 <button
                   type="button"
                   className="action-secondary"
+                  disabled={busy || Boolean(error)}
                   onClick={() => setEditing(campaign)}
                 >
                   Edit
@@ -455,6 +543,7 @@ function Campaigns() {
                 <button
                   type="button"
                   className="action-secondary"
+                  disabled={busy || Boolean(error)}
                   aria-label={`Delete ${campaign.name}`}
                   onClick={() => {
                     if (
@@ -476,6 +565,7 @@ function Campaigns() {
                 </button>
               </div>
             </div>
+            {blocker && <p className="text-xs text-amber-200">{blocker}</p>}
             <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               {(["top", "side"] as const).map((slot) => (
                 <SlotCreatives
@@ -483,6 +573,7 @@ function Campaigns() {
                   slot={slot}
                   creatives={creatives.filter((item) => item.slot === slot)}
                   links={links}
+                  locked={busy || Boolean(error)}
                   onUpload={(file, options) =>
                     run(() => uploadCreative(campaign.id, slot, file, options), "Banner uploaded")
                   }
@@ -507,6 +598,7 @@ function SlotCreatives({
   slot,
   creatives,
   links,
+  locked,
   onUpload,
   onToggle,
   onDelete,
@@ -514,7 +606,8 @@ function SlotCreatives({
   slot: PromoSlot;
   creatives: PromoCreative[];
   links: Record<string, string>;
-  onUpload: (file: File, options: { durationSeconds: number; altText: string }) => Promise<void>;
+  locked: boolean;
+  onUpload: (file: File, options: { durationSeconds: number; altText: string }) => Promise<boolean>;
   onToggle: (item: PromoCreative) => void;
   onDelete: (item: PromoCreative) => void;
 }) {
@@ -558,6 +651,7 @@ function SlotCreatives({
           <button
             type="button"
             className="office-choice"
+            disabled={locked}
             aria-pressed={item.active}
             onClick={() => onToggle(item)}
           >
@@ -566,6 +660,7 @@ function SlotCreatives({
           <button
             type="button"
             className="office-choice"
+            disabled={locked}
             aria-label="Remove banner"
             onClick={() => onDelete(item)}
           >
@@ -605,16 +700,17 @@ function SlotCreatives({
           type="file"
           accept="image/png,image/jpeg,image/gif,image/webp,video/mp4"
           className="sr-only"
-          disabled={busy}
+          disabled={busy || locked}
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file) return;
             setBusy(true);
-            void onUpload(file, { durationSeconds: seconds, altText: alt }).finally(() => {
-              setBusy(false);
-              setAlt("");
-            });
+            void onUpload(file, { durationSeconds: seconds, altText: alt })
+              .then((saved) => {
+                if (saved) setAlt("");
+              })
+              .finally(() => setBusy(false));
           }}
         />
       </label>
