@@ -20,6 +20,7 @@ import {
   type OverPoint,
 } from "@/lib/match-insights";
 import { teamInitials } from "@/lib/match-broadcast";
+import { nextScheduledMatch } from "@/lib/match-desk";
 
 const STARTED = new Set(["live", "innings_break", "completed"]);
 const LIVE = new Set(["live", "innings_break"]);
@@ -31,7 +32,7 @@ function playerName(data: PlatformDashboardData, id: string) {
   return data.players.find((player) => player.id === id)?.name ?? "Player";
 }
 function shortDate(value: string | null) {
-  return value
+  return value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString([], {
         day: "numeric",
         month: "short",
@@ -52,12 +53,12 @@ function liveScore(match: MatchRecord) {
 function ballsPerOver(match: MatchRecord): number {
   const settings = (match.liveState["settings"] ?? {}) as Record<string, unknown>;
   const value = Number(settings["ballsPerOver"]);
-  return Number.isFinite(value) && value > 0 ? value : 6;
+  return Number.isSafeInteger(value) && value > 0 ? value : 6;
 }
 function oversPerInnings(match: MatchRecord): number | null {
   const settings = (match.liveState["settings"] ?? {}) as Record<string, unknown>;
   const value = Number(settings["oversPerInnings"]);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 /** Picks the match to feature: a live one first, otherwise the most recently updated started match. */
@@ -117,15 +118,13 @@ export function ClubMatchInsights({
 
 function MatchDayStrip({ data }: { data: PlatformDashboardData }) {
   const live = data.matches.find((match) => LIVE.has(match.status));
-  const next = data.matches
-    .filter((match) => ["draft", "scheduled"].includes(match.status))
-    .sort((a, b) => (a.scheduledAt ?? "9").localeCompare(b.scheduledAt ?? "9"))[0];
+  const next = nextScheduledMatch(data.matches, Date.now());
   const last = data.matches
     .filter((match) => match.status === "completed")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const cards = [
     { key: "live", label: "Live match", match: live, empty: "No match live right now" },
-    { key: "next", label: "Up next", match: next, empty: "Nothing scheduled yet" },
+    { key: "next", label: "Up next", match: next, empty: "No future scheduled match" },
     { key: "last", label: "Last result", match: last, empty: "No completed matches yet" },
   ] as const;
   return (
@@ -232,7 +231,8 @@ function InsightsBoard({
 }) {
   const isLive = LIVE.has(match.status);
   const query = useQuery({
-    queryKey: ["match-insights", match.id],
+    queryKey: ["match-insights", data.organisationId, match.id],
+    gcTime: 0,
     queryFn: () => loadMatchInsights(match.id),
     refetchInterval: isLive ? 15_000 : false,
     refetchOnReconnect: true,
@@ -278,7 +278,7 @@ function InsightsBoard({
                   className={`min-h-11 ${current?.id === item.id ? "is-active" : ""}`}
                   onClick={() => setInningsId(item.id)}
                 >
-                  {teamInitials(teamName(data, item.battingTeamId))} innings
+                  {teamInitials(teamName(data, item.battingTeamId))} · Innings {item.number}
                 </button>
               ))}
             </div>
