@@ -1,6 +1,7 @@
 import {
   battingCard,
   bowlingCard,
+  deliveryRuns,
   findPlayer,
   findTeam,
   summarizeInnings,
@@ -43,6 +44,9 @@ export function ballByBallCsv(match: CricketMatch): string {
       "Pitch length",
       "Speed km/h",
       "Time",
+      "Gross team runs",
+      "Wicket deduction",
+      "Net team runs",
     ],
   ];
   for (const innings of match.innings) {
@@ -70,6 +74,9 @@ export function ballByBallCsv(match: CricketMatch): string {
         d.pitch ? Math.round(d.pitch.y * 100) / 100 : "",
         d.speedKph ?? "",
         d.recordedAt,
+        deliveryRuns(d),
+        d.wicketPenalty ?? 0,
+        deliveryRuns(d) - (d.wicketPenalty ?? 0),
       ]);
     }
   }
