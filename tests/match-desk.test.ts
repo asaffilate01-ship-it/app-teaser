@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchDeskCounts, selectDeskMatches } from "../src/lib/match-desk.ts";
+import { matchDeskCounts, matchesInCompetition, selectDeskMatches } from "../src/lib/match-desk.ts";
 
 const teams = [
   { id: "a", name: "Café Cricket", shortName: "CAF" },
@@ -61,4 +61,17 @@ test("invalid or missing scheduled dates sort after valid scheduled dates", () =
     "",
   );
   assert.equal(result[0]?.id, "valid");
+});
+
+test("competition scoping preserves the selected competition and distinguishes unassigned matches", () => {
+  const rows = [
+    { ...matches[0]!, competitionId: "cup" },
+    { ...matches[1]!, competitionId: "league" },
+    { ...matches[2]!, competitionId: null },
+  ];
+  assert.equal(matchesInCompetition(rows, "all").length, 3);
+  assert.deepEqual(matchesInCompetition(rows, "cup"), [rows[0]]);
+  assert.deepEqual(matchesInCompetition(rows, "unassigned"), [rows[2]]);
+  assert.deepEqual(matchesInCompetition(rows, "unavailable"), []);
+  assert.equal(matchDeskCounts(matchesInCompetition(rows, "league")).scheduled, 1);
 });

@@ -4,6 +4,7 @@ import type { MatchRecord, PlatformDashboardData } from "@/lib/platform-cloud";
 import {
   matchDeskCounts,
   matchDeskFilters,
+  matchesInCompetition,
   selectDeskMatches,
   type MatchDeskFilter,
 } from "@/lib/match-desk";
@@ -26,16 +27,25 @@ export function MatchDayDesk({
 }) {
   const [filter, setFilter] = useState<MatchDeskFilter>("all");
   const [query, setQuery] = useState("");
+  const [competition, setCompetition] = useState("all");
   const [limit, setLimit] = useState(pageSize);
-  const counts = useMemo(() => matchDeskCounts(data.matches), [data.matches]);
+  const scoped = useMemo(
+    () => matchesInCompetition(data.matches, competition),
+    [data.matches, competition],
+  );
+  const counts = useMemo(() => matchDeskCounts(scoped), [scoped]);
+  const unavailable =
+    competition !== "all" &&
+    competition !== "unassigned" &&
+    !data.competitions.some((item) => item.id === competition);
   const matches = useMemo(
-    () => selectDeskMatches(data.matches, data.teams, data.grounds, filter, query),
-    [data.matches, data.teams, data.grounds, filter, query],
+    () => selectDeskMatches(scoped, data.teams, data.grounds, filter, query),
+    [scoped, data.teams, data.grounds, filter, query],
   );
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="relative block min-w-0">
           <span className="sr-only">Search matches by team or ground</span>
           <Search
@@ -52,6 +62,26 @@ export function MatchDayDesk({
             placeholder="Search teams or grounds"
             className="scorer-input w-full pl-10"
           />
+        </label>
+        <label className="block min-w-0">
+          <span className="sr-only">Filter matches by competition</span>
+          <select
+            value={competition}
+            onChange={(event) => {
+              setCompetition(event.target.value);
+              setLimit(pageSize);
+            }}
+            className="scorer-input min-h-11 w-full"
+          >
+            <option value="all">All competitions</option>
+            <option value="unassigned">No competition assigned</option>
+            {data.competitions.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.seasonName}
+              </option>
+            ))}
+            {unavailable && <option value={competition}>Competition unavailable</option>}
+          </select>
         </label>
         <label className="block min-w-0">
           <span className="sr-only">Filter matches by status</span>
@@ -71,6 +101,11 @@ export function MatchDayDesk({
           </select>
         </label>
       </div>
+      {unavailable && (
+        <p role="status" className="text-sm text-muted-foreground">
+          The selected competition is no longer listed. Choose another competition to change scope.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span role="status" aria-live="polite">
           Showing {Math.min(limit, matches.length)} of {matches.length} matches
@@ -91,12 +126,13 @@ export function MatchDayDesk({
           <CalendarDays className="mx-auto mb-3 size-6 text-muted-foreground" aria-hidden="true" />
           <p className="font-semibold">No matching fixtures</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Try a different search or clear the status filter.
+            Try a different search, competition or match status.
           </p>
           <button
             type="button"
             onClick={() => {
               setQuery("");
+              setCompetition("all");
               setFilter("all");
               setLimit(pageSize);
             }}
