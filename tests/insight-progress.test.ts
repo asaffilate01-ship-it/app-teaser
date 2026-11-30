@@ -22,7 +22,10 @@ const innings = (balls: InsightBall[]): InsightInningsData[] => [
 const projection = (overs: [number, number][]) => [{ battingTeamId: "home", overs }];
 
 test("consistent progress supports signed team totals and missing legacy projections", () => {
-  const rows = innings([ball, { ...ball, batterRuns: 0, wicketPenalty: 5, dismissalType: "bowled" }]);
+  const rows = innings([
+    ball,
+    { ...ball, batterRuns: 0, wicketPenalty: 5, dismissalType: "bowled" },
+  ]);
   assert.equal(verifyInsightProgress(rows, projection([[-1, 1]])), "consistent");
   assert.equal(verifyInsightProgress(rows, null), "unavailable");
   assert.equal(verifyInsightProgress(innings([]), projection([])), "consistent");
@@ -34,7 +37,10 @@ test("missing deductions, retirements and mismatched overs cannot be silently pu
     projection([[-1, 1]]),
     projection([[4, 2]]),
     projection([]),
-    projection([[0, 0], [4, 1]]),
+    projection([
+      [0, 0],
+      [4, 1],
+    ]),
     [{ battingTeamId: "away", overs: [[4, 1]] }],
     projection([[4, -1]]),
     {},
@@ -46,6 +52,23 @@ test("missing deductions, retirements and mismatched overs cannot be silently pu
 
 test("progress comparison checks every over rather than just the final total", () => {
   const rows = innings([ball, { ...ball, over: 1, batterRuns: 2 }]);
-  assert.equal(verifyInsightProgress(rows, projection([[4, 0], [2, 0]])), "consistent");
-  assert.throws(() => verifyInsightProgress(rows, projection([[3, 0], [3, 0]])));
+  assert.equal(
+    verifyInsightProgress(
+      rows,
+      projection([
+        [4, 0],
+        [2, 0],
+      ]),
+    ),
+    "consistent",
+  );
+  assert.throws(() =>
+    verifyInsightProgress(
+      rows,
+      projection([
+        [3, 0],
+        [3, 0],
+      ]),
+    ),
+  );
 });
