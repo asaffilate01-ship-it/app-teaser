@@ -26,6 +26,7 @@ import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
 import { campaignPlayLabel } from "@/lib/campaign-play-report";
+import { creativeUploadProblem } from "@/lib/staff-campaign-writes";
 import {
   campaignActivationError,
   campaignDraftError,
@@ -315,6 +316,7 @@ function Campaigns() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadDesk>> | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<PromoCampaign | "new" | null>(null);
+  const createId = useRef<string | null>(null);
   const [place, setPlace] = useState({ country: "", region: "", city: "" });
 
   const [search, setSearch] = useState("");
@@ -402,6 +404,11 @@ function Campaigns() {
 
   const disabled = busy || refreshing || Boolean(error);
   const filtered = filterCampaigns(data.campaigns, search, statusFilter);
+  const staleEdit =
+    editing !== null &&
+    editing !== "new" &&
+    (!editing.updated_at ||
+      data.campaigns.find((row) => row.id === editing.id)?.updated_at !== editing.updated_at);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="space-y-4" aria-busy={busy || refreshing}>
@@ -423,7 +430,10 @@ function Campaigns() {
             type="button"
             className="action-primary min-h-11"
             disabled={disabled}
-            onClick={() => setEditing("new")}
+            onClick={() => {
+              createId.current = crypto.randomUUID();
+              setEditing("new");
+            }}
           >
             <Plus className="size-4" /> New campaign
           </button>
@@ -475,13 +485,22 @@ function Campaigns() {
         <CampaignForm
           key={editing === "new" ? "new" : editing.id}
           initial={editing === "new" ? blankDraft() : editing}
-          onCancel={() => setEditing(null)}
+          locked={disabled || staleEdit}
+          stale={staleEdit}
+          onCancel={() => {
+            createId.current = null;
+            setEditing(null);
+          }}
           onSave={async (draft) => {
+            if (disabled || staleEdit) return;
             const saved = await run(
-              () => saveCampaign(editing === "new" ? null : editing.id, draft),
+              () => saveCampaign(editing === "new" ? null : editing, draft, createId.current),
               editing === "new" ? "Campaign created" : "Campaign saved",
             );
-            if (saved) setEditing(null);
+            if (saved) {
+              createId.current = null;
+              setEditing(null);
+            }
           }}
         />
       )}
@@ -577,7 +596,7 @@ function Campaigns() {
                     className="action-secondary"
                     disabled={disabled}
                     onClick={() =>
-                      void run(() => setCampaignStatus(campaign.id, "paused"), "Campaign paused")
+                      void run(() => setCampaignStatus(campaign, "paused"), "Campaign paused")
                     }
                   >
                     <Pause className="size-4" /> Pause
@@ -590,7 +609,7 @@ function Campaigns() {
                     title={blocker ?? undefined}
                     onClick={() =>
                       void run(
-                        () => setCampaignStatus(campaign.id, "live"),
+                        () => setCampaignStatus(campaign, "live"),
                         "Campaign enabled — serving depends on dates and targeting",
                       )
                     }
@@ -620,7 +639,7 @@ function Campaigns() {
                       void run(
                         () =>
                           deleteCampaign(
-                            campaign.id,
+                            campaign,
                             creatives.map((item) => item.media_path),
                           ),
                         "Campaign deleted",
@@ -645,11 +664,14 @@ function Campaigns() {
                   }
                   onToggle={(item) =>
                     void run(
-                      () => setCreativeActive(item.id, !item.active),
+                      () => setCreativeActive(item, !item.active),
                       item.active ? "Banner switched off" : "Banner switched on",
                     )
                   }
-                  onDelete={(item) => void run(() => deleteCreative(item), "Banner removed")}
+                  onDelete={(item) => {
+                    if (window.confirm("Remove this banner from the campaign?"))
+                      void run(() => deleteCreative(item), "Banner removed");
+                  }}
                 />
               ))}
             </div>
@@ -681,6 +703,28 @@ function SlotCreatives({
   const [seconds, setSeconds] = useState(10);
   const [alt, setAlt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [notice, setNotice] = useState("");
+  const uploadLock = useRef(false);
+  const options = { durationSeconds: seconds, altText: alt };
+  const problem = file ? creativeUploadProblem(slot, file, options) : null;
+  const upload = async () => {
+    if (uploadLock.current || locked || !file || problem) return;
+    uploadLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const saved = await onUpload(file, options);
+      if (saved) setAlt("");
+      else setNotice("Upload not confirmed. Review the refreshed register before selecting the file again.");
+    } catch {
+      setNotice("Upload not confirmed. Review the register before trying again.");
+    } finally {
+      setFile(null);
+      uploadLock.current = false;
+      setBusy(false);
+    }
+  };
   return (
     <div className="office-row flex-col items-stretch">
       <div className="flex items-center justify-between gap-2">
@@ -688,18 +732,18 @@ function SlotCreatives({
         <span className="office-meta">{art.size}</span>
       </div>
       {creatives.map((item) => (
-        <div key={item.id} className="flex items-center gap-2">
+        <div key={item.id} className="flex flex-wrap items-center gap-2">
           <div
-            className={`promo-slot promo-page promo-slot-${slot} shrink-0 ${slot === "top" ? "!w-48" : "!w-16"}`}
+            className={`promo-slot promo-page promo-slot-${slot} shrink-0 max-w-full ${slot === "top" ? "!w-40" : "!w-16"}`}
           >
-            {links[item.media_path] &&
-              (item.media_kind === "video" ? (
+            {links[item.media_path] ? (
+              item.media_kind === "video" ? (
                 <video
                   className="promo-media object-contain"
                   src={links[item.media_path]}
                   muted
-                  autoPlay
-                  loop
+                  controls
+                  preload="metadata"
                   playsInline
                 />
               ) : (
@@ -708,7 +752,10 @@ function SlotCreatives({
                   src={links[item.media_path]}
                   alt={item.alt_text}
                 />
-              ))}
+              )
+            ) : (
+              <span className="office-meta p-2">Preview unavailable</span>
+            )}
           </div>
           <span className="office-meta min-w-0 flex-1 truncate">
             {item.media_kind === "video" ? "MP4 · plays through" : `${item.duration_seconds}s`}{" "}
@@ -716,8 +763,8 @@ function SlotCreatives({
           </span>
           <button
             type="button"
-            className="office-choice"
-            disabled={locked}
+            className="office-choice min-h-11"
+            disabled={locked || busy}
             aria-pressed={item.active}
             onClick={() => onToggle(item)}
           >
@@ -743,53 +790,64 @@ function SlotCreatives({
             max={60}
             className="scorer-input"
             value={seconds}
-            onChange={(event) => setSeconds(Number(event.target.value) || 10)}
+            step={1}
+            disabled={locked || busy}
+            onChange={(event) => setSeconds(Number(event.target.value))}
           />
         </label>
         <label>
-          <span className="office-label">Describe it</span>
+          <span className="office-label">Description (required)</span>
           <input
             className="scorer-input"
             maxLength={200}
             value={alt}
+            disabled={locked || busy}
             onChange={(event) => setAlt(event.target.value)}
             placeholder="Ali Sports — 20% off bats"
           />
         </label>
       </div>
-      <label
-        className={`action-secondary cursor-pointer justify-center ${busy ? "opacity-60" : ""}`}
-      >
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{" "}
-        Upload image, GIF or MP4
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp,video/mp4"
-          className="sr-only"
-          disabled={busy || locked}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            setBusy(true);
-            void onUpload(file, { durationSeconds: seconds, altText: alt })
-              .then((saved) => {
-                if (saved) setAlt("");
-              })
-              .finally(() => setBusy(false));
-          }}
-        />
-      </label>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="office-label">Choose image, GIF or MP4 (max 50 MB)</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp,video/mp4"
+            className="scorer-input min-h-11"
+            disabled={busy || locked}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        {file && <p className="office-meta break-all">Selected: {file.name}</p>}
+        {problem && <p className="office-meta" role="alert">{problem}</p>}
+        {notice && <p className="office-meta" role="alert">{notice}</p>}
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={busy || locked || !file || Boolean(problem)}
+          onClick={() => void upload()}
+        >
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{" "}
+          {busy ? "Uploading…" : "Upload creative"}
+        </button>
+      </div>
     </div>
   );
 }
 
 function CampaignForm({
   initial,
+  locked,
+  stale,
   onCancel,
   onSave,
 }: {
   initial: CampaignDraft;
+  locked: boolean;
+  stale: boolean;
   onCancel: () => void;
   onSave: (draft: CampaignDraft) => Promise<void>;
 }) {
@@ -809,7 +867,7 @@ function CampaignForm({
   );
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (lock.current) return;
+    if (lock.current || locked) return;
     if (!validCampaignCountryInput(places.countries)) {
       toast.error("Enter two-letter country codes, or leave the field blank for all countries.");
       return;
@@ -840,6 +898,11 @@ function CampaignForm({
   return (
     <form onSubmit={(event) => void submit(event)} className="office-card space-y-3">
       <h3>{initial.advertiser ? "Edit campaign" : "New campaign"}</h3>
+      {stale && (
+        <p className="office-meta" role="alert">
+          This campaign changed since opening the form. Close and reopen the current record before saving.
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <label>
           <span className="office-label">Advertiser</span>
@@ -991,7 +1054,7 @@ function CampaignForm({
         <button type="button" className="action-secondary" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="action-primary" disabled={busy}>
+        <button type="submit" className="action-primary" disabled={busy || locked}>
           {busy && <LoaderCircle className="size-4 animate-spin" />} Save campaign
         </button>
       </div>
