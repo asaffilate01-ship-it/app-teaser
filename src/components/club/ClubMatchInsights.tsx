@@ -628,9 +628,7 @@ function RunRateChart({
   const pad = { left: 30, right: 10, top: 12, bottom: 26 };
   // Without a known match length, leave room for a few more overs so bars keep a sensible width.
   const overs = Math.max(maxOvers ?? (points.at(-1)?.over ?? 0) + 3, points.at(-1)?.over ?? 1, 5);
-  const requiredRates = (required ?? []).flatMap((item) =>
-    item.rate == null ? [] : [item.rate],
-  );
+  const requiredRates = (required ?? []).flatMap((item) => (item.rate == null ? [] : [item.rate]));
   const { lower, upper, ticks } = scoreChartRange([
     ...points.map((point) => point.runs),
     ...points.map((point) => point.runRate),
