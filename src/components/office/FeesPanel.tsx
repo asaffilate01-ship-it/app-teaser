@@ -3,6 +3,7 @@ import { Banknote, Download } from "lucide-react";
 import { feeReportCsv, filterFeeReport, type FeeReportFilter } from "@/lib/fee-report";
 import { downloadCsv } from "@/lib/stats-export";
 import { can } from "@/lib/platform";
+import type { FeePaymentRequest } from "@/lib/fee-payment-receipt";
 import {
   currencyDigits,
   feeScheduleTargets,
@@ -165,7 +166,7 @@ function Totals({ charges }: { charges: FeeCharge[] }) {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {totals.flatMap((row) => [
         <div key={`${row.currency}-paid`} className="office-stat">
-          <span className="office-label">Collected · {row.currency}</span>
+          <span className="office-label">Recorded collections · {row.currency}</span>
           <strong>{formatMoney(row.paid, row.currency)}</strong>
         </div>,
         <div key={`${row.currency}-out`} className="office-stat">
@@ -388,6 +389,16 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
   const [reference, setReference] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const lock = useRef(false);
+  const attempt = useRef<FeePaymentRequest | null>(null);
+  const resetPayment = () => {
+    attempt.current = null;
+    setUncertain(false);
+    setReference("");
+    setMethod("cash");
+  };
   const reportRows = data.charges.map((charge) => ({
     ...asCharge(charge),
     id: charge.id,
@@ -466,6 +477,15 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
             const left = maxPayment(asCharge(charge));
             const minor = toMinor(amount, charge.currency);
             const payments = data.payments.filter((payment) => payment.charge_id === charge.id);
+            const pendingClaims = data.claims.filter(
+              (claim) => claim.charge_id === charge.id && claim.status === "pending",
+            ).length;
+            const valid = Boolean(
+              minor &&
+                minor <= left &&
+                methods.some(([value]) => value === method) &&
+                charge.organisation_id === organisationId,
+            );
             return (
               <div key={charge.id} className="office-row">
                 <span className="min-w-0">
@@ -489,45 +509,118 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
                     <button
                       type="button"
                       className="app-chip-button"
+                      disabled={saving}
                       onClick={() => {
+                        if (lock.current) return;
+                        if (
+                          attempt.current &&
+                          !window.confirm(
+                            "The previous payment outcome is uncertain. Check the payment register before discarding this request. Close or switch anyway?",
+                          )
+                        )
+                          return;
+                        resetPayment();
                         setPaying(paying === charge.id ? null : charge.id);
                         setAmount(String(left / 10 ** currencyDigits(charge.currency)));
                       }}
                     >
-                      Record payment
+                      {paying === charge.id ? "Close payment form" : "Record payment"}
                     </button>
                   )}
                 </span>
+                {payments.length > 0 && (
+                  <details className="w-full rounded-lg border border-border p-3">
+                    <summary className="cursor-pointer text-xs font-semibold">
+                      View loaded payment records ({payments.length})
+                    </summary>
+                    <ul className="mt-2 divide-y divide-border text-xs">
+                      {payments.map((payment) => (
+                        <li key={payment.id} className="flex flex-wrap justify-between gap-2 py-2">
+                          <span>
+                            {formatMoney(Number(payment.amount_minor), charge.currency)} ·{" "}
+                            {methods.find(([value]) => value === payment.method)?.[1] ??
+                              payment.method}
+                          </span>
+                          <span className="office-meta">
+                            {day(payment.paid_on)}
+                            {payment.reference ? ` · ${payment.reference}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {paying === charge.id && (
                   <form
-                    className="grid w-full gap-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto]"
-                    onSubmit={(event) => {
+                    className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto_auto]"
+                    onSubmit={async (event) => {
                       event.preventDefault();
-                      if (!minor || minor > left) return;
-                      void act(
-                        () =>
-                          office.recordPayment({
-                            organisation_id: organisationId,
-                            charge_id: charge.id,
-                            amount_minor: minor,
-                            method,
-                            reference: reference.trim() || null,
-                          }),
-                        "Payment recorded",
-                      ).then((ok) => ok && setPaying(null));
+                      if (lock.current) return;
+                      let request = attempt.current;
+                      if (!request) {
+                        if (!valid || !minor) return;
+                        if (
+                          !window.confirm(
+                            `Record ${formatMoney(minor, charge.currency)} for ${nameOfPlayer(club, charge.player_id)}?${pendingClaims ? " There are pending member payment claims. Confirm this is a separate payment." : ""}`,
+                          )
+                        )
+                          return;
+                        request = {
+                          id: crypto.randomUUID(),
+                          organisation_id: organisationId,
+                          charge_id: charge.id,
+                          amount_minor: minor,
+                          method,
+                          reference: reference.trim() || null,
+                        };
+                        attempt.current = request;
+                      }
+                      const submitted = request;
+                      if (submitted.charge_id !== charge.id) return;
+                      lock.current = true;
+                      setSaving(true);
+                      try {
+                        const ok = await act(
+                          () => office.recordPayment(submitted),
+                          "Payment record confirmed",
+                        );
+                        if (ok) {
+                          resetPayment();
+                          setPaying(null);
+                        } else {
+                          setUncertain(true);
+                        }
+                      } finally {
+                        lock.current = false;
+                        setSaving(false);
+                      }
                     }}
                   >
+                    {pendingClaims > 0 && (
+                      <p className="office-meta sm:col-span-2 lg:col-span-5">
+                        {pendingClaims} pending member payment claim(s). Review the claims queue
+                        before recording a separate payment.
+                      </p>
+                    )}
+                    {uncertain && (
+                      <p role="alert" className="office-meta sm:col-span-2 lg:col-span-5">
+                        Payment outcome is unconfirmed. Retry the same request, or check the
+                        register before closing. Do not create another payment for the same receipt.
+                      </p>
+                    )}
                     <input
                       aria-label="Amount paid"
                       inputMode="decimal"
                       className="scorer-input"
                       value={amount}
+                      disabled={saving || uncertain}
                       onChange={(event) => setAmount(event.target.value)}
                     />
                     <select
                       aria-label="Paid by"
                       className="scorer-input"
                       value={method}
+                      disabled={saving || uncertain}
                       onChange={(event) => setMethod(event.target.value)}
                     >
                       {methods.map(([value, label]) => (
@@ -542,21 +635,46 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
                       className="scorer-input"
                       placeholder="Receipt / ref (optional)"
                       value={reference}
+                      disabled={saving || uncertain}
                       onChange={(event) => setReference(event.target.value)}
                     />
-                    <button disabled={!minor || minor > left} className="action-primary">
-                      Save
+                    <button disabled={saving || (!uncertain && !valid)} className="action-primary">
+                      {saving ? "Saving…" : uncertain ? "Retry same request" : "Save payment"}
                     </button>
                     <button
                       type="button"
                       className="action-secondary"
-                      onClick={() => {
-                        const reason = window.prompt("Why is this being waived?") ?? "";
-                        if (reason)
-                          void act(() => office.waive(charge.id, reason), "Charge waived");
+                      disabled={saving || uncertain || left <= 0 || pendingClaims > 0}
+                      onClick={async () => {
+                        if (lock.current || left <= 0 || pendingClaims > 0) return;
+                        const reason = (
+                          window.prompt("Why is the remaining balance being waived?") ?? ""
+                        ).trim();
+                        if (!reason) return;
+                        if (
+                          !window.confirm(
+                            `Waive the remaining ${formatMoney(left, charge.currency)}? Recorded collections remain in the register.`,
+                          )
+                        )
+                          return;
+                        lock.current = true;
+                        setSaving(true);
+                        try {
+                          const ok = await act(
+                            () => office.waive(charge, reason),
+                            "Outstanding balance waived",
+                          );
+                          if (ok) {
+                            resetPayment();
+                            setPaying(null);
+                          }
+                        } finally {
+                          lock.current = false;
+                          setSaving(false);
+                        }
                       }}
                     >
-                      Waive
+                      Waive balance
                     </button>
                   </form>
                 )}
