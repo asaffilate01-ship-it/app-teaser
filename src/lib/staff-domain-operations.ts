@@ -77,3 +77,27 @@ export function domainPatchMatches(
     clean(row.staff_note) === clean(patch.note)
   );
 }
+
+/** An unavailable, invalid or duplicate register must never become a confirmed empty register. */
+export function verifyStaffDomainRows<T extends StaffDomainSummaryRow>(value: T[] | null): T[] {
+  if (!Array.isArray(value)) throw new Error("Domain register unavailable.");
+  const seen = new Set<string>();
+  for (const row of value) {
+    if (
+      !row ||
+      typeof row.id !== "string" ||
+      !row.id.trim() ||
+      seen.has(row.id) ||
+      typeof row.hostname !== "string" ||
+      !row.hostname.trim() ||
+      typeof row.organisation_name !== "string" ||
+      !["own", "criclume"].includes(row.kind) ||
+      !["requested", "setting_up", "live", "paused", "declined"].includes(row.status) ||
+      typeof row.plan_allowed !== "boolean" ||
+      typeof row.site_published !== "boolean"
+    )
+      throw new Error("Domain register contains invalid or duplicate records.");
+    seen.add(row.id);
+  }
+  return value;
+}
