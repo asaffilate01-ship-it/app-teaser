@@ -30,7 +30,7 @@ import { fixtureCalendarIcs } from "@/lib/fixture-calendar";
 import { findFixtureStartConflict, reviewFixtureSchedule } from "@/lib/fixture-scheduling";
 import { FixtureBuilder } from "@/components/league/FixtureBuilder";
 import { readSection, platformSections } from "@/lib/navigation";
-import { orderWorkspaceItems, workspacePriority } from "@/lib/workspace-priority";
+import { orderWorkspaceItems, workspaceGroups, workspacePriority } from "@/lib/workspace-priority";
 import { cameraLimitChoices } from "@/lib/camera-limits";
 import { GroundScreenControl } from "@/components/club/GroundScreenControl";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -848,6 +848,7 @@ function OperationalPlatform({
             onChange={setTab}
             items={navigationItems}
             mobilePrimary={priority}
+            groups={workspaceGroups}
             layout="rail"
           />
           <div className="min-w-0 lg:pt-6">
