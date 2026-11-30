@@ -55,7 +55,8 @@ export function InningsCoachingEvidence({ balls }: { balls: InsightBall[] }) {
       )}
       <p className="text-xs text-muted-foreground">
         These descriptive figures use recorded scoring data, not AI predictions or measured player
-        ability. A dash indicates that the denominator is zero.
+        ability. Run shares use gross scoring before wicket deductions. A dash indicates that the
+        denominator is zero.
       </p>
     </section>
   );
