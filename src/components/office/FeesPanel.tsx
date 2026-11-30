@@ -482,9 +482,9 @@ function Charges({ data, club, organisationId, act }: OfficeProps) {
             ).length;
             const valid = Boolean(
               minor &&
-                minor <= left &&
-                methods.some(([value]) => value === method) &&
-                charge.organisation_id === organisationId,
+              minor <= left &&
+              methods.some(([value]) => value === method) &&
+              charge.organisation_id === organisationId,
             );
             return (
               <div key={charge.id} className="office-row">
