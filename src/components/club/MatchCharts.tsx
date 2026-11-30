@@ -2,6 +2,7 @@ import { useState } from "react";
 import { PlayerComparison } from "@/components/club/PlayerComparison";
 import { manhattan, partnerships, worm, type InsightInningsData } from "@/lib/match-insights";
 import { teamInitials } from "@/lib/match-broadcast";
+import { scoreChartRange } from "@/lib/score-chart-range";
 
 type ChartKind = "manhattan" | "worm" | "partnerships" | "comparison";
 
@@ -92,24 +93,20 @@ const PAD = { left: 32, right: 10, top: 12, bottom: 26 };
 const plotW = W - PAD.left - PAD.right;
 const plotH = H - PAD.top - PAD.bottom;
 
-function yTicks(max: number) {
-  const step = max > 200 ? 50 : max > 100 ? 25 : max > 40 ? 10 : max > 12 ? 4 : 2;
-  const top = Math.ceil(max / step) * step;
-  return { top, ticks: Array.from({ length: top / step + 1 }, (_, index) => index * step) };
-}
-
 function Axes({
-  top,
+  lower,
+  upper,
   ticks,
   overs,
   x,
 }: {
-  top: number;
+  lower: number;
+  upper: number;
   ticks: number[];
   overs: number;
   x: (over: number) => number;
 }) {
-  const y = (value: number) => PAD.top + plotH - (value / top) * plotH;
+  const y = (value: number) => PAD.top + plotH - ((value - lower) / (upper - lower)) * plotH;
   const xStep = overs > 50 ? 10 : overs > 20 ? 5 : overs > 10 ? 2 : 1;
   return (
     <>
@@ -144,13 +141,13 @@ function ManhattanChart({
     ballsPerOver,
   );
   if (!overs.length) return <p className="insights-muted text-sm">No overs yet.</p>;
-  const { top, ticks } = yTicks(
-    Math.max(6, ...overs.flatMap((over) => over.innings.map((item) => item?.runs ?? 0))),
+  const { lower, upper, ticks } = scoreChartRange(
+    overs.flatMap((over) => over.innings.map((item) => item?.runs ?? 0)),
   );
   const count = Math.max(5, overs.length);
   const slot = plotW / count;
   const x = (over: number) => PAD.left + (over - 0.5) * slot;
-  const y = (value: number) => PAD.top + plotH - (value / top) * plotH;
+  const y = (value: number) => PAD.top + plotH - ((value - lower) / (upper - lower)) * plotH;
   const barW = Math.max(2, Math.min(18, (slot * 0.8) / Math.max(1, innings.length)));
   return (
     <svg
@@ -159,7 +156,7 @@ function ManhattanChart({
       role="img"
       aria-label={`Manhattan chart over ${overs.length} overs`}
     >
-      <Axes top={top} ticks={ticks} overs={count} x={x} />
+      <Axes lower={lower} upper={upper} ticks={ticks} overs={count} x={x} />
       {overs.map((over) =>
         over.innings.map((item, index) => {
           if (!item) return null;
@@ -168,9 +165,9 @@ function ManhattanChart({
             <g key={`${over.over}-${index}`}>
               <rect
                 x={left}
-                y={y(item.runs)}
+                y={Math.min(y(0), y(item.runs))}
                 width={barW - 1}
-                height={Math.max(0, PAD.top + plotH - y(item.runs))}
+                height={Math.abs(y(0) - y(item.runs))}
                 rx={1.5}
                 className={`chart-series ${SERIES[index]}`}
               >
@@ -180,7 +177,7 @@ function ManhattanChart({
                 <circle
                   key={w}
                   cx={left + (barW - 1) / 2}
-                  cy={y(item.runs) - 5 - w * 7}
+                  cy={Math.max(PAD.top + 3, y(Math.max(0, item.runs)) - 5 - w * 7)}
                   r={2.8}
                   className="chart-wicket-dot"
                 />
@@ -205,11 +202,12 @@ function WormChart({
   const series = innings.map((item) => worm(item.balls, ballsPerOver));
   const lastOver = Math.max(1, ...series.map((points) => points.at(-1)?.over ?? 0));
   const overs = Math.max(5, maxOvers && maxOvers >= lastOver ? maxOvers : lastOver);
-  const { top, ticks } = yTicks(
-    Math.max(10, ...series.flatMap((points) => points.map((point) => point.total))),
+  const { lower, upper, ticks } = scoreChartRange(
+    series.flatMap((points) => points.map((point) => point.total)),
+    10,
   );
   const x = (over: number) => PAD.left + (over / overs) * plotW;
-  const y = (value: number) => PAD.top + plotH - (value / top) * plotH;
+  const y = (value: number) => PAD.top + plotH - ((value - lower) / (upper - lower)) * plotH;
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -217,7 +215,7 @@ function WormChart({
       role="img"
       aria-label="Worm chart of cumulative runs"
     >
-      <Axes top={top} ticks={ticks} overs={overs} x={x} />
+      <Axes lower={lower} upper={upper} ticks={ticks} overs={overs} x={x} />
       {series.map((points, index) => (
         <g key={innings[index]!.id}>
           <path
@@ -257,6 +255,13 @@ function PartnershipList({
   playerName: (id: string) => string;
   teamName: (id: string) => string;
 }) {
+  if (innings.balls.some((ball) => (ball.wicketPenalty ?? 0) > 0))
+    return (
+      <p className="insights-muted text-sm">
+        Conventional wicket-based partnerships are not applicable to pairs cricket with wicket
+        deductions.
+      </p>
+    );
   const stands = partnerships(innings.balls);
   if (!stands.length) return <p className="insights-muted text-sm">No partnerships yet.</p>;
   const best = Math.max(1, ...stands.map((stand) => stand.runs));

@@ -2,6 +2,7 @@ import { getCloudClient } from "@/lib/cloud";
 import { appendDashboardGroup, collectVerifiedDashboardPages } from "./dashboard-load.ts";
 import type { DismissalType, FieldZone } from "@/lib/cricket";
 import type { InsightBall, InsightInningsData } from "@/lib/match-insights";
+import { InsightProgressError, verifyInsightProgress } from "./insight-progress.ts";
 
 export type InsightInnings = InsightInningsData;
 
@@ -64,7 +65,7 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
       throw new Error("Match innings changed during loading. Refresh the analysis.");
     appendDashboardGroup(ballsByInnings, key, ball);
   }
-  return (inningsRows as Record<string, unknown>[]).map((row) => ({
+  const innings = (inningsRows as Record<string, unknown>[]).map((row) => ({
     id: String(row["id"]),
     number: Number(row["innings_number"]),
     battingTeamId: String(row["batting_team_id"]),
@@ -72,4 +73,14 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
     target: row["target"] == null ? null : Number(row["target"]),
     balls: ballsByInnings.get(String(row["id"])) ?? [],
   }));
+  const { data: match, error } = await client
+    .from("matches")
+    .select("live_state")
+    .eq("id", matchId)
+    .single();
+  if (error) throw error;
+  if (!match) throw new InsightProgressError("The match score could not be verified.");
+  const state = (match.live_state ?? {}) as Record<string, unknown>;
+  verifyInsightProgress(innings, state["progress"]);
+  return innings;
 }

@@ -1,4 +1,4 @@
-import { ballTotal, wagonWheel, type InsightBall } from "./match-insights.ts";
+import { grossBallTotal, wagonWheel, type InsightBall } from "./match-insights.ts";
 
 const ratio = (numerator: number, denominator: number): number | null =>
   denominator > 0 ? (numerator * 100) / denominator : null;
@@ -6,13 +6,13 @@ const ratio = (numerator: number, denominator: number): number | null =>
 /** Evidence from recorded deliveries, not player ability predictions. */
 export function inningsCoachingEvidence(balls: InsightBall[]) {
   const legal = balls.filter((ball) => ball.legal);
-  const dotBalls = legal.filter((ball) => ballTotal(ball) === 0).length;
+  const dotBalls = legal.filter((ball) => grossBallTotal(ball) === 0).length;
   const extras = balls.reduce(
     (sum, ball) => sum + ball.wide + ball.noBall + ball.bye + ball.legBye + (ball.penalty ?? 0),
     0,
   );
   const wideNoBallRuns = balls.reduce((sum, ball) => sum + ball.wide + ball.noBall, 0);
-  const total = balls.reduce((sum, ball) => sum + ballTotal(ball), 0);
+  const total = balls.reduce((sum, ball) => sum + grossBallTotal(ball), 0);
   const fourSixRuns = balls.reduce(
     (sum, ball) => sum + (ball.batterRuns === 4 || ball.batterRuns === 6 ? ball.batterRuns : 0),
     0,

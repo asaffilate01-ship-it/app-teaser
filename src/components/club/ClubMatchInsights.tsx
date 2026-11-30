@@ -9,6 +9,8 @@ import { CalendarDays, MapPin, Trophy, Target, Activity, Users, RefreshCw } from
 import { TeamCrest } from "@/components/scorer/Broadcast";
 import type { MatchRecord, PlatformDashboardData } from "@/lib/platform-cloud";
 import { loadMatchInsights, type InsightInnings } from "@/lib/match-insights-cloud";
+import { InsightProgressError } from "@/lib/insight-progress";
+import { scoreChartRange } from "@/lib/score-chart-range";
 import {
   overProgression,
   requiredRateByOver,
@@ -238,7 +240,8 @@ function InsightsBoard({
     refetchOnReconnect: true,
     refetchOnWindowFocus: true,
   });
-  const innings = query.data ?? [];
+  const inconsistent = query.error instanceof InsightProgressError;
+  const innings = inconsistent ? [] : (query.data ?? []);
   const [inningsId, setInningsId] = useState<string | null>(null);
   const current: InsightInnings | undefined =
     innings.find((item) => item.id === inningsId) ??
@@ -320,12 +323,19 @@ function InsightsBoard({
           <RefreshCw className="size-4" aria-hidden="true" /> Refresh insights
         </button>
       </div>
-      {query.data && (query.isError || query.isPaused) && (
+      {query.data && !inconsistent && (query.isError || query.isPaused) && (
         <p className="broadcast-panel p-3 text-sm" role="status">
           Showing the last successfully loaded figures. They may be out of date.
         </p>
       )}
-      {query.isError && !query.data ? (
+      {inconsistent ? (
+        <div className="broadcast-panel insights-empty" role="alert">
+          <p className="text-sm">
+            Stored scoreboard progress disagrees with the loaded delivery records. Analysis and
+            exports are paused until the figures reconcile. Refresh to check again.
+          </p>
+        </div>
+      ) : query.isError && !query.data ? (
         <div className="broadcast-panel insights-empty" role="alert">
           <p className="text-sm">
             Match insights could not be loaded. Use Refresh insights to try again.
@@ -618,24 +628,17 @@ function RunRateChart({
   const pad = { left: 30, right: 10, top: 12, bottom: 26 };
   // Without a known match length, leave room for a few more overs so bars keep a sensible width.
   const overs = Math.max(maxOvers ?? (points.at(-1)?.over ?? 0) + 3, points.at(-1)?.over ?? 1, 5);
-  const requiredRates = (required ?? []).flatMap((item) =>
-    item.rate == null ? [] : [Math.min(item.rate, 24)],
-  );
-  const top = Math.max(
-    6,
+  const requiredRates = (required ?? []).flatMap((item) => (item.rate == null ? [] : [item.rate]));
+  const { lower, upper, ticks } = scoreChartRange([
     ...points.map((point) => point.runs),
     ...points.map((point) => point.runRate),
     ...requiredRates,
-  );
-  const yMax = Math.ceil(top / 2) * 2;
+  ]);
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const x = (over: number) => pad.left + ((over - 0.5) / overs) * plotW;
-  const y = (value: number) => pad.top + plotH - (value / yMax) * plotH;
+  const y = (value: number) => pad.top + plotH - ((value - lower) / (upper - lower)) * plotH;
   const barW = Math.min(26, Math.max(3, (plotW / overs) * 0.55));
-  const ticks = Array.from({ length: yMax / 2 + 1 }, (_, index) => index * 2).filter(
-    (_, index, all) => all.length <= 8 || index % 2 === 0,
-  );
   const xStep = overs > 50 ? 10 : overs > 20 ? 5 : overs > 10 ? 2 : 1;
   const line = points
     .map(
@@ -649,7 +652,7 @@ function RunRateChart({
     .filter((item) => item.rate != null)
     .map(
       (item, index) =>
-        `${index === 0 ? "M" : "L"}${atBoundary(item.over).toFixed(1)},${y(Math.min(item.rate!, 24)).toFixed(1)}`,
+        `${index === 0 ? "M" : "L"}${atBoundary(item.over).toFixed(1)},${y(item.rate!).toFixed(1)}`,
     )
     .join(" ");
   return (
@@ -684,9 +687,9 @@ function RunRateChart({
         <rect
           key={point.over}
           x={x(point.over) - barW / 2}
-          y={y(point.runs)}
+          y={Math.min(y(0), y(point.runs))}
           width={barW}
-          height={Math.max(0, pad.top + plotH - y(point.runs))}
+          height={Math.abs(y(0) - y(point.runs))}
           rx={2}
           className={point.wickets > 0 ? "chart-bar chart-bar-wicket" : "chart-bar"}
         >

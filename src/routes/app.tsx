@@ -2758,37 +2758,57 @@ function Scorecard({
 }
 
 function SplitTable({ title, rows }: { title: string; rows: SplitRow[] }) {
+  const deductions = rows.some((row) => row.wicketDeductions > 0);
   return (
     <div>
       <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
-      <table className="w-full text-xs">
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="py-1 text-left font-semibold"> </th>
-            <th className="text-right font-semibold">Runs</th>
-            <th className="text-right font-semibold">Balls</th>
-            <th className="text-right font-semibold">Wkts</th>
-            <th className="text-right font-semibold">Dots</th>
-            <th className="text-right font-semibold">4s/6s</th>
-            <th className="text-right font-semibold">Rate</th>
-          </tr>
-        </thead>
-        <tbody className="tabular-nums">
-          {rows.map((row) => (
-            <tr key={row.label} className="border-t border-border/60">
-              <td className="py-1.5 font-semibold">{row.label}</td>
-              <td className="text-right">{row.runs}</td>
-              <td className="text-right">{row.balls}</td>
-              <td className="text-right">{row.wickets}</td>
-              <td className="text-right">{row.dots}</td>
-              <td className="text-right">{row.boundaries}</td>
-              <td className="text-right">{row.runRate.toFixed(2)}</td>
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-label={`${title} statistics`}
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[24rem] text-xs">
+          <thead className="text-muted-foreground">
+            <tr>
+              <th className="py-1 text-left font-semibold"> </th>
+              {deductions && (
+                <>
+                  <th className="text-right font-semibold">Gross</th>
+                  <th className="text-right font-semibold">Deducted</th>
+                </>
+              )}
+              <th className="text-right font-semibold">{deductions ? "Net" : "Runs"}</th>
+              <th className="text-right font-semibold">Balls</th>
+              <th className="text-right font-semibold">Wkts</th>
+              <th className="text-right font-semibold">Dots</th>
+              <th className="text-right font-semibold">4s/6s</th>
+              <th className="text-right font-semibold">Rate / 6</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="tabular-nums">
+            {rows.map((row) => (
+              <tr key={row.label} className="border-t border-border/60">
+                <td className="py-1.5 font-semibold">{row.label}</td>
+                {deductions && (
+                  <>
+                    <td className="text-right">{row.grossRuns}</td>
+                    <td className="text-right">{row.wicketDeductions}</td>
+                  </>
+                )}
+                <td className="text-right">{row.runs}</td>
+                <td className="text-right">{row.balls}</td>
+                <td className="text-right">{row.wickets}</td>
+                <td className="text-right">{row.dots}</td>
+                <td className="text-right">{row.boundaries}</td>
+                <td className="text-right">{row.runRate.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -2820,6 +2840,11 @@ function MatchSplits({ match }: { match: CricketMatch }) {
           ))}
         </select>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Team runs on the selected deliveries, net of recorded wicket deductions. Rates are per six
+        legal balls, including for formats with five-ball sets. Individual batting totals are
+        unchanged.
+      </p>
       <SplitTable title="By phase" rows={phaseSplits(match, innings, filter)} />
       <SplitTable
         title="Against pace and spin"
