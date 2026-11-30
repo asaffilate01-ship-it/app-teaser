@@ -20,6 +20,7 @@ import { GoogleButton } from "@/components/app-shell/GoogleButton";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
+import { campaignPlayLabel } from "@/lib/campaign-play-report";
 import {
   campaignActivationError,
   campaignDraftError,
@@ -301,13 +302,17 @@ function Campaigns() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<CampaignFilter>("all");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [error, setError] = useState("");
   const active = useRef(false);
   const lock = useRef(false);
   const requestId = useRef(0);
+  const ready = useRef(false);
 
   const reload = useCallback(async () => {
     const request = ++requestId.current;
+    ready.current = false;
+    setRefreshing(true);
     try {
       const next = await loadDesk();
       const previews = await previewLinks(next.creatives.map((item) => item.media_path));
@@ -315,8 +320,11 @@ function Campaigns() {
       setData(next);
       setLinks(previews);
       setError("");
+      ready.current = true;
     } catch (reason) {
       if (active.current && request === requestId.current) setError(friendly(reason));
+    } finally {
+      if (active.current && request === requestId.current) setRefreshing(false);
     }
   }, []);
   useEffect(() => {
@@ -325,11 +333,12 @@ function Campaigns() {
     return () => {
       active.current = false;
       requestId.current += 1;
+      ready.current = false;
     };
   }, [reload]);
 
   const run = async (action: () => Promise<unknown>, done: string): Promise<boolean> => {
-    if (!active.current || lock.current || error) return false;
+    if (!active.current || lock.current || !ready.current) return false;
     lock.current = true;
     setBusy(true);
     try {
@@ -339,7 +348,10 @@ function Campaigns() {
       await reload();
       return active.current;
     } catch (reason) {
-      if (active.current) toast.error(friendly(reason));
+      if (active.current) {
+        toast.error(friendly(reason));
+        await reload();
+      }
       return false;
     } finally {
       lock.current = false;
@@ -370,33 +382,49 @@ function Campaigns() {
     );
   }
 
+  const disabled = busy || refreshing || Boolean(error);
   const filtered = filterCampaigns(data.campaigns, search, statusFilter);
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <div className="space-y-4" aria-busy={busy}>
+    <div className="space-y-4" aria-busy={busy || refreshing}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="office-meta">
-          {data.campaigns.filter((item) => item.status === "live").length} live ·{" "}
+          {data.campaigns.filter((item) => item.status === "live").length} enabled ·{" "}
           {data.campaigns.length} total
         </p>
-        <button
-          type="button"
-          className="action-primary"
-          disabled={busy || Boolean(error)}
-          onClick={() => setEditing("new")}
-        >
-          <Plus className="size-4" /> New campaign
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="action-secondary min-h-11"
+            disabled={busy || refreshing}
+            onClick={() => void reload()}
+          >
+            {refreshing ? "Refreshing…" : "Refresh register"}
+          </button>
+          <button
+            type="button"
+            className="action-primary min-h-11"
+            disabled={disabled}
+            onClick={() => setEditing("new")}
+          >
+            <Plus className="size-4" /> New campaign
+          </button>
+        </div>
       </div>
 
       {error && (
         <section className="office-card space-y-2" role="alert">
           <p>Campaign data could not be refreshed. Changes are paused. {error}</p>
-          <button type="button" className="action-secondary" onClick={() => void reload()}>
-            Refresh register
-          </button>
         </section>
       )}
+      {!error && !refreshing && data.plays === null && (
+        <p className="office-meta" role="alert">
+          Recorded play counts could not be verified. Creative management remains available.
+        </p>
+      )}
+      <p className="office-meta">
+        Play counts cover stored records, not independently verified impressions or settled revenue.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="office-label">Search advertiser or campaign</span>
@@ -510,7 +538,7 @@ function Campaigns() {
                   {campaign.name} · {campaign.starts_on}
                   {campaign.ends_on ? ` to ${campaign.ends_on}` : " onwards"} ·{" "}
                   {formatMoney(Number(campaign.price_amount), campaign.currency)} ·{" "}
-                  {(data.plays[campaign.id] ?? 0).toLocaleString()} plays
+                  {campaignPlayLabel(error || refreshing ? null : data.plays, campaign.id)}
                 </p>
                 <p className="office-meta">
                   Where:{" "}
@@ -529,7 +557,7 @@ function Campaigns() {
                   <button
                     type="button"
                     className="action-secondary"
-                    disabled={busy || Boolean(error)}
+                    disabled={disabled}
                     onClick={() =>
                       void run(() => setCampaignStatus(campaign.id, "paused"), "Campaign paused")
                     }
@@ -540,7 +568,7 @@ function Campaigns() {
                   <button
                     type="button"
                     className="action-primary"
-                    disabled={busy || Boolean(error) || Boolean(blocker)}
+                    disabled={disabled || Boolean(blocker)}
                     title={blocker ?? undefined}
                     onClick={() =>
                       void run(
@@ -555,7 +583,7 @@ function Campaigns() {
                 <button
                   type="button"
                   className="action-secondary"
-                  disabled={busy || Boolean(error)}
+                  disabled={disabled}
                   onClick={() => setEditing(campaign)}
                 >
                   Edit
@@ -563,7 +591,7 @@ function Campaigns() {
                 <button
                   type="button"
                   className="action-secondary"
-                  disabled={busy || Boolean(error)}
+                  disabled={disabled}
                   aria-label={`Delete ${campaign.name}`}
                   onClick={() => {
                     if (
@@ -593,7 +621,7 @@ function Campaigns() {
                   slot={slot}
                   creatives={creatives.filter((item) => item.slot === slot)}
                   links={links}
-                  locked={busy || Boolean(error)}
+                  locked={disabled}
                   onUpload={(file, options) =>
                     run(() => uploadCreative(campaign.id, slot, file, options), "Banner uploaded")
                   }
