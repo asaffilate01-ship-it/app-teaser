@@ -1,6 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { confirmedFeePayment, confirmedFeeWaiver, type FeePaymentRequest } from "./fee-payment-receipt";
+import {
+  confirmedFeePayment,
+  confirmedFeeWaiver,
+  type FeePaymentRequest,
+} from "./fee-payment-receipt";
 
 type Tables = Database["public"]["Tables"];
 export type ClubEvent = Tables["club_events"]["Row"];
@@ -362,7 +366,9 @@ export const office = {
       .eq("organisation_id", input.organisation_id)
       .maybeSingle();
     if (!existing.error && confirmedFeePayment(existing.data, input)) return;
-    throw new Error("Payment could not be confirmed. Review the register before recording it again.");
+    throw new Error(
+      "Payment could not be confirmed. Review the register before recording it again.",
+    );
   },
   async addPaymentAccount(input: Tables["club_payment_accounts"]["Insert"]) {
     check(await supabase.from("club_payment_accounts").insert(input));
