@@ -28,7 +28,8 @@ function upcoming(iso: string | null, now: number): boolean {
 export function academyOverview(data: AcademyData, asOf: Date = new Date()) {
   const playerById = new Map(data.players.map((player) => [player.id, player]));
   const now = asOf.valueOf();
-  const cohorts: AcademyCohort[] = data.teams.map((team) => {
+  const localTeams = data.teams.filter((team) => !team.external);
+  const cohorts: AcademyCohort[] = localTeams.map((team) => {
     const registered = [...new Set(team.playerIds)]
       .map((id) => playerById.get(id))
       .filter((player) => player !== undefined);
@@ -53,10 +54,10 @@ export function academyOverview(data: AcademyData, asOf: Date = new Date()) {
     };
   });
   cohorts.sort((a, b) => a.ageGroup.localeCompare(b.ageGroup) || a.name.localeCompare(b.name));
-  const assigned = new Set(data.teams.flatMap((team) => team.playerIds));
+  const assigned = new Set(localTeams.flatMap((team) => team.playerIds));
   return {
     cohorts,
-    teams: data.teams.length,
+    teams: localTeams.length,
     registeredPlayers: data.players.length,
     juniorPlayers: data.players.filter((player) => player.isJunior).length,
     activeCoaches: data.members.filter(
@@ -97,4 +98,24 @@ export function academyCohortsCsv(cohorts: readonly AcademyCohort[]): string {
   ]
     .map((row) => row.map(cell).join(","))
     .join("\r\n");
+}
+
+export type CohortReviewFilter = "all" | "review" | "empty" | "upcoming";
+
+/** Filter only loaded local academy cohorts; never widen the organisation scope. */
+export function filterAcademyCohorts(
+  cohorts: readonly AcademyCohort[],
+  search: string,
+  ageGroup: string,
+  review: CohortReviewFilter,
+): AcademyCohort[] {
+  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return cohorts.filter((cohort) => {
+    if (ageGroup !== "all" && cohort.ageGroup !== ageGroup) return false;
+    if (review === "review" && cohort.coachingConsentsToReview === 0) return false;
+    if (review === "empty" && cohort.registered > 0) return false;
+    if (review === "upcoming" && cohort.upcomingFixtures === 0) return false;
+    const text = `${cohort.name} ${cohort.ageGroup}`.toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
 }
