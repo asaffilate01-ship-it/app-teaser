@@ -317,6 +317,7 @@ function Campaigns() {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<PromoCampaign | "new" | null>(null);
   const createId = useRef<string | null>(null);
+  const createAttempted = useRef(false);
   const [place, setPlace] = useState({ country: "", region: "", city: "" });
 
   const [search, setSearch] = useState("");
@@ -429,8 +430,9 @@ function Campaigns() {
           <button
             type="button"
             className="action-primary min-h-11"
-            disabled={disabled}
+            disabled={disabled || editing !== null}
             onClick={() => {
+              createAttempted.current = false;
               createId.current = crypto.randomUUID();
               setEditing("new");
             }}
@@ -488,16 +490,27 @@ function Campaigns() {
           locked={disabled || staleEdit}
           stale={staleEdit}
           onCancel={() => {
+            if (
+              editing === "new" &&
+              createAttempted.current &&
+              !window.confirm(
+                "The campaign creation outcome may be uncertain. Review the register before starting another campaign. Close this form?",
+              )
+            )
+              return;
+            createAttempted.current = false;
             createId.current = null;
             setEditing(null);
           }}
           onSave={async (draft) => {
             if (disabled || staleEdit) return;
+            if (editing === "new") createAttempted.current = true;
             const saved = await run(
               () => saveCampaign(editing === "new" ? null : editing, draft, createId.current),
               editing === "new" ? "Campaign created" : "Campaign saved",
             );
             if (saved) {
+              createAttempted.current = false;
               createId.current = null;
               setEditing(null);
             }
@@ -620,7 +633,7 @@ function Campaigns() {
                 <button
                   type="button"
                   className="action-secondary"
-                  disabled={disabled}
+                  disabled={disabled || editing !== null}
                   onClick={() => setEditing(campaign)}
                 >
                   Edit
@@ -716,7 +729,10 @@ function SlotCreatives({
     try {
       const saved = await onUpload(file, options);
       if (saved) setAlt("");
-      else setNotice("Upload not confirmed. Review the refreshed register before selecting the file again.");
+      else
+        setNotice(
+          "Upload not confirmed. Review the refreshed register before selecting the file again.",
+        );
     } catch {
       setNotice("Upload not confirmed. Review the register before trying again.");
     } finally {
@@ -772,8 +788,8 @@ function SlotCreatives({
           </button>
           <button
             type="button"
-            className="office-choice"
-            disabled={locked}
+            className="office-choice min-h-11"
+            disabled={locked || busy}
             aria-label="Remove banner"
             onClick={() => onDelete(item)}
           >
@@ -822,8 +838,16 @@ function SlotCreatives({
           />
         </label>
         {file && <p className="office-meta break-all">Selected: {file.name}</p>}
-        {problem && <p className="office-meta" role="alert">{problem}</p>}
-        {notice && <p className="office-meta" role="alert">{notice}</p>}
+        {problem && (
+          <p className="office-meta" role="alert">
+            {problem}
+          </p>
+        )}
+        {notice && (
+          <p className="office-meta" role="alert">
+            {notice}
+          </p>
+        )}
         <button
           type="button"
           className="action-secondary min-h-11"
@@ -900,7 +924,8 @@ function CampaignForm({
       <h3>{initial.advertiser ? "Edit campaign" : "New campaign"}</h3>
       {stale && (
         <p className="office-meta" role="alert">
-          This campaign changed since opening the form. Close and reopen the current record before saving.
+          This campaign changed since opening the form. Close and reopen the current record before
+          saving.
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-2">
