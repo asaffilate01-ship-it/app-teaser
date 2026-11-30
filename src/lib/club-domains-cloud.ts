@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { friendly } from "./club-office-cloud";
 import type { DomainStatus } from "./club-domain-records";
+import { verifyStaffDomainRows } from "./staff-domain-operations";
 
 export type ClubDomainRow = Database["public"]["Tables"]["club_site_domains"]["Row"];
 export type StaffDomainRow =
@@ -52,7 +53,7 @@ export const staffDomainCloud = {
   async list(): Promise<StaffDomainRow[]> {
     const { data, error } = await supabase.rpc("admin_club_site_domains");
     fail(error);
-    return data ?? [];
+    return verifyStaffDomainRows(data);
   },
   async update(
     id: string,
