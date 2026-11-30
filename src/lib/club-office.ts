@@ -74,11 +74,11 @@ export function isOverdue(charge: ChargeLike, today: string): boolean {
   );
 }
 
-/** Totals per currency; waived charges are left out of what is owed. */
+/** Totals per currency; waiving a balance does not refund payments already recorded. */
 export function feeTotals(charges: ChargeLike[], today: string): FeeTotals[] {
   const map = new Map<string, FeeTotals>();
   for (const charge of charges) {
-    if (charge.status === "waived") continue;
+    if (charge.status === "waived" && charge.paidMinor === 0) continue;
     const row = map.get(charge.currency) ?? {
       currency: charge.currency,
       billed: 0,
@@ -86,10 +86,10 @@ export function feeTotals(charges: ChargeLike[], today: string): FeeTotals[] {
       outstanding: 0,
       overdue: 0,
     };
-    row.billed += charge.amountMinor;
+    row.billed += charge.status === "waived" ? charge.paidMinor : charge.amountMinor;
     row.paid += charge.paidMinor;
-    row.outstanding += Math.max(0, charge.amountMinor - charge.paidMinor);
-    if (isOverdue(charge, today)) row.overdue += Math.max(0, charge.amountMinor - charge.paidMinor);
+    row.outstanding += maxPayment(charge);
+    if (isOverdue(charge, today)) row.overdue += maxPayment(charge);
     map.set(charge.currency, row);
   }
   return [...map.values()];
