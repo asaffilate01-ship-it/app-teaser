@@ -66,9 +66,18 @@ test("pairs reports reconcile gross runs and wicket deductions with the scoring 
   assert.equal(manhattan([balls])[0]?.innings[0]?.runs, -1);
   assert.equal(overAnalysisRows(balls)[0]?.totalRuns, -1);
   const phases = phaseSplits(match, innings);
-  assert.equal(phases.reduce((sum, row) => sum + row.runs, 0), -1);
-  assert.equal(phases.reduce((sum, row) => sum + row.grossRuns, 0), 4);
-  assert.equal(phases.reduce((sum, row) => sum + row.wicketDeductions, 0), 5);
+  assert.equal(
+    phases.reduce((sum, row) => sum + row.runs, 0),
+    -1,
+  );
+  assert.equal(
+    phases.reduce((sum, row) => sum + row.grossRuns, 0),
+    4,
+  );
+  assert.equal(
+    phases.reduce((sum, row) => sum + row.wicketDeductions, 0),
+    5,
+  );
   assert.equal(bowlingTypeSplits(innings.deliveries).find((row) => row.label === "Pace")?.runs, -1);
   assert.equal(battingCard(match, innings).find((row) => row.playerId === striker)?.runs, 4);
   assert.equal(bowlingCard(match, innings)[0]?.runs, 4);
