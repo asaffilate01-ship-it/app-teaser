@@ -79,7 +79,9 @@ interface Fitness {
 
 type Props = { organisationId: string; role: PlatformRole; club: PlatformDashboardData };
 
-async function mustReceipt(request: PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+async function mustReceipt(
+  request: PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) {
   const { data, error } = await request;
   if (error) throw new Error(error.message);
   if (!data) throw new Error("The change could not be confirmed. Refresh before retrying.");
@@ -136,10 +138,11 @@ export function TrainingHub({ organisationId, role, club }: Props) {
             .range(from, to);
           return {
             ...result,
-            data: result.data?.map((row) => ({
-              ...row,
-              id: JSON.stringify([row.session_id, row.player_id]),
-            })) ?? null,
+            data:
+              result.data?.map((row) => ({
+                ...row,
+                id: JSON.stringify([row.session_id, row.player_id]),
+              })) ?? null,
           };
         });
         marks.push(...batch);
@@ -212,7 +215,11 @@ export function TrainingHub({ organisationId, role, club }: Props) {
             disabled={saving || refreshing}
             onClick={() => void load()}
           >
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" /> Refresh
+            <RefreshCw
+              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />{" "}
+            Refresh
           </button>
         </div>
       </div>
@@ -276,27 +283,40 @@ export function TrainingHub({ organisationId, role, club }: Props) {
                 type="search"
                 className="scorer-input min-h-11"
                 value={search}
-                onChange={(event) => { setSearch(event.target.value); setLimit(12); }}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setLimit(12);
+                }}
               />
             </OfficeField>
             <OfficeField label="Team">
               <select
                 className="scorer-input min-h-11"
                 value={teamId}
-                onChange={(event) => { setTeamId(event.target.value); setLimit(12); }}
+                onChange={(event) => {
+                  setTeamId(event.target.value);
+                  setLimit(12);
+                }}
               >
                 <option value="all">All teams</option>
                 <option value="whole-club">Whole club</option>
-                {club.teams.filter((team) => !team.external).map((team) => (
-                  <option key={team.id} value={team.id}>{team.name}</option>
-                ))}
+                {club.teams
+                  .filter((team) => !team.external)
+                  .map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
               </select>
             </OfficeField>
             <OfficeField label="Session status">
               <select
                 className="scorer-input min-h-11"
                 value={status}
-                onChange={(event) => { setStatus(event.target.value as TrainingSessionFilter); setLimit(12); }}
+                onChange={(event) => {
+                  setStatus(event.target.value as TrainingSessionFilter);
+                  setLimit(12);
+                }}
               >
                 <option value="all">All sessions</option>
                 <option value="upcoming">Upcoming</option>
@@ -306,9 +326,12 @@ export function TrainingHub({ organisationId, role, club }: Props) {
             </OfficeField>
           </div>
           <p className="office-meta" role="status">
-            Showing {Math.min(limit, filtered.length)} of {filtered.length} matching loaded sessions.
+            Showing {Math.min(limit, filtered.length)} of {filtered.length} matching loaded
+            sessions.
           </p>
-          {sessions.length > 0 && !filtered.length && <Empty>No sessions match these filters.</Empty>}
+          {sessions.length > 0 && !filtered.length && (
+            <Empty>No sessions match these filters.</Empty>
+          )}
           {filtered.slice(0, limit).map((session) => (
             <SessionCard
               key={session.id}
@@ -321,13 +344,17 @@ export function TrainingHub({ organisationId, role, club }: Props) {
                 run(
                   () =>
                     mustReceipt(
-                      db.from("training_attendance").upsert({
-                        session_id: session.id,
-                        organisation_id: organisationId,
-                        player_id: playerId,
-                        status,
-                        updated_at: new Date().toISOString(),
-                      }).select("session_id,player_id,status").single(),
+                      db
+                        .from("training_attendance")
+                        .upsert({
+                          session_id: session.id,
+                          organisation_id: organisationId,
+                          player_id: playerId,
+                          status,
+                          updated_at: new Date().toISOString(),
+                        })
+                        .select("session_id,player_id,status")
+                        .single(),
                     ),
                   "Attendance saved",
                 )
@@ -351,8 +378,13 @@ export function TrainingHub({ organisationId, role, club }: Props) {
                 run(
                   () =>
                     mustReceipt(
-                      db.from("training_sessions").delete().eq("id", session.id)
-                        .eq("organisation_id", organisationId).select("id").single(),
+                      db
+                        .from("training_sessions")
+                        .delete()
+                        .eq("id", session.id)
+                        .eq("organisation_id", organisationId)
+                        .select("id")
+                        .single(),
                     ),
                   "Session removed",
                 )
@@ -360,7 +392,11 @@ export function TrainingHub({ organisationId, role, club }: Props) {
             />
           ))}
           {filtered.length > limit && (
-            <button type="button" className="action-secondary min-h-11" onClick={() => setLimit((n) => n + 12)}>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => setLimit((n) => n + 12)}
+            >
               Show more sessions
             </button>
           )}
@@ -397,7 +433,12 @@ function NewSession({
   const [plan, setPlan] = useState<Drill[]>([]);
   if (!open)
     return (
-      <button type="button" className="action-primary" disabled={disabled} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="action-primary"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
         <Plus className="size-4" /> Plan a session
       </button>
     );
@@ -520,7 +561,12 @@ function NewSession({
           ))}
         </ol>
       )}
-      <button type="button" className="action-primary mt-3" disabled={disabled} onClick={() => void save()}>
+      <button
+        type="button"
+        className="action-primary mt-3"
+        disabled={disabled}
+        onClick={() => void save()}
+      >
         <Check className="size-4" /> Save session
       </button>
     </OfficeCard>
@@ -577,7 +623,12 @@ function SessionCard({
       )}
       {coach && !session.cancelled_at && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="action-secondary" disabled={disabled || !squad} onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="action-secondary"
+            disabled={disabled || !squad}
+            onClick={() => setOpen(!open)}
+          >
             {open ? "Hide register" : "Take attendance"}
           </button>
           <button
@@ -808,7 +859,11 @@ function PlayerRecordPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="office-meta" role="status">
-          {loading ? "Loading player records…" : failure ? "Records unavailable" : "Player records loaded"}
+          {loading
+            ? "Loading player records…"
+            : failure
+              ? "Records unavailable"
+              : "Player records loaded"}
         </p>
         <button
           type="button"
@@ -897,15 +952,21 @@ function PlayerRecordPanel({
                 void run(
                   () =>
                     mustReceipt(
-                      db.from("player_goals").insert({
-                        organisation_id: organisationId,
-                        player_id: playerId,
-                        title: goalTitle.trim(),
-                        target_date: goalDate || null,
-                      }).select("id").single(),
+                      db
+                        .from("player_goals")
+                        .insert({
+                          organisation_id: organisationId,
+                          player_id: playerId,
+                          title: goalTitle.trim(),
+                          target_date: goalDate || null,
+                        })
+                        .select("id")
+                        .single(),
                     ),
                   "Goal added",
-                ).then((saved) => { if (saved) setGoalTitle(""); });
+                ).then((saved) => {
+                  if (saved) setGoalTitle("");
+                });
               }}
             >
               <input
@@ -939,15 +1000,21 @@ function PlayerRecordPanel({
                 void run(
                   () =>
                     mustReceipt(
-                      db.from("player_feedback").insert({
-                        organisation_id: organisationId,
-                        player_id: playerId,
-                        kind,
-                        body: note.trim(),
-                      }).select("id").single(),
+                      db
+                        .from("player_feedback")
+                        .insert({
+                          organisation_id: organisationId,
+                          player_id: playerId,
+                          kind,
+                          body: note.trim(),
+                        })
+                        .select("id")
+                        .single(),
                     ),
                   "Saved",
-                ).then((saved) => { if (saved) setNote(""); });
+                ).then((saved) => {
+                  if (saved) setNote("");
+                });
               }}
             >
               <div className="flex gap-1.5">
@@ -1010,15 +1077,21 @@ function PlayerRecordPanel({
                 void run(
                   () =>
                     mustReceipt(
-                      db.from("fitness_results").insert({
-                        organisation_id: organisationId,
-                        player_id: playerId,
-                        test: testId,
-                        value: v,
-                      }).select("id").single(),
+                      db
+                        .from("fitness_results")
+                        .insert({
+                          organisation_id: organisationId,
+                          player_id: playerId,
+                          test: testId,
+                          value: v,
+                        })
+                        .select("id")
+                        .single(),
                     ),
                   "Result saved",
-                ).then((saved) => { if (saved) setValue(""); });
+                ).then((saved) => {
+                  if (saved) setValue("");
+                });
               }}
             >
               <select
