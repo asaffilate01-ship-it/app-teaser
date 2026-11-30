@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { academyOverview, academyCohortsCsv } from "../src/lib/academy-dashboard.ts";
+import { academyOverview, academyCohortsCsv, filterAcademyCohorts } from "../src/lib/academy-dashboard.ts";
 import type { PlatformDashboardData, PlayerRecord } from "../src/lib/platform-cloud.ts";
 
 const asOf = new Date("2026-11-20T00:00:00Z");
@@ -108,4 +108,39 @@ test("empty academy has no invented members or fixtures", () => {
   assert.equal(value.teams, 0);
   assert.equal(value.registeredPlayers, 0);
   assert.deepEqual(value.cohorts, []);
+});
+
+test("external competition teams are not counted as academy cohorts or assignments", () => {
+  const data = fixture();
+  data.teams.push({
+    id: "external",
+    name: "Visiting club",
+    shortName: "VIS",
+    ageGroup: "U15",
+    playerIds: ["unassigned"],
+    external: true,
+  });
+  const overview = academyOverview(data, asOf);
+  assert.equal(overview.teams, 1);
+  assert.equal(overview.unassignedPlayers, 1);
+  assert.equal(overview.cohorts.some((row) => row.teamId === "external"), false);
+});
+
+test("academy search combines age groups and operational review queues", () => {
+  const cohorts = [
+    ...academyOverview(fixture(), asOf).cohorts,
+    {
+      teamId: "empty",
+      name: "Development squad",
+      ageGroup: "U11",
+      registered: 0,
+      juniors: 0,
+      coachingConsentsToReview: 0,
+      upcomingFixtures: 0,
+    },
+  ];
+  assert.equal(filterAcademyCohorts(cohorts, "u15", "all", "review").length, 1);
+  assert.equal(filterAcademyCohorts(cohorts, "", "U11", "upcoming").length, 0);
+  assert.equal(filterAcademyCohorts(cohorts, "development", "U11", "empty")[0]?.teamId, "empty");
+  assert.equal(filterAcademyCohorts(cohorts, "", "Unavailable", "all").length, 0);
 });
