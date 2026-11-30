@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ClubPlanRow } from "../src/lib/promo-desk-cloud";
 import {
+  confirmedStaffPlan,
   filterStaffOrganisations,
+  readStaffPlanRows,
   staffPlanChange,
   staffPlanOverview,
 } from "../src/lib/staff-organisation-control.ts";
@@ -48,4 +50,27 @@ test("downgrading to starter removes the incompatible video add-on", () => {
   assert.deepEqual(staffPlanChange("starter", true), { plan: "starter", video: false });
   assert.deepEqual(staffPlanChange("league", true), { plan: "league", video: true });
   assert.deepEqual(staffPlanChange("club", false), { plan: "club", video: false });
+});
+
+test("staff plan register rejects missing, duplicate and malformed records", () => {
+  assert.deepEqual(readStaffPlanRows([]), []);
+  assert.deepEqual(readStaffPlanRows([row("a")]), [row("a")]);
+  for (const value of [
+    null,
+    {},
+    [row("a"), row("a")],
+    [{ ...row("a"), plan: "unknown" }],
+    [{ ...row("a"), video_addon: "false" }],
+    [{ ...row("a"), organisation_id: "" }],
+  ]) {
+    assert.throws(() => readStaffPlanRows(value));
+  }
+});
+
+test("plan updates are confirmed only by the exact refreshed organisation allocation", () => {
+  const rows = [row("a"), row("b", { plan: "league", video_addon: true })];
+  assert.equal(confirmedStaffPlan(rows, "b", { plan: "league", video: true }), true);
+  assert.equal(confirmedStaffPlan(rows, "a", { plan: "league", video: true }), false);
+  assert.equal(confirmedStaffPlan(rows, "b", { plan: "league", video: false }), false);
+  assert.equal(confirmedStaffPlan(rows, "missing", { plan: "starter", video: false }), false);
 });
