@@ -79,9 +79,10 @@ interface Fitness {
 
 type Props = { organisationId: string; role: PlatformRole; club: PlatformDashboardData };
 
-async function must(request: PromiseLike<{ error: { message: string } | null }>) {
-  const { error } = await request;
+async function mustReceipt(request: PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const { data, error } = await request;
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("The change could not be confirmed. Refresh before retrying.");
 }
 
 /** Coaching: training sessions with a drill plan, attendance, and each player's goals, feedback and fitness. */
@@ -254,10 +255,12 @@ export function TrainingHub({ organisationId, role, club }: Props) {
               onAdd={(row) =>
                 run(
                   () =>
-                    must(
+                    mustReceipt(
                       db
                         .from("training_sessions")
-                        .insert({ ...row, organisation_id: organisationId }),
+                        .insert({ ...row, organisation_id: organisationId })
+                        .select("id")
+                        .single(),
                     ),
                   "Session planned",
                 )
@@ -317,14 +320,14 @@ export function TrainingHub({ organisationId, role, club }: Props) {
               onMark={(playerId, status) =>
                 run(
                   () =>
-                    must(
+                    mustReceipt(
                       db.from("training_attendance").upsert({
                         session_id: session.id,
                         organisation_id: organisationId,
                         player_id: playerId,
                         status,
                         updated_at: new Date().toISOString(),
-                      }),
+                      }).select("session_id,player_id,status").single(),
                     ),
                   "Attendance saved",
                 )
@@ -332,18 +335,25 @@ export function TrainingHub({ organisationId, role, club }: Props) {
               onCancel={() =>
                 run(
                   () =>
-                    must(
+                    mustReceipt(
                       db
                         .from("training_sessions")
                         .update({ cancelled_at: new Date().toISOString() })
-                        .eq("id", session.id),
+                        .eq("id", session.id)
+                        .eq("organisation_id", organisationId)
+                        .select("id")
+                        .single(),
                     ),
                   "Session cancelled",
                 )
               }
               onDelete={() =>
                 run(
-                  () => must(db.from("training_sessions").delete().eq("id", session.id)),
+                  () =>
+                    mustReceipt(
+                      db.from("training_sessions").delete().eq("id", session.id)
+                        .eq("organisation_id", organisationId).select("id").single(),
+                    ),
                   "Session removed",
                 )
               }
@@ -634,8 +644,61 @@ function PlayerDevelopment({
   attendance: Attendance[];
   sessions: Session[];
 }) {
-  const db = getCloudClient();
   const [playerId, setPlayerId] = useState(club.players[0]?.id ?? "");
+  const selected = club.players.find((player) => player.id === playerId);
+  return (
+    <div className="space-y-4">
+      <OfficeField label="Player">
+        <select
+          className="scorer-input min-h-11 max-w-sm"
+          value={selected ? playerId : ""}
+          onChange={(event) => setPlayerId(event.target.value)}
+        >
+          <option value="">Choose a player</option>
+          {club.players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.name}
+            </option>
+          ))}
+        </select>
+      </OfficeField>
+      {selected ? (
+        <PlayerRecordPanel
+          key={`${organisationId}:${playerId}`}
+          organisationId={organisationId}
+          playerId={playerId}
+          coach={coach}
+          attendance={attendance}
+          sessions={sessions}
+        />
+      ) : (
+        <Empty>Select an available player to review development.</Empty>
+      )}
+    </div>
+  );
+}
+
+function PlayerRecordPanel({
+  organisationId,
+  playerId,
+  coach,
+  attendance,
+  sessions,
+}: {
+  organisationId: string;
+  playerId: string;
+  coach: boolean;
+  attendance: Attendance[];
+  sessions: Session[];
+}) {
+  const db = getCloudClient();
+  const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const active = useRef(false);
+  const generation = useRef(0);
+  const lock = useRef(false);
+  const ready = useRef(false);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [fitness, setFitness] = useState<Fitness[]>([]);
@@ -647,74 +710,128 @@ function PlayerDevelopment({
   const [value, setValue] = useState("");
 
   const load = useCallback(async () => {
-    if (!playerId) return;
-    const [g, f, x] = await Promise.all([
-      db
-        .from("player_goals")
-        .select("id,player_id,title,detail,target_date,status,progress")
-        .eq("player_id", playerId)
-        .order("created_at", { ascending: false }),
-      db
-        .from("player_feedback")
-        .select("id,player_id,author_id,kind,body,rating,created_at")
-        .eq("player_id", playerId)
-        .order("created_at", { ascending: false })
-        .limit(50),
-      db
-        .from("fitness_results")
-        .select("id,player_id,test,value,recorded_on")
-        .eq("player_id", playerId)
-        .order("recorded_on"),
-    ]);
-    setGoals((g.data ?? []) as Goal[]);
-    setFeedback((f.data ?? []) as Feedback[]);
-    setFitness((x.data ?? []) as Fitness[]);
-  }, [db, playerId]);
-  useEffect(() => void load(), [load]);
+    const request = ++generation.current;
+    const current = () => active.current && generation.current === request;
+    ready.current = false;
+    setLoading(true);
+    try {
+      const [g, f, x] = await Promise.all([
+        collectVerifiedDashboardPages((from, to) =>
+          db
+            .from("player_goals")
+            .select("id,player_id,title,detail,target_date,status,progress", { count: "exact" })
+            .eq("organisation_id", organisationId)
+            .eq("player_id", playerId)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        collectVerifiedDashboardPages((from, to) =>
+          db
+            .from("player_feedback")
+            .select("id,player_id,author_id,kind,body,rating,created_at", { count: "exact" })
+            .eq("organisation_id", organisationId)
+            .eq("player_id", playerId)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        collectVerifiedDashboardPages((from, to) =>
+          db
+            .from("fitness_results")
+            .select("id,player_id,test,value,recorded_on", { count: "exact" })
+            .eq("organisation_id", organisationId)
+            .eq("player_id", playerId)
+            .order("recorded_on")
+            .order("id")
+            .range(from, to),
+        ),
+      ]);
+      if (!current()) return;
+      setGoals(g as Goal[]);
+      setFeedback(f as Feedback[]);
+      setFitness(x as Fitness[]);
+      setFailure(false);
+      ready.current = true;
+    } catch {
+      if (current()) {
+        setFailure(true);
+        setGoals([]);
+        setFeedback([]);
+        setFitness([]);
+      }
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, [db, organisationId, playerId]);
+  useEffect(() => {
+    active.current = true;
+    void load();
+    return () => {
+      active.current = false;
+      generation.current += 1;
+      ready.current = false;
+    };
+  }, [load]);
 
-  const run = async (action: () => Promise<void>, done: string) => {
+  const run = async (action: () => Promise<void>, done: string): Promise<boolean> => {
+    if (!active.current || lock.current || !ready.current) return false;
+    lock.current = true;
+    setSaving(true);
     try {
       await action();
+      if (!active.current) return false;
       toast.success(done);
       await load();
+      return active.current;
     } catch (reason) {
-      toast.error(
-        reason instanceof Error
-          ? reason.message
-          : "Only coaches, or the player and their parents, can add this.",
-      );
+      if (active.current) {
+        toast.error(reason instanceof Error ? reason.message : "Change could not be confirmed.");
+      }
+      return false;
+    } finally {
+      lock.current = false;
+      if (active.current) setSaving(false);
     }
   };
   const rate = attendanceRate(
-    attendance.filter((a) => a.player_id === playerId).map((a) => a.status),
+    recordedAttendance(
+      attendance.filter((row) => row.player_id === playerId),
+      sessions,
+      Date.now(),
+    ),
   );
+  const disabled = saving || loading || failure;
   const tests = useMemo(() => [...new Set(fitness.map((f) => f.test))], [fitness]);
 
   return (
     <div className="space-y-4">
-      <OfficeField label="Player">
-        <select
-          className="scorer-input max-w-sm"
-          value={playerId}
-          onChange={(e) => setPlayerId(e.target.value)}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="office-meta" role="status">
+          {loading ? "Loading player records…" : failure ? "Records unavailable" : "Player records loaded"}
+        </p>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={saving || loading}
+          onClick={() => void load()}
         >
-          {club.players.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </OfficeField>
-      {!playerId ? (
-        <Empty>Add players to the club first.</Empty>
-      ) : (
+          Refresh player records
+        </button>
+      </div>
+      {failure && (
+        <p role="alert" className="office-meta">
+          Goals, feedback or fitness records could not be verified. Refresh to continue.
+        </p>
+      )}
+      {!loading && !failure && (
         <div className="grid gap-4 lg:grid-cols-2">
           <OfficeCard
             title="Goals"
             description={
               rate == null
                 ? "No training attendance yet"
-                : `Training attendance ${rate}% (${sessions.length} recent sessions)`
+                : `Attendance ${rate}% of eligible recorded marks`
             }
           >
             <ul className="space-y-2">
@@ -737,6 +854,7 @@ function PlayerDevelopment({
                   {goal.target_date && <p className="office-meta">By {day(goal.target_date)}</p>}
                   <div className="mt-2 flex items-center gap-2">
                     <input
+                      disabled={disabled}
                       type="range"
                       min={0}
                       max={100}
@@ -747,7 +865,7 @@ function PlayerDevelopment({
                       onChange={(e) =>
                         void run(
                           () =>
-                            must(
+                            mustReceipt(
                               db
                                 .from("player_goals")
                                 .update({
@@ -755,7 +873,11 @@ function PlayerDevelopment({
                                   status: Number(e.target.value) === 100 ? "achieved" : goal.status,
                                   updated_at: new Date().toISOString(),
                                 })
-                                .eq("id", goal.id),
+                                .eq("id", goal.id)
+                                .eq("organisation_id", organisationId)
+                                .eq("player_id", playerId)
+                                .select("id")
+                                .single(),
                             ),
                           "Progress saved",
                         )
@@ -774,16 +896,16 @@ function PlayerDevelopment({
                 if (goalTitle.trim().length < 2) return;
                 void run(
                   () =>
-                    must(
+                    mustReceipt(
                       db.from("player_goals").insert({
                         organisation_id: organisationId,
                         player_id: playerId,
                         title: goalTitle.trim(),
                         target_date: goalDate || null,
-                      }),
+                      }).select("id").single(),
                     ),
                   "Goal added",
-                ).then(() => setGoalTitle(""));
+                ).then((saved) => { if (saved) setGoalTitle(""); });
               }}
             >
               <input
@@ -800,7 +922,7 @@ function PlayerDevelopment({
                 onChange={(e) => setGoalDate(e.target.value)}
                 aria-label="Target date"
               />
-              <button className="action-secondary">
+              <button className="action-secondary" disabled={disabled}>
                 <Plus className="size-4" /> Goal
               </button>
             </form>
@@ -816,16 +938,16 @@ function PlayerDevelopment({
                 if (note.trim().length < 2) return;
                 void run(
                   () =>
-                    must(
+                    mustReceipt(
                       db.from("player_feedback").insert({
                         organisation_id: organisationId,
                         player_id: playerId,
                         kind,
                         body: note.trim(),
-                      }),
+                      }).select("id").single(),
                     ),
                   "Saved",
-                ).then(() => setNote(""));
+                ).then((saved) => { if (saved) setNote(""); });
               }}
             >
               <div className="flex gap-1.5">
@@ -859,7 +981,7 @@ function PlayerDevelopment({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <button className="action-secondary">
+              <button className="action-secondary" disabled={disabled}>
                 <MessageSquareText className="size-4" /> Add
               </button>
             </form>
@@ -884,19 +1006,19 @@ function PlayerDevelopment({
               onSubmit={(e) => {
                 e.preventDefault();
                 const v = Number(value);
-                if (!Number.isFinite(v) || v < 0) return;
+                if (!value.trim() || !Number.isFinite(v) || v < 0) return;
                 void run(
                   () =>
-                    must(
+                    mustReceipt(
                       db.from("fitness_results").insert({
                         organisation_id: organisationId,
                         player_id: playerId,
                         test: testId,
                         value: v,
-                      }),
+                      }).select("id").single(),
                     ),
                   "Result saved",
-                ).then(() => setValue(""));
+                ).then((saved) => { if (saved) setValue(""); });
               }}
             >
               <select
@@ -917,7 +1039,7 @@ function PlayerDevelopment({
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
               />
-              <button className="action-secondary">
+              <button className="action-secondary" disabled={disabled}>
                 <Dumbbell className="size-4" /> Save
               </button>
             </form>
