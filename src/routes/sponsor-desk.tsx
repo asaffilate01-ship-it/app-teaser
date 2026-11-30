@@ -64,6 +64,14 @@ import {
 } from "@/lib/promo-desk-cloud";
 import { staffDomainCloud, type StaffDomainRow } from "@/lib/club-domains-cloud";
 import {
+  domainLiveProblem,
+  domainPatchMatches,
+  filterStaffDomains,
+  staffDomainSummary,
+  type StaffDomainFilter,
+  type StaffDomainPatch,
+} from "@/lib/staff-domain-operations";
+import {
   criclumeStaffRecords,
   domainStatusLabels,
   type DomainStatus,
@@ -1312,66 +1320,213 @@ const domainStatusOrder: DomainStatus[] = ["requested", "setting_up", "live", "p
  */
 function ClubDomains() {
   const [rows, setRows] = useState<StaffDomainRow[] | null>(null);
-  const reload = useCallback(() => {
-    staffDomainCloud
-      .list()
-      .then(setRows)
-      .catch((reason) => {
-        setRows([]);
-        toast.error(friendly(reason));
-      });
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<StaffDomainFilter>("all");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(false);
+  const generation = useRef(0);
+  const lock = useRef(false);
+  const ready = useRef(false);
+
+  const reload = useCallback(async (): Promise<StaffDomainRow[] | null> => {
+    const request = ++generation.current;
+    const current = () => active.current && generation.current === request;
+    ready.current = false;
+    setLoading(true);
+    try {
+      const next = await staffDomainCloud.list();
+      if (!current()) return null;
+      setRows(next);
+      setError("");
+      ready.current = true;
+      return next;
+    } catch {
+      if (current()) {
+        setRows(null);
+        setError("Domain requests could not be verified. Refresh before making changes.");
+      }
+      return null;
+    } finally {
+      if (current()) setLoading(false);
+    }
   }, []);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    active.current = true;
+    void reload();
+    return () => {
+      active.current = false;
+      generation.current += 1;
+      ready.current = false;
+    };
+  }, [reload]);
+
+  const save = async (row: StaffDomainRow, patch: StaffDomainPatch): Promise<boolean> => {
+    if (!active.current || lock.current || !ready.current) return false;
+    if (patch.status === "live") {
+      const problem = domainLiveProblem(row);
+      if (problem) {
+        toast.error(problem);
+        return false;
+      }
+      if (
+        !window.confirm(
+          `Mark ${row.hostname} live only if you have independently checked hosting, DNS and HTTPS. Confirm the recorded status?`,
+        )
+      )
+        return false;
+    }
+    lock.current = true;
+    setSaving(true);
+    try {
+      await staffDomainCloud.update(row.id, patch);
+      if (!active.current) return false;
+      const next = await reload();
+      if (!active.current) return false;
+      const saved = next?.find((item) => item.id === row.id);
+      if (!saved || !domainPatchMatches(saved, row.id, patch)) {
+        toast.error("The requested changes could not be confirmed. Review the refreshed record.");
+        return false;
+      }
+      toast.success("Recorded domain changes confirmed.");
+      return true;
+    } catch (reason) {
+      if (active.current) {
+        toast.error(friendly(reason));
+        await reload();
+      }
+      return false;
+    } finally {
+      lock.current = false;
+      if (active.current) setSaving(false);
+    }
+  };
+
+  const summary = rows ? staffDomainSummary(rows) : null;
+  const filtered = filterStaffDomains(rows ?? [], search, filter);
+  const disabled = loading || saving || Boolean(error);
   return (
-    <section className="office-card space-y-3">
-      <div>
-        <h3>Club website addresses</h3>
-        <p className="office-meta">
-          League plan only. Own domain: connect it to CricLume hosting first, paste the records it
-          shows (address, then any extra records as “TYPE NAME VALUE”, one per line) so the club can
-          add them, then set it live once hosting shows it active.
-        </p>
-        <p className="office-meta">
-          Free CricLume address (name.criclume.com): connect it to CricLume hosting yourself and add
-          its records in criclume.com's DNS — the club has nothing to add. Set it live once hosting
-          shows it active.
-        </p>
+    <section className="office-card space-y-4" aria-busy={loading || saving}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3>Club website addresses</h3>
+          <p className="office-meta">
+            Review custom domains and CricLume addresses. Confirm hosting, DNS and HTTPS
+            independently before recording a live status.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={loading || saving}
+          onClick={() => void reload()}
+        >
+          Refresh register
+        </button>
       </div>
-      {!rows ? (
-        <p className="office-meta flex items-center gap-2">
-          <LoaderCircle className="size-4 animate-spin" /> Loading…
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="office-meta">No requests yet.</p>
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <DomainRequest key={row.id} row={row} onSaved={reload} />
+      {summary && (
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {[
+            ["Requests loaded", summary.loaded],
+            ["Needs review", summary.review],
+            ["Recorded live", summary.live],
+            ["Plan/site prerequisites missing", summary.blocked],
+          ].map(([label, count]) => (
+            <div key={label} className="office-stat">
+              <span className="office-label">{label}</span>
+              <strong className="tabular-nums">{count}</strong>
+            </div>
           ))}
-        </ul>
+        </div>
+      )}
+      {rows && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="office-label">Find club or hostname</span>
+            <input
+              type="search"
+              className="scorer-input min-h-11"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="office-label">Review queue</span>
+            <select
+              className="scorer-input min-h-11"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value as StaffDomainFilter)}
+            >
+              <option value="all">All requests</option>
+              <option value="review">Needs review</option>
+              {domainStatusOrder.map((status) => (
+                <option key={status} value={status}>
+                  {domainStatusLabels[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {error ? (
+        <p role="alert" className="office-meta">
+          {error}
+        </p>
+      ) : !rows ? (
+        <p className="office-meta flex items-center gap-2" role="status">
+          <LoaderCircle className="size-4 animate-spin" /> Loading domain requests…
+        </p>
+      ) : (
+        <>
+          <p className="office-meta" role="status">
+            Showing {filtered.length} of {rows.length} loaded requests. Recorded status is not
+            independent DNS verification.
+          </p>
+          {filtered.length === 0 ? (
+            <p className="office-meta">No loaded requests match these filters.</p>
+          ) : (
+            <ul className="space-y-3">
+              {filtered.map((row) => (
+                <DomainRequest
+                  key={JSON.stringify([
+                    row.id,
+                    row.status,
+                    row.dns_a_target,
+                    row.dns_txt_value,
+                    row.staff_note,
+                  ])}
+                  row={row}
+                  disabled={disabled}
+                  onSave={(patch) => save(row, patch)}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );
 }
 
-function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => void }) {
+function DomainRequest({
+  row,
+  disabled,
+  onSave,
+}: {
+  row: StaffDomainRow;
+  disabled: boolean;
+  onSave: (patch: StaffDomainPatch) => Promise<boolean>;
+}) {
   const [status, setStatus] = useState<DomainStatus>(row.status as DomainStatus);
   const [aTarget, setATarget] = useState(row.dns_a_target ?? "");
   const [records, setRecords] = useState(row.dns_txt_value ?? "");
   const [note, setNote] = useState(row.staff_note ?? "");
-  const [busy, setBusy] = useState(false);
+  const liveProblem = status === "live" ? domainLiveProblem(row) : null;
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    try {
-      await staffDomainCloud.update(row.id, { status, aTarget, records, note });
-      toast.success(`${row.hostname}: ${domainStatusLabels[status]}`);
-      onSaved();
-    } catch (reason) {
-      toast.error(friendly(reason));
-    } finally {
-      setBusy(false);
-    }
+    if (disabled || liveProblem) return;
+    await onSave({ status, aTarget, records, note });
   };
   return (
     <li className="office-row !block space-y-3">
@@ -1404,6 +1559,7 @@ function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => v
           <select
             className="scorer-input !h-10"
             value={status}
+            disabled={disabled}
             onChange={(e) => setStatus(e.target.value as DomainStatus)}
           >
             {domainStatusOrder.map((value) => (
@@ -1418,6 +1574,7 @@ function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => v
           <input
             className="scorer-input !h-10"
             value={aTarget}
+            disabled={disabled}
             onChange={(e) => setATarget(e.target.value)}
             placeholder="IP from hosting"
           />
@@ -1427,6 +1584,7 @@ function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => v
           <input
             className="scorer-input !h-10"
             value={note}
+            disabled={disabled}
             maxLength={300}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -1436,6 +1594,7 @@ function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => v
           <textarea
             className="scorer-input min-h-20 py-2 font-mono text-xs"
             value={records}
+            disabled={disabled}
             onChange={(e) => setRecords(e.target.value)}
             placeholder={"TXT _lovable lovable_verify=…\nTXT _lovable.www lovable_verify=…"}
           />
@@ -1453,10 +1612,18 @@ function DomainRequest({ row, onSaved }: { row: StaffDomainRow; onSaved: () => v
               </ul>
             </div>
           )}
-        <div className="md:col-span-3">
-          <button type="submit" className="action-primary" disabled={busy}>
-            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Globe className="size-4" />}{" "}
-            Save
+        <div className="space-y-2 md:col-span-3">
+          {liveProblem && (
+            <p className="office-meta" role="alert">
+              {liveProblem}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="action-primary min-h-11"
+            disabled={disabled || Boolean(liveProblem)}
+          >
+            <Globe className="size-4" aria-hidden="true" /> Save recorded status
           </button>
         </div>
       </form>
