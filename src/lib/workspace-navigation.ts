@@ -1,0 +1,35 @@
+export type NavigationGroup<T extends string> = {
+  label: string;
+  sections: readonly T[];
+};
+
+/** Partition supplied destinations, never invent or remove a destination. */
+export function groupWorkspaceNavigation<T extends string, Item extends readonly [T, ...unknown[]]>(
+  items: readonly Item[],
+  groups: readonly NavigationGroup<T>[],
+  mobilePrimary?: readonly T[],
+) {
+  const unique = new Map<T, Item>();
+  for (const item of items) if (!unique.has(item[0])) unique.set(item[0], item);
+  const primary: Item[] = [];
+  const remaining = new Map(unique);
+  for (const key of mobilePrimary ?? [...unique.keys()].slice(0, 4)) {
+    const item = remaining.get(key);
+    if (!item || primary.length >= 4) continue;
+    primary.push(item);
+    remaining.delete(key);
+  }
+  const secondary: { label: string; items: Item[] }[] = [];
+  for (const group of groups) {
+    const entries: Item[] = [];
+    for (const key of group.sections) {
+      const item = remaining.get(key);
+      if (!item) continue;
+      entries.push(item);
+      remaining.delete(key);
+    }
+    if (entries.length) secondary.push({ label: group.label, items: entries });
+  }
+  if (remaining.size) secondary.push({ label: "Other sections", items: [...remaining.values()] });
+  return { primary, secondary };
+}

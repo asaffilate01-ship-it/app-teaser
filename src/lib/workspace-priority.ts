@@ -1,5 +1,6 @@
 import { platformSections } from "./navigation.ts";
 import type { PlatformRole } from "./platform.ts";
+import type { NavigationGroup } from "./workspace-navigation.ts";
 
 export type WorkspaceSection = (typeof platformSections)[number];
 type WorkspaceKind = "club" | "league" | "school" | "academy";
@@ -40,3 +41,13 @@ export function orderWorkspaceItems<T extends readonly [WorkspaceSection, ...unk
     (a, b) => (order.get(a[0]) ?? priority.length) - (order.get(b[0]) ?? priority.length),
   );
 }
+
+export const workspaceGroups: readonly NavigationGroup<WorkspaceSection>[] = [
+  { label: "Match day", sections: ["league", "competitions", "capture"] },
+  {
+    label: "People & coaching",
+    sections: ["academy", "training", "players", "analysis", "intelligence"],
+  },
+  { label: "Club operations", sections: ["office", "leaguedesk", "messages", "board", "website"] },
+  { label: "Governance", sections: ["safety", "operations", "overview"] },
+];

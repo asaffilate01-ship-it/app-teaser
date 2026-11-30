@@ -3,15 +3,16 @@ import { MoreHorizontal } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { groupWorkspaceNavigation, type NavigationGroup } from "@/lib/workspace-navigation";
 
 /**
- * The mobile rail keeps match-day destinations visible with one tap.
- * Less-frequent tasks remain discoverable in an accessible Radix menu.
- * Desktop retains the complete navigation without hiding actions.
+ * Role-aware shortcuts, grouped desktop destinations and a tablet section selector.
+ * Navigation only reorganises supplied destinations; route and data permissions remain unchanged.
  */
 export function SectionNavigation<T extends string>({
   label,
@@ -19,6 +20,7 @@ export function SectionNavigation<T extends string>({
   onChange,
   items,
   mobilePrimary,
+  groups,
   layout = "pills",
 }: {
   label: string;
@@ -26,21 +28,64 @@ export function SectionNavigation<T extends string>({
   onChange: (value: T) => void;
   items: Array<readonly [T, LucideIcon, string]>;
   mobilePrimary?: readonly T[];
+  groups?: readonly NavigationGroup<T>[];
   /** "rail" renders a sticky vertical side menu on large screens. */
   layout?: "pills" | "rail";
 }) {
-  const primary = items.filter(([id]) =>
-    mobilePrimary ? mobilePrimary.includes(id) : items.slice(0, 4).some(([key]) => key === id),
-  );
-  const secondary = items.filter(([id]) => !primary.some(([key]) => key === id));
+  const { primary, secondary } = groupWorkspaceNavigation(items, groups ?? [], mobilePrimary);
+  const sections = [
+    ...(primary.length ? [{ label: "Quick access", items: primary }] : []),
+    ...secondary,
+  ];
   const currentLabel = items.find(([id]) => id === value)?.[2] ?? label;
-  const moreSelected = secondary.some(([id]) => id === value);
+  const moreSelected = secondary.some((group) => group.items.some(([id]) => id === value));
+  const desktopItem = ([key, Icon, text]: (typeof items)[number]) => (
+    <button
+      key={key}
+      type="button"
+      aria-current={value === key ? "page" : undefined}
+      className="workspace-nav-item"
+      onClick={() => onChange(key)}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 text-left">{text}</span>
+    </button>
+  );
 
   return (
     <div className="workspace-nav">
       <div className="flex items-center justify-between gap-3 lg:hidden">
-        <p className="min-w-0 text-sm font-bold text-slate-100">{currentLabel}</p>
-        <span className="shrink-0 text-xs text-slate-400">Menu at the bottom</span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-muted-foreground">Workspace</p>
+          <p className="text-sm font-bold text-foreground">{currentLabel}</p>
+        </div>
+        {groups ? (
+          <select
+            aria-label={label}
+            value={items.some(([id]) => id === value) ? value : ""}
+            className="scorer-input hidden min-h-11 max-w-[14rem] md:block"
+            onChange={(event) => {
+              const selected = items.find(([id]) => id === event.target.value);
+              if (selected) onChange(selected[0]);
+            }}
+          >
+            {!items.some(([id]) => id === value) && (
+              <option value="" disabled>
+                Choose section
+              </option>
+            )}
+            {sections.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.items.map(([id, , text]) => (
+                  <option key={id} value={id}>
+                    {text}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        ) : null}
+        <span className="shrink-0 text-xs text-muted-foreground md:hidden">Menu below</span>
       </div>
       <nav
         aria-label={label}
@@ -48,18 +93,19 @@ export function SectionNavigation<T extends string>({
           layout === "rail" ? "workspace-rail hidden lg:flex" : "hidden flex-wrap gap-2 lg:flex"
         }
       >
-        {items.map(([key, Icon, text]) => (
-          <button
-            key={key}
-            type="button"
-            aria-current={value === key ? "page" : undefined}
-            className="workspace-nav-item"
-            onClick={() => onChange(key)}
-          >
-            <Icon className="size-4" aria-hidden="true" />
-            {text}
-          </button>
-        ))}
+        {layout === "rail" && groups
+          ? sections.map((group) => (
+              <div
+                key={group.label}
+                role="group"
+                aria-label={group.label}
+                className="workspace-nav-group"
+              >
+                <p className="workspace-nav-heading">{group.label}</p>
+                {group.items.map(desktopItem)}
+              </div>
+            ))
+          : items.map(desktopItem)}
       </nav>
       <nav aria-label={`${label} quick navigation`} className="app-tabbar lg:hidden">
         <div className="mx-auto flex max-w-lg items-stretch justify-around gap-1">
@@ -102,21 +148,27 @@ export function SectionNavigation<T extends string>({
                 side="top"
                 align="end"
                 sideOffset={12}
-                className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border-white/20 bg-card p-2 text-slate-100"
+                className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border-border bg-card p-2 text-foreground"
               >
-                <DropdownMenuLabel>Other workspace sections</DropdownMenuLabel>
-                {secondary.map(([key, Icon, text]) => (
-                  <DropdownMenuItem
-                    key={key}
-                    onSelect={() => onChange(key)}
-                    className={`min-h-12 gap-3 rounded-lg px-3 text-sm focus:bg-white/10 focus:text-white ${
-                      value === key ? "bg-amber-300/15 text-amber-200" : "text-slate-100"
-                    }`}
-                  >
-                    <Icon className="size-5" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 whitespace-normal">{text}</span>
-                    {value === key && <span className="ml-auto text-xs">Selected</span>}
-                  </DropdownMenuItem>
+                {secondary.map((group) => (
+                  <DropdownMenuGroup key={group.label}>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      {group.label}
+                    </DropdownMenuLabel>
+                    {group.items.map(([key, Icon, text]) => (
+                      <DropdownMenuItem
+                        key={key}
+                        onSelect={() => onChange(key)}
+                        className={`min-h-12 gap-3 rounded-lg px-3 text-sm ${
+                          value === key ? "bg-primary/10 text-gold" : ""
+                        }`}
+                      >
+                        <Icon className="size-5 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 whitespace-normal">{text}</span>
+                        {value === key && <span className="ml-auto text-xs">Selected</span>}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
