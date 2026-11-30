@@ -1,5 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import {
+  confirmedFeePayment,
+  confirmedFeeWaiver,
+  type FeePaymentRequest,
+} from "./fee-payment-receipt";
 
 type Tables = Database["public"]["Tables"];
 export type ClubEvent = Tables["club_events"]["Row"];
@@ -349,8 +354,21 @@ export const office = {
       }),
     );
   },
-  async recordPayment(input: Tables["fee_payments"]["Insert"]) {
-    check(await supabase.from("fee_payments").insert(input));
+  async recordPayment(input: FeePaymentRequest) {
+    // Retrying the same request ID must never create a second payment.
+    const fields = "id,organisation_id,charge_id,amount_minor,method,reference";
+    const result = await supabase.from("fee_payments").insert(input).select(fields).maybeSingle();
+    if (!result.error && confirmedFeePayment(result.data, input)) return;
+    const existing = await supabase
+      .from("fee_payments")
+      .select(fields)
+      .eq("id", input.id)
+      .eq("organisation_id", input.organisation_id)
+      .maybeSingle();
+    if (!existing.error && confirmedFeePayment(existing.data, input)) return;
+    throw new Error(
+      "Payment could not be confirmed. Review the register before recording it again.",
+    );
   },
   async addPaymentAccount(input: Tables["club_payment_accounts"]["Insert"]) {
     check(await supabase.from("club_payment_accounts").insert(input));
@@ -386,13 +404,20 @@ export const office = {
       await supabase.rpc("decide_fee_claim", { p_claim_id: id, p_confirm: confirm, p_note: note }),
     );
   },
-  async waive(id: string, reason: string) {
-    check(
-      await supabase
-        .from("fee_charges")
-        .update({ status: "waived", waived_reason: reason || null })
-        .eq("id", id),
-    );
+  async waive(charge: FeeCharge, reason: string) {
+    const { data, error } = await supabase
+      .from("fee_charges")
+      .update({ status: "waived", waived_reason: reason })
+      .eq("id", charge.id)
+      .eq("organisation_id", charge.organisation_id)
+      .eq("status", charge.status)
+      .eq("amount_minor", charge.amount_minor)
+      .eq("paid_minor", charge.paid_minor)
+      .select("id,organisation_id,status,paid_minor,waived_reason")
+      .maybeSingle();
+    check({ error });
+    if (!confirmedFeeWaiver(data, charge, reason))
+      throw new Error("Waiver could not be confirmed. Refresh the charge before trying again.");
   },
   async setGroundBookable(id: string, bookable: boolean, note: string | null) {
     check(await supabase.from("grounds").update({ bookable, booking_note: note }).eq("id", id));
