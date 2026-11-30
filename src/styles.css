@@ -753,8 +753,28 @@
     border: 0;
     background: none;
   }
+  .workspace-rail {
+    position: static;
+    max-height: calc(100dvh - 6.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
   .workspace-rail .workspace-nav-item {
     width: 100%;
+  }
+  .workspace-nav-group + .workspace-nav-group {
+    margin-top: 0.45rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--shell-border);
+  }
+  .workspace-nav-heading {
+    padding: 0.45rem 0.9rem 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 }
 
