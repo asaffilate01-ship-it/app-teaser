@@ -118,13 +118,14 @@ export function StaffOperationsOverview({
       label: "Club earnings",
       headline: payouts ? String(payouts.organisations) : null,
       unit: "Organisations with estimates",
-      detail: payouts && snapshot
-        ? [
-            `${snapshot.period.from} to ${snapshot.period.to} UTC`,
-            `${payouts.loaded} estimate rows · ${payouts.currencies.join(", ") || "No currencies returned"}`,
-            "Estimates only — not approved or settled payments.",
-          ]
-        : [],
+      detail:
+        payouts && snapshot
+          ? [
+              `${snapshot.period.from} to ${snapshot.period.to} UTC`,
+              `${payouts.loaded} estimate rows · ${payouts.currencies.join(", ") || "No currencies returned"}`,
+              "Estimates only — not approved or settled payments.",
+            ]
+          : [],
     },
   ] as const;
 
@@ -158,8 +159,8 @@ export function StaffOperationsOverview({
       </div>
       {unavailable !== null && unavailable > 0 && (
         <p role="alert" className="rounded-xl border border-border p-3 text-sm">
-          Some registers could not be verified. Their figures are unavailable rather than zero.
-          Open the relevant register or refresh this overview.
+          Some registers could not be verified. Their figures are unavailable rather than zero. Open
+          the relevant register or refresh this overview.
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-2">
