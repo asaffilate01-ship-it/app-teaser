@@ -15,6 +15,7 @@ import { insightsFromMatch, manhattan, overProgression, worm } from "../src/lib/
 import { overAnalysisRows } from "../src/lib/over-analysis.ts";
 import { bowlingTypeSplits, phaseSplits } from "../src/lib/phase-splits.ts";
 import { ballByBallCsv, scorecardCsv } from "../src/lib/stats-export.ts";
+import { currentPrediction, winTimeline } from "../src/lib/win-timeline.ts";
 
 function pairsMatch() {
   return createMatch({
@@ -84,4 +85,10 @@ test("ball-by-ball export retains existing fields and exposes signed net team ru
   assert.ok(header?.endsWith("Gross team runs,Wicket deduction,Net team runs"));
   assert.ok(delivery?.endsWith(",0,5,-5"));
   assert.ok(scorecardCsv(match).includes("-5/1"));
+});
+
+test("conventional win forecasts are unavailable for pairs cricket even before deductions", () => {
+  const match = pairsMatch();
+  assert.equal(currentPrediction(match), null);
+  assert.deepEqual(winTimeline(match), []);
 });
