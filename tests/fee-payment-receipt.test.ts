@@ -33,7 +33,10 @@ test("a confirmed balance waiver preserves the recorded amount collected", () =>
   assert.equal(confirmedFeeWaiver(row, charge, "Approved adjustment"), true);
   assert.equal(confirmedFeeWaiver(null, charge, "Approved adjustment"), false);
   assert.equal(confirmedFeeWaiver({ ...row, paid_minor: 0 }, charge, "Approved adjustment"), false);
-  assert.equal(confirmedFeeWaiver({ ...row, status: "paid" }, charge, "Approved adjustment"), false);
+  assert.equal(
+    confirmedFeeWaiver({ ...row, status: "paid" }, charge, "Approved adjustment"),
+    false,
+  );
   assert.equal(
     confirmedFeeWaiver({ ...row, organisation_id: "other" }, charge, "Approved adjustment"),
     false,
