@@ -18,7 +18,10 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { GoogleButton } from "@/components/app-shell/GoogleButton";
-import { StaffOperationsOverview, type StaffDestination } from "@/components/staff/StaffOperationsOverview";
+import {
+  StaffOperationsOverview,
+  type StaffDestination,
+} from "@/components/staff/StaffOperationsOverview";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
@@ -198,8 +201,8 @@ function SponsorDesk() {
               <p className="panel-kicker">CricLume · staff workspace</p>
               <h1 className="font-display text-3xl font-bold md:text-4xl">Staff operations</h1>
               <p className="office-meta mt-1">
-                Manage campaigns, recorded plan allocations, club payout estimates and website requests.
-                Starter clubs earn {adRevenueSharePercent("starter")}%, paid clubs{" "}
+                Manage campaigns, recorded plan allocations, club payout estimates and website
+                requests. Starter clubs earn {adRevenueSharePercent("starter")}%, paid clubs{" "}
                 {adRevenueSharePercent("club")}%, paid + video{" "}
                 {adRevenueSharePercent("club", { videoAddon: true })}% of the ad money from their
                 screens.
