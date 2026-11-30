@@ -26,9 +26,10 @@ test("training filters combine schedule, team and search without widening scope"
   const rows = [past, cancelled, whole, session];
   assert.equal(trainingSessionStatus(cancelled, now), "cancelled");
   assert.equal(trainingSessionStatus({ ...session, starts_at: "invalid" }, now), "unknown");
-  assert.deepEqual(filterTrainingSessions(rows, teams, "footwork under 15", "u15", "upcoming", now), [
-    session,
-  ]);
+  assert.deepEqual(
+    filterTrainingSessions(rows, teams, "footwork under 15", "u15", "upcoming", now),
+    [session],
+  );
   assert.deepEqual(filterTrainingSessions(rows, teams, "", "whole-club", "all", now), [whole]);
   assert.deepEqual(filterTrainingSessions(rows, teams, "", "missing", "all", now), []);
 });
