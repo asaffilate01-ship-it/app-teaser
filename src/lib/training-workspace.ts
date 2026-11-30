@@ -83,7 +83,8 @@ export function recordedAttendance(
   return rows
     .filter(
       (row) =>
-        eligible.has(row.session_id) && ["present", "late", "absent", "excused"].includes(row.status),
+        eligible.has(row.session_id) &&
+        ["present", "late", "absent", "excused"].includes(row.status),
     )
     .map((row) => row.status);
 }
