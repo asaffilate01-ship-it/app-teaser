@@ -105,7 +105,6 @@ export function bowlingTypeSplits(deliveries: readonly Delivery[]): SplitRow[] {
       ),
     ),
   ].filter(
-    (item) =>
-      item.balls > 0 || item.grossRuns > 0 || item.wicketDeductions > 0 || item.wickets > 0,
+    (item) => item.balls > 0 || item.grossRuns > 0 || item.wicketDeductions > 0 || item.wickets > 0,
   );
 }
