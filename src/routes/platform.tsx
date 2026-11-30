@@ -996,6 +996,8 @@ function OperationalPlatform({
                       role={membership.role}
                       onOpenPlayers={() => setTab("players")}
                       onOpenCompetitions={() => setTab("competitions")}
+                      onOpenTraining={() => setTab("training")}
+                      onOpenSafeguarding={() => setTab("safety")}
                     />
                   </DeferredWorkspaceSection>
                 )}
