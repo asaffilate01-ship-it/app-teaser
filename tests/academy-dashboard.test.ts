@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { academyOverview, academyCohortsCsv, filterAcademyCohorts } from "../src/lib/academy-dashboard.ts";
+import {
+  academyOverview,
+  academyCohortsCsv,
+  filterAcademyCohorts,
+} from "../src/lib/academy-dashboard.ts";
 import type { PlatformDashboardData, PlayerRecord } from "../src/lib/platform-cloud.ts";
 
 const asOf = new Date("2026-11-20T00:00:00Z");
@@ -123,7 +127,10 @@ test("external competition teams are not counted as academy cohorts or assignmen
   const overview = academyOverview(data, asOf);
   assert.equal(overview.teams, 1);
   assert.equal(overview.unassignedPlayers, 1);
-  assert.equal(overview.cohorts.some((row) => row.teamId === "external"), false);
+  assert.equal(
+    overview.cohorts.some((row) => row.teamId === "external"),
+    false,
+  );
 });
 
 test("academy search combines age groups and operational review queues", () => {
