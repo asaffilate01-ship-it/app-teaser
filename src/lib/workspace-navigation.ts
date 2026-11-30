@@ -30,7 +30,6 @@ export function groupWorkspaceNavigation<T extends string, Item extends readonly
     }
     if (entries.length) secondary.push({ label: group.label, items: entries });
   }
-  if (remaining.size)
-    secondary.push({ label: "Other sections", items: [...remaining.values()] });
+  if (remaining.size) secondary.push({ label: "Other sections", items: [...remaining.values()] });
   return { primary, secondary };
 }
