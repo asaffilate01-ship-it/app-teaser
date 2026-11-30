@@ -1,6 +1,8 @@
 import { getCloudClient } from "@/lib/cloud";
 import type { PromoSlot, PromoSurface } from "@/lib/promo-targeting";
 import { readPayoutEstimates } from "@/lib/payout-estimates";
+import { collectVerifiedDashboardPages } from "./dashboard-load";
+import { campaignPlayBucket, campaignPlayTotals } from "./campaign-play-report";
 
 /** Data for CricLume's ads desk. Every read and write is limited to CricLume staff by the database. */
 export interface PromoCampaign {
@@ -44,24 +46,59 @@ export async function isPromoStaff(userId: string): Promise<boolean> {
 export async function loadDesk(): Promise<{
   campaigns: PromoCampaign[];
   creatives: PromoCreative[];
-  plays: Record<string, number>;
+  plays: Record<string, number> | null;
 }> {
   const client = getCloudClient();
-  const [campaigns, creatives, counts] = await Promise.all([
-    client.from("promo_campaigns").select("*").order("created_at", { ascending: false }),
-    client.from("promo_creatives").select("*").order("created_at"),
-    client.from("promo_play_counts").select("campaign_id, plays").limit(10000),
+  const [campaignRows, creativeRows] = await Promise.all([
+    collectVerifiedDashboardPages((from, to) =>
+      client
+        .from("promo_campaigns")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    collectVerifiedDashboardPages((from, to) =>
+      client
+        .from("promo_creatives")
+        .select("*", { count: "exact" })
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  if (campaigns.error) throw campaigns.error;
-  if (creatives.error) throw creatives.error;
-  const plays: Record<string, number> = {};
-  for (const row of counts.data ?? [])
-    plays[row.campaign_id] = (plays[row.campaign_id] ?? 0) + row.plays;
-  return {
-    campaigns: (campaigns.data ?? []) as PromoCampaign[],
-    creatives: (creatives.data ?? []) as PromoCreative[],
-    plays,
-  };
+  const campaigns = campaignRows as PromoCampaign[];
+  const creatives = creativeRows as PromoCreative[];
+  const ids = new Set(campaigns.map((campaign) => campaign.id));
+  if (creatives.some((creative) => !ids.has(creative.campaign_id)))
+    throw new Error("Campaign inventory changed during loading. Refresh the register.");
+
+  // Reporting may be unavailable independently of the operational register.
+  let plays: Record<string, number> | null = null;
+  try {
+    const rows = await collectVerifiedDashboardPages(async (from, to) => {
+      const result = await client
+        .from("promo_play_counts")
+        .select("campaign_id,day,organisation_id,surface,slot,share_percent,plays", {
+          count: "exact",
+        })
+        .order("campaign_id")
+        .order("day")
+        .order("organisation_id", { nullsFirst: true })
+        .order("surface")
+        .order("slot")
+        .order("share_percent")
+        .range(from, to);
+      return {
+        ...result,
+        data: result.data?.map((row) => ({ ...row, id: campaignPlayBucket(row) })) ?? null,
+      };
+    });
+    plays = campaignPlayTotals(campaigns, rows);
+  } catch {
+    // A failed or capped read is not zero plays, and should not block creative management.
+  }
+  return { campaigns, creatives, plays };
 }
 
 export async function saveCampaign(id: string | null, draft: CampaignDraft): Promise<string> {
