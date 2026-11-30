@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Coins,
   Download,
+  Gauge,
   Globe,
   ImagePlus,
   LoaderCircle,
@@ -17,6 +18,10 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { GoogleButton } from "@/components/app-shell/GoogleButton";
+import {
+  StaffOperationsOverview,
+  type StaffDestination,
+} from "@/components/staff/StaffOperationsOverview";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import { currencies } from "@/components/office/ui";
 import { adRevenueSharePercent } from "@/lib/plans";
@@ -29,6 +34,7 @@ import {
   type CampaignFilter,
 } from "@/lib/campaign-readiness";
 import {
+  confirmedStaffPlan,
   filterStaffOrganisations,
   staffPlanChange,
   staffPlanOverview,
@@ -81,13 +87,13 @@ import {
 export const Route = createFileRoute("/sponsor-desk")({
   head: () => ({
     meta: [
-      { title: "Ads desk — CricLume" },
+      { title: "Staff operations — CricLume" },
       {
         name: "description",
         content:
           "CricLume staff desk for booking rotating top and side ad banners, local targeting and club revenue share.",
       },
-      { property: "og:title", content: "Ads desk — CricLume" },
+      { property: "og:title", content: "Staff operations — CricLume" },
       {
         property: "og:description",
         content: "Book image, GIF and video ads on CricLume big screens, scoreboards and apps.",
@@ -100,7 +106,7 @@ export const Route = createFileRoute("/sponsor-desk")({
   component: SponsorDesk,
 });
 
-type DeskTab = "campaigns" | "payouts" | "plans" | "domains";
+type DeskTab = "overview" | StaffDestination;
 const surfaceLabels: Record<PromoSurface, string> = {
   ground: "Ground big screen",
   scoreboard: "Public scoreboard",
@@ -128,7 +134,7 @@ function friendly(reason: unknown): string {
 function SponsorDesk() {
   const { configured, session, loading, requestLink, signOut } = useCloudSession();
   const [staffCheck, setStaffCheck] = useState<{ userId: string; allowed: boolean } | null>(null);
-  const [tab, setTab] = useState<DeskTab>("campaigns");
+  const [tab, setTab] = useState<DeskTab>("overview");
   const userId = session?.user.id ?? null;
   const staff = staffCheck?.userId === userId ? staffCheck?.allowed : null;
 
@@ -149,7 +155,7 @@ function SponsorDesk() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <AppHeader
-        area="Ads desk"
+        area="Staff operations"
         right={
           session ? (
             <button type="button" className="app-chip-button" onClick={() => void signOut()}>
@@ -167,7 +173,15 @@ function SponsorDesk() {
         tabIndex={-1}
         className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-8 md:py-10"
       >
-        {!configured || loading || (session && staff === null) ? (
+        {!configured ? (
+          <section className="workspace-empty" role="alert">
+            <h2>Staff workspace unavailable</h2>
+            <p>The cloud connection is not configured for this application.</p>
+            <Link to="/" className="action-secondary">
+              Back to site
+            </Link>
+          </section>
+        ) : loading || (session && staff === null) ? (
           <p className="office-meta flex items-center gap-2">
             <LoaderCircle className="size-4 animate-spin" /> Loading…
           </p>
@@ -175,7 +189,7 @@ function SponsorDesk() {
           <SignIn requestLink={requestLink} />
         ) : !staff ? (
           <section className="workspace-empty">
-            <h2>This desk is for CricLume's ads team</h2>
+            <h2>This workspace is restricted to CricLume staff</h2>
             <p>Club treasurers can see their ad earnings in Club office → Ad earnings.</p>
             <Link to="/platform" className="action-primary">
               Go to my club
@@ -184,19 +198,23 @@ function SponsorDesk() {
         ) : (
           <>
             <div>
-              <p className="panel-kicker">CricLume ads</p>
-              <h1 className="font-display text-3xl font-bold md:text-4xl">Ads desk</h1>
+              <p className="panel-kicker">CricLume · staff workspace</p>
+              <h1 className="font-display text-3xl font-bold md:text-4xl">Staff operations</h1>
               <p className="office-meta mt-1">
-                Book rotating top and side banners for big screens, public scoreboards and the app.
-                Free clubs earn {adRevenueSharePercent("starter")}%, paid clubs{" "}
+                Manage campaigns, recorded plan allocations, club payout estimates and website
+                requests. Starter clubs earn {adRevenueSharePercent("starter")}%, paid clubs{" "}
                 {adRevenueSharePercent("club")}%, paid + video{" "}
                 {adRevenueSharePercent("club", { videoAddon: true })}% of the ad money from their
                 screens.
               </p>
             </div>
-            <div className="office-tabs" role="tablist" aria-label="Ads desk">
+            <nav
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+              aria-label="Staff operations sections"
+            >
               {(
                 [
+                  ["overview", "Overview", Gauge],
                   ["campaigns", "Campaigns", Megaphone],
                   ["payouts", "Club payouts", Coins],
                   ["plans", "Club plans", Users],
@@ -206,15 +224,15 @@ function SponsorDesk() {
                 <button
                   key={value}
                   type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  className="office-tab"
+                  aria-current={tab === value ? "page" : undefined}
+                  className={`workspace-nav-item min-h-11 justify-start ${tab === value ? "" : "border-border"}`}
                   onClick={() => setTab(value)}
                 >
-                  <Icon className="size-4" /> {label}
+                  <Icon className="size-4 shrink-0" aria-hidden="true" /> {label}
                 </button>
               ))}
-            </div>
+            </nav>
+            {tab === "overview" && <StaffOperationsOverview key={userId} onOpen={setTab} />}
             {tab === "campaigns" && <Campaigns key={userId} />}
             {tab === "payouts" && <Payouts key={userId} />}
             {tab === "plans" && <Plans key={userId} />}
@@ -1147,20 +1165,32 @@ function Plans() {
   const [planFilter, setPlanFilter] = useState<StaffPlanFilter>("all");
   const [kind, setKind] = useState("all");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const active = useRef(false);
   const generation = useRef(0);
-  const reload = useCallback(async () => {
+  const ready = useRef(false);
+  const reload = useCallback(async (): Promise<ClubPlanRow[] | null> => {
     const request = ++generation.current;
+    const current = () => active.current && request === generation.current;
+    ready.current = false;
+    setRefreshing(true);
     try {
       const next = await loadClubPlans();
-      if (active.current && request === generation.current) {
-        setRows(next);
-        setError("");
-      }
+      if (!current()) return null;
+      setRows(next);
+      setError("");
+      ready.current = true;
+      return next;
     } catch (reason) {
-      if (active.current && request === generation.current) setError(friendly(reason));
+      if (current()) {
+        setRows(null);
+        setError(friendly(reason));
+      }
+      return null;
+    } finally {
+      if (current()) setRefreshing(false);
     }
   }, []);
   useEffect(() => {
@@ -1169,11 +1199,12 @@ function Plans() {
     return () => {
       active.current = false;
       generation.current += 1;
+      ready.current = false;
     };
   }, [reload]);
 
   const change = async (row: ClubPlanRow, plan: ClubPlanRow["plan"], video: boolean) => {
-    if (lock.current || error || !active.current) return;
+    if (lock.current || !ready.current || !active.current) return;
     const next = staffPlanChange(plan, video);
     if (
       !window.confirm(
@@ -1186,24 +1217,30 @@ function Plans() {
     try {
       await setClubPlan(row.organisation_id, next.plan, next.video);
       if (!active.current) return;
-      toast.success("Plan update requested. Verify the refreshed allocation.");
-      await reload();
+      const updated = await reload();
+      if (!active.current) return;
+      if (updated && confirmedStaffPlan(updated, row.organisation_id, next)) {
+        toast.success("Recorded plan allocation confirmed.");
+      } else {
+        toast.error("Plan change could not be confirmed. Review the refreshed allocation.");
+      }
     } catch (reason) {
       if (active.current) {
-        setError(friendly(reason));
         toast.error(friendly(reason));
+        await reload();
       }
     } finally {
       lock.current = false;
       if (active.current) setBusy(false);
     }
   };
-  const summary = rows ? staffPlanOverview(rows) : null;
+  const disabled = busy || refreshing || Boolean(error);
+  const summary = rows && !refreshing ? staffPlanOverview(rows) : null;
   const filtered = rows ? filterStaffOrganisations(rows, search, planFilter, kind) : [];
   const kinds = [...new Set((rows ?? []).map((row) => row.kind))].sort();
 
   return (
-    <section className="office-card space-y-4" aria-busy={busy}>
+    <section className="office-card space-y-4" aria-busy={busy || refreshing}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3>Organisation plan register</h3>
@@ -1213,11 +1250,11 @@ function Plans() {
         </div>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || refreshing}
           className="action-secondary min-h-11"
           onClick={() => void reload()}
         >
-          Refresh register
+          {refreshing ? "Refreshing…" : "Refresh register"}
         </button>
       </div>
       {error && (
@@ -1298,7 +1335,7 @@ function Plans() {
               <div className="min-w-0">
                 <p className="font-semibold">{row.organisation_name}</p>
                 <p className="office-meta">
-                  {row.kind} · {row.status} · earns{" "}
+                  {row.kind} · {row.status} · configured share{" "}
                   {adRevenueSharePercent(row.plan, { videoAddon: row.video_addon })}%
                 </p>
               </div>
@@ -1306,7 +1343,7 @@ function Plans() {
                 <select
                   aria-label={`Plan for ${row.organisation_name}`}
                   className="scorer-input !h-11 !w-auto"
-                  disabled={busy || Boolean(error)}
+                  disabled={disabled}
                   value={row.plan}
                   onChange={(event) =>
                     void change(row, event.target.value as ClubPlanRow["plan"], row.video_addon)
@@ -1320,7 +1357,7 @@ function Plans() {
                   type="button"
                   className="office-choice min-h-11"
                   aria-pressed={row.video_addon}
-                  disabled={busy || Boolean(error) || row.plan === "starter"}
+                  disabled={disabled || row.plan === "starter"}
                   onClick={() => void change(row, row.plan, !row.video_addon)}
                 >
                   Video add-on

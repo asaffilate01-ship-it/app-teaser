@@ -1,6 +1,7 @@
 import { getCloudClient } from "@/lib/cloud";
 import type { PromoSlot, PromoSurface } from "@/lib/promo-targeting";
 import { readPayoutEstimates } from "@/lib/payout-estimates";
+import { readStaffPlanRows } from "./staff-organisation-control";
 import { collectVerifiedDashboardPages } from "./dashboard-load";
 import { campaignPlayBucket, campaignPlayTotals } from "./campaign-play-report";
 
@@ -222,7 +223,7 @@ export interface ClubPlanRow {
 export async function loadClubPlans(): Promise<ClubPlanRow[]> {
   const { data, error } = await getCloudClient().rpc("admin_club_plans");
   if (error) throw error;
-  return (data ?? []) as ClubPlanRow[];
+  return readStaffPlanRows(data);
 }
 
 export async function setClubPlan(
