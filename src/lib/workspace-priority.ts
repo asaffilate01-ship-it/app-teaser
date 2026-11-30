@@ -44,7 +44,10 @@ export function orderWorkspaceItems<T extends readonly [WorkspaceSection, ...unk
 
 export const workspaceGroups: readonly NavigationGroup<WorkspaceSection>[] = [
   { label: "Match day", sections: ["league", "competitions", "capture"] },
-  { label: "People & coaching", sections: ["academy", "training", "players", "analysis", "intelligence"] },
+  {
+    label: "People & coaching",
+    sections: ["academy", "training", "players", "analysis", "intelligence"],
+  },
   { label: "Club operations", sections: ["office", "leaguedesk", "messages", "board", "website"] },
   { label: "Governance", sections: ["safety", "operations", "overview"] },
 ];
