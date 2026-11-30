@@ -9,6 +9,7 @@ import { CalendarDays, MapPin, Trophy, Target, Activity, Users, RefreshCw } from
 import { TeamCrest } from "@/components/scorer/Broadcast";
 import type { MatchRecord, PlatformDashboardData } from "@/lib/platform-cloud";
 import { loadMatchInsights, type InsightInnings } from "@/lib/match-insights-cloud";
+import { InsightProgressError } from "@/lib/insight-progress";
 import {
   overProgression,
   requiredRateByOver,
@@ -238,7 +239,8 @@ function InsightsBoard({
     refetchOnReconnect: true,
     refetchOnWindowFocus: true,
   });
-  const innings = query.data ?? [];
+  const inconsistent = query.error instanceof InsightProgressError;
+  const innings = inconsistent ? [] : (query.data ?? []);
   const [inningsId, setInningsId] = useState<string | null>(null);
   const current: InsightInnings | undefined =
     innings.find((item) => item.id === inningsId) ??
@@ -320,12 +322,19 @@ function InsightsBoard({
           <RefreshCw className="size-4" aria-hidden="true" /> Refresh insights
         </button>
       </div>
-      {query.data && (query.isError || query.isPaused) && (
+      {query.data && !inconsistent && (query.isError || query.isPaused) && (
         <p className="broadcast-panel p-3 text-sm" role="status">
           Showing the last successfully loaded figures. They may be out of date.
         </p>
       )}
-      {query.isError && !query.data ? (
+      {inconsistent ? (
+        <div className="broadcast-panel insights-empty" role="alert">
+          <p className="text-sm">
+            Stored scoreboard progress disagrees with the loaded delivery records. Analysis and
+            exports are paused until the figures reconcile. Refresh to check again.
+          </p>
+        </div>
+      ) : query.isError && !query.data ? (
         <div className="broadcast-panel insights-empty" role="alert">
           <p className="text-sm">
             Match insights could not be loaded. Use Refresh insights to try again.
