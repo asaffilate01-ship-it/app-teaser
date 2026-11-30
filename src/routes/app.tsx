@@ -2764,7 +2764,12 @@ function SplitTable({ title, rows }: { title: string; rows: SplitRow[] }) {
       <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
-      <div className="overflow-x-auto" role="region" aria-label={`${title} statistics`} tabIndex={0}>
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-label={`${title} statistics`}
+        tabIndex={0}
+      >
         <table className="w-full min-w-[24rem] text-xs">
           <thead className="text-muted-foreground">
             <tr>
