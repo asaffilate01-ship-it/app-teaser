@@ -5,7 +5,11 @@ import { staffDomainCloud } from "@/lib/club-domains-cloud";
 import { periodRange } from "@/lib/promo-earnings";
 import { staffPlanOverview } from "@/lib/staff-organisation-control";
 import { staffDomainSummary } from "@/lib/staff-domain-operations";
-import { readStaffRegister, staffCampaignOverview, staffPayoutOverview } from "@/lib/staff-operations-overview";
+import {
+  readStaffRegister,
+  staffCampaignOverview,
+  staffPayoutOverview,
+} from "@/lib/staff-operations-overview";
 
 export type StaffDestination = "campaigns" | "payouts" | "plans" | "domains";
 
@@ -41,6 +45,8 @@ export function StaffOperationsOverview({
     try {
       const next = await loadOverview();
       if (active.current && generation.current === request) setSnapshot(next);
+    } catch {
+      if (active.current && generation.current === request) setSnapshot(null);
     } finally {
       if (active.current && generation.current === request) setLoading(false);
     }
@@ -173,7 +179,9 @@ export function StaffOperationsOverview({
                 </div>
                 <div className="space-y-1">
                   {detail.map((line) => (
-                    <p key={line} className="office-meta">{line}</p>
+                    <p key={line} className="office-meta">
+                      {line}
+                    </p>
                   ))}
                 </div>
               </>
