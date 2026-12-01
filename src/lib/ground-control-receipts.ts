@@ -68,13 +68,13 @@ export function groundSettingsMatch(
 ): boolean {
   return Boolean(
     actual &&
-      actual.mode === expected.mode &&
-      actual.intervalSeconds === expected.intervalSeconds &&
-      actual.manualPage === expected.manualPage &&
-      actual.replays === expected.replays &&
-      actual.showNames === expected.showNames &&
-      actual.pages.length === expected.pages.length &&
-      expected.pages.every((id) => actual.pages.includes(id)),
+    actual.mode === expected.mode &&
+    actual.intervalSeconds === expected.intervalSeconds &&
+    actual.manualPage === expected.manualPage &&
+    actual.replays === expected.replays &&
+    actual.showNames === expected.showNames &&
+    actual.pages.length === expected.pages.length &&
+    expected.pages.every((id) => actual.pages.includes(id)),
   );
 }
 
@@ -86,11 +86,11 @@ export function groundReplayConfirmed(
 ): boolean {
   return Boolean(
     after &&
-      after.replays !== "off" &&
-      after.replayDeliveryId === deliveryId &&
-      after.replayRequestedAt &&
-      (!before?.replayRequestedAt ||
-        Date.parse(after.replayRequestedAt) > Date.parse(before.replayRequestedAt)),
+    after.replays !== "off" &&
+    after.replayDeliveryId === deliveryId &&
+    after.replayRequestedAt &&
+    (!before?.replayRequestedAt ||
+      Date.parse(after.replayRequestedAt) > Date.parse(before.replayRequestedAt)),
   );
 }
 
