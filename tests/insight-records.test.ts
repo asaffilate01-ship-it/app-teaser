@@ -124,3 +124,28 @@ test("changed match revisions cannot be presented as one verified snapshot", () 
   }
   assert.throws(() => readInsightMatchRevision(match, "other"), InsightProgressError);
 });
+
+test("revision comparison ignores nested object key order but preserves array order", () => {
+  const before = {
+    id: "match",
+    updatedAt: "2026-12-01T08:00:00Z",
+    home: "home",
+    away: "away",
+    status: "live",
+    state: { runs: 4, progress: [{ over: 1, balls: 6 }, { over: 2, balls: 1 }] },
+  };
+  assert.doesNotThrow(() =>
+    verifyInsightRevision(before, {
+      ...before,
+      state: { progress: [{ balls: 6, over: 1 }, { balls: 1, over: 2 }], runs: 4 },
+    }),
+  );
+  assert.throws(
+    () =>
+      verifyInsightRevision(before, {
+        ...before,
+        state: { ...before.state, progress: [...before.state.progress].reverse() },
+      }),
+    InsightProgressError,
+  );
+});
