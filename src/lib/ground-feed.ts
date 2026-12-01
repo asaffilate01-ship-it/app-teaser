@@ -1,4 +1,5 @@
 import { chaseState } from "./match-broadcast.ts";
+import { recordedLegalBalls } from "./public-win-forecast.ts";
 
 /** Name-free figures a ground (LED) scoreboard needs, built from the public live state. */
 export interface GroundFeed {
@@ -44,22 +45,39 @@ const label = (team: Team) => (team.shortName?.trim() || team.name).slice(0, 24)
 export function buildGroundFeed(board: PublicBoard): GroundFeed {
   const state = (board.liveState ?? {}) as Record<string, unknown>;
   const settings = (state["settings"] ?? {}) as Record<string, unknown>;
-  const bpo = num(settings["ballsPerOver"]) ?? 6;
+  const bpo = num(settings["ballsPerOver"]);
   const batting = state["battingTeamId"] === board.awayTeam.id ? board.awayTeam : board.homeTeam;
   const bowling = batting.id === board.homeTeam.id ? board.awayTeam : board.homeTeam;
   const overs = typeof state["overs"] === "string" ? (state["overs"] as string) : "0.0";
-  const parts = /^(\d+)\.(\d+)$/.exec(overs);
-  const legal = parts ? Number(parts[1]) * bpo + Number(parts[2]) : 0;
-  const runs = num(state["runs"]) ?? 0;
+  const legal = recordedLegalBalls(state["overs"], bpo);
+  const score = num(state["runs"]);
+  const runs = score ?? 0;
   const superOver = state["superOver"] === true;
-  const oversLimit =
+  const rawLimit =
     "oversLimit" in state
       ? num(state["oversLimit"])
       : superOver
         ? 1
         : num(settings["oversPerInnings"]);
-  const target = num(state["target"]);
-  const chase = chaseState(target, runs, legal, oversLimit, bpo);
+  const oversLimit =
+    rawLimit !== null &&
+    rawLimit > 0 &&
+    rawLimit <= 2000 &&
+    bpo !== null &&
+    Number.isSafeInteger(rawLimit * bpo) &&
+    (legal === null || legal <= rawLimit * bpo)
+      ? rawLimit
+      : null;
+  const rawTarget = num(state["target"]);
+  const target = rawTarget !== null && Number.isSafeInteger(rawTarget) ? rawTarget : null;
+  const validTeam =
+    state["battingTeamId"] === board.homeTeam.id || state["battingTeamId"] === board.awayTeam.id;
+  const result = typeof state["result"] === "string" ? state["result"] : null;
+  const validScore = validTeam && score !== null && Number.isSafeInteger(score);
+  const chase =
+    board.status === "live" && !result && validScore && legal !== null && bpo !== null
+      ? chaseState(target, runs, legal, oversLimit, bpo)
+      : null;
   const bowler =
     state["bowler"] && typeof state["bowler"] === "object"
       ? (state["bowler"] as Record<string, unknown>)
@@ -78,7 +96,10 @@ export function buildGroundFeed(board: PublicBoard): GroundFeed {
     target,
     runsNeeded: chase ? chase.runsNeeded : null,
     ballsLeft: chase ? chase.ballsLeft : null,
-    runRate: legal > 0 ? Math.round(((runs * bpo) / legal) * 100) / 100 : null,
+    runRate:
+      validScore && legal !== null && legal > 0 && bpo !== null
+        ? Math.round(((runs * bpo) / legal) * 100) / 100
+        : null,
     requiredRate: chase?.requiredRate != null ? Math.round(chase.requiredRate * 100) / 100 : null,
     par: num(state["par"]),
     batter1: figures(state["striker"]),
@@ -96,7 +117,7 @@ export function buildGroundFeed(board: PublicBoard): GroundFeed {
       .map((ball) => (typeof ball["label"] === "string" ? ball["label"] : "")),
     freeHit: state["freeHit"] === true,
     superOver,
-    result: typeof state["result"] === "string" ? (state["result"] as string) : null,
+    result,
   };
 }
 
