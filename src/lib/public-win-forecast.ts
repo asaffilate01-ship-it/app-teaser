@@ -59,8 +59,7 @@ export function publicWinForecast(
   const unavailable = (reason: string): PublicForecast => ({ prediction: null, reason });
   if (status !== "live" || state["result"] || record(state["days"])["atStumps"] === true)
     return unavailable("Win estimates are only available during an open live innings.");
-  if (state["stoppage"])
-    return unavailable("Play is stopped. Wait for an updated live score.");
+  if (state["stoppage"]) return unavailable("Play is stopped. Wait for an updated live score.");
   if (state["winModelEligible"] !== true || state["superOver"] === true)
     return unavailable(
       "The published format is unsupported or its forecast eligibility is unverified.",
