@@ -108,14 +108,17 @@ test("changed match revisions cannot be presented as one verified snapshot", () 
     live_state: { runs: 4 },
   };
   const before = readInsightMatchRevision(match, "match");
-  assert.doesNotThrow(() => verifyInsightRevision(before, readInsightMatchRevision(match, "match")));
+  assert.doesNotThrow(() =>
+    verifyInsightRevision(before, readInsightMatchRevision(match, "match")),
+  );
   for (const patch of [
     { updated_at: "2026-12-01T08:00:01Z" },
     { status: "completed" },
     { live_state: { runs: 5 } },
   ]) {
     assert.throws(
-      () => verifyInsightRevision(before, readInsightMatchRevision({ ...match, ...patch }, "match")),
+      () =>
+        verifyInsightRevision(before, readInsightMatchRevision({ ...match, ...patch }, "match")),
       InsightProgressError,
     );
   }
