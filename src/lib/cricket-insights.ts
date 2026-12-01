@@ -64,13 +64,9 @@ export function buildCricketPreview(match: MatchSnapshot, task: IntelligenceTask
   const ballsPerOver = integer(settings["ballsPerOver"], 10, 1);
   const target = integer(data["target"], 3000);
   const overs =
-    typeof data["overs"] === "string" && /^\d{1,3}\.\d$/.test(data["overs"])
-      ? data["overs"]
-      : null;
+    typeof data["overs"] === "string" && /^\d{1,3}\.\d$/.test(data["overs"]) ? data["overs"] : null;
   const oversParts = overs?.split(".").map(Number);
-  const oversValid = Boolean(
-    oversParts && ballsPerOver !== null && oversParts[1]! < ballsPerOver,
-  );
+  const oversValid = Boolean(oversParts && ballsPerOver !== null && oversParts[1]! < ballsPerOver);
   const balls = recentBallEvidence(data["recent"]);
   const facts: string[] = [];
   const coachingPrompts: string[] = [];
@@ -104,7 +100,9 @@ export function buildCricketPreview(match: MatchSnapshot, task: IntelligenceTask
       facts.push(`Run rate: ${rr.toFixed(2)} per ${ballsPerOver} legal balls.`);
     }
   } else if (overs) {
-    limitations.push("Run rate is unavailable without consistent recorded overs and balls per over.");
+    limitations.push(
+      "Run rate is unavailable without consistent recorded overs and balls per over.",
+    );
   }
   if (runs !== null && runs < 0)
     limitations.push(
