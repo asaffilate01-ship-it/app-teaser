@@ -170,5 +170,7 @@ export function verifyInsightRevision(before: InsightMatchRevision, after: Insig
     before.status !== after.status ||
     JSON.stringify(before.state) !== JSON.stringify(after.state)
   )
-    throw new InsightProgressError("The match changed while analysis was loading. Refresh to retry.");
+    throw new InsightProgressError(
+      "The match changed while analysis was loading. Refresh to retry.",
+    );
 }
