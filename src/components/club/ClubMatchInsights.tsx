@@ -330,8 +330,8 @@ function InsightsBoard({
       )}
       {current && !query.isError && current.progressVerification === "unavailable" && (
         <p className="broadcast-panel p-3 text-xs" role="status">
-          Stored delivery and innings totals reconcile, but no published over-progress projection
-          is available for this match. Team deductions and non-delivery dismissals cannot be
+          Stored delivery and innings totals reconcile, but no published over-progress projection is
+          available for this match. Team deductions and non-delivery dismissals cannot be
           independently reconciled here.
         </p>
       )}
