@@ -1,3 +1,13 @@
+/** A valid sequence alone cannot acknowledge a different match or client event. */
+export function verifyScoringAcknowledgement(
+  event: { matchId: string; clientEventId: string },
+  receipt: { matchId: string; clientEventId: string },
+): void {
+  if (receipt.matchId !== event.matchId || receipt.clientEventId !== event.clientEventId) {
+    throw new Error("Scoring acknowledgement does not match the pending event.");
+  }
+}
+
 /**
  * Remove only acknowledged events from the latest queue snapshot.
  *
