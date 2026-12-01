@@ -1,17 +1,35 @@
 import { handleCricketMcp } from "../_shared/criclume-mcp.ts";
 import { requireUser, requireOrganisationRole } from "../_shared/supabase.ts";
-import { requirePost, requireTrustedOrigin, json } from "../_shared/http.ts";
+import {
+  requirePost,
+  requireTrustedOrigin,
+  handleOptions,
+  corsHeaders,
+  json,
+} from "../_shared/http.ts";
 import { privacySafeMatchContext } from "../_shared/omniqora-contract.ts";
 Deno.serve(async (request) => {
+  const options = handleOptions(request);
+  if (options) return options;
   try {
     requirePost(request);
     requireTrustedOrigin(request);
     if (Deno.env.get("CRICLUME_MCP_ENABLED") !== "true")
-      return json({ error: "MCP evidence connector is disabled." }, 503);
+      return json({ error: "MCP evidence connector is disabled." }, 503, request);
     const { client, user } = await requireUser(request);
     const raw = await request.text();
-    if (raw.length > 4096) return json({ error: "Request too large" }, 413);
-    const result = await handleCricketMcp(JSON.parse(raw), async (tool, org, matchId) => {
+    if (raw.length > 4096) return json({ error: "Request too large" }, 413, request);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return json(
+        { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+        400,
+        request,
+      );
+    }
+    const result = await handleCricketMcp(parsed, async (tool, org, matchId) => {
       await requireOrganisationRole(client, user.id, org, [
         "owner",
         "league_admin",
@@ -48,8 +66,10 @@ Deno.serve(async (request) => {
         externalMediaExecutionEnabled: false,
       };
     });
-    return result === null ? new Response(null, { status: 202 }) : json(result);
+    return result === null
+      ? new Response(null, { status: 202, headers: corsHeaders(request) })
+      : json(result, 200, request);
   } catch {
-    return json({ error: "Authenticated scoped MCP request required." }, 403);
+    return json({ error: "Authenticated scoped MCP request required." }, 403, request);
   }
 });
