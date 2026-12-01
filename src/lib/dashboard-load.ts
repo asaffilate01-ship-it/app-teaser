@@ -81,9 +81,18 @@ export async function collectVerifiedDashboardPages<T extends { id: string }>(
     if (expected !== null && count !== expected)
       throw new Error("Match records changed during loading. Refresh the analysis.");
     expected = count;
+    if (count > dashboardPageSize * dashboardMaxPages)
+      throw new Error(
+        "Workspace records exceed the dashboard safety limit. Request a scoped review.",
+      );
     if (!Array.isArray(result.data)) throw new Error("Match records could not be loaded.");
+    const expectedLength = Math.max(0, Math.min(count - from, to - from + 1));
+    if (result.data.length !== expectedLength)
+      throw new Error(
+        "Match records are incomplete or exceed the requested range. Refresh the analysis.",
+      );
     for (const row of result.data) {
-      if (!row.id || seen.has(row.id))
+      if (!row || typeof row.id !== "string" || !row.id.trim() || seen.has(row.id))
         throw new Error("Duplicate or invalid match record. Refresh the analysis.");
       seen.add(row.id);
     }
