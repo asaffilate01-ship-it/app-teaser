@@ -15,6 +15,7 @@ import type { PlatformRole } from "@/lib/platform";
 import {
   createOrderedQueueDrainer,
   parsePendingScorerQueue,
+  verifyScoringAcknowledgement,
   type PendingScorerQueueEvent,
 } from "@/lib/offline-queue";
 import { readScorerSnapshot, recoverLatestScorerSnapshot } from "@/lib/scorer-storage";
@@ -599,9 +600,7 @@ const drainInThisTab = createOrderedQueueDrainer<PendingMatchEvent>({
   write: persistPendingEvents,
   send: async (event) => {
     const receipt = await appendMatchEvent(event);
-    if (receipt.matchId !== event.matchId || receipt.clientEventId !== event.clientEventId) {
-      throw new Error("Scoring acknowledgement does not match the pending event.");
-    }
+    verifyScoringAcknowledgement(event, receipt);
     return receipt;
   },
 });
