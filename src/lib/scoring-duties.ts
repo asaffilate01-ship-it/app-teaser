@@ -353,6 +353,9 @@ export async function collectScoringPatches(
     }
     if (rows.length < scoringPatchPageSize) return patches;
   }
+  // A full final page is not proof of additional history. Probe once without loading another page.
+  const extra = await loadPage(cursor, 1);
+  if (extra.length === 0) return patches;
   throw new Error("Fielding history exceeds the recovery limit. Request scorer review.");
 }
 

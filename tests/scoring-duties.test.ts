@@ -10,6 +10,7 @@ import {
   pendingScoringPatches,
   rememberScoringPatch,
   scoringPatchPageSize,
+  scoringPatchMaxPages,
   type ScoringPatch,
   dutyAccess,
   readPatchEvent,
@@ -263,4 +264,26 @@ test("fielding history recovery pages past the first batch and rejects repeated 
     collectScoringPatches(0, async () => rows.slice(0, scoringPatchPageSize)),
     /out of order/,
   );
+});
+
+test("fielding recovery accepts an exact limit but rejects additional history", async () => {
+  const maximum = scoringPatchPageSize * scoringPatchMaxPages;
+  const rows: ScoringPatch[] = Array.from({ length: maximum + 1 }, (_, index) => ({
+    kind: "bowling.updated",
+    sequence: index + 1,
+    occurredAt: "2026-11-25T10:00:00Z",
+    inningsId: "innings",
+    bowlerId: "bowler",
+  }));
+  const load = (size: number) => async (after: number, limit: number) =>
+    rows.slice(after, Math.min(size, after + limit));
+  const calls: number[] = [];
+  const exact = await collectScoringPatches(0, async (after, limit) => {
+    calls.push(limit);
+    return load(maximum)(after, limit);
+  });
+  assert.equal(exact.length, maximum);
+  assert.equal(calls.length, scoringPatchMaxPages + 1);
+  assert.equal(calls.at(-1), 1);
+  await assert.rejects(collectScoringPatches(0, load(maximum + 1)), /recovery limit/);
 });
