@@ -29,8 +29,7 @@ function record(value: unknown): Record<string, unknown> {
 
 function optionalText(value: unknown, max: number): string | null {
   if (value == null) return null;
-  if (typeof value !== "string" || value.length > max)
-    throw new Error("Invalid advisory text.");
+  if (typeof value !== "string" || value.length > max) throw new Error("Invalid advisory text.");
   return value;
 }
 
@@ -136,8 +135,8 @@ export function advisoryCurrent(
 ): boolean {
   return Boolean(
     revision &&
-      report.sourceRevision &&
-      report.sourceRevision === revision &&
-      report.status === "completed",
+    report.sourceRevision &&
+    report.sourceRevision === revision &&
+    report.status === "completed",
   );
 }
