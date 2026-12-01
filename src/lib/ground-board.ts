@@ -221,9 +221,7 @@ export function buildGroundBoard(
 
 /** Pages that have something to show right now (no empty charts, chase only when there is a target). */
 export function availablePages(board: GroundBoard): GroundPageId[] {
-  const hasOvers = board.progress.some(
-    (innings) => !innings.superOver && innings.overs.length > 0,
-  );
+  const hasOvers = board.progress.some((innings) => !innings.superOver && innings.overs.length > 0);
   return groundPageIds.filter((id) => {
     switch (id) {
       case "score":
