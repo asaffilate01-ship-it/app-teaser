@@ -88,6 +88,8 @@ export function readInsightDelivery(value: unknown): {
     fieldZone,
     dismissalType: dismissal ? (type as DismissalType) : null,
   };
+  // Match the scoring engine: wides and no-balls never count as legal deliveries.
+  if (ball.legal !== (ball.wide === 0 && ball.noBall === 0)) return invalid();
   if (grossBallTotal(ball) !== integer(row["total_runs"])) return invalid();
   return {
     inningsId: identifier(row["innings_id"]),
