@@ -11,20 +11,44 @@ export type CricketPreview = {
   sourceUpdatedAt: string;
 };
 
-function integer(value: unknown, max: number): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max
+function integer(value: unknown, max: number, min = 0): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max
     ? value
     : null;
 }
 
-function recentBalls(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const allowed = new Set(["0", "1", "2", "3", "4", "5", "6", "W", "Wd", "Nb", "·"]);
-  return value.slice(-6).flatMap((entry: unknown) => {
-    if (!entry || typeof entry !== "object") return [];
-    const label = (entry as Record<string, unknown>)["label"];
-    return typeof label === "string" && allowed.has(label) ? [label] : [];
-  });
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Only classify allowlisted public delivery chips, never user notes or player identities. */
+function recentBallEvidence(value: unknown) {
+  const rows = Array.isArray(value) ? value.slice(-6) : [];
+  let recognised = 0;
+  let extras = 0;
+  let fourSixMarkers = 0;
+  for (const entry of rows) {
+    const label = object(entry)["label"];
+    if (typeof label !== "string" || label.length > 40) continue;
+    if (label === "W" || label === "·" || label === "0") {
+      recognised += 1;
+      continue;
+    }
+    const parts = label.split("+");
+    if (
+      !parts.length ||
+      parts.some(
+        (part) => !/^(?:[1-9][0-9]?|(?:[1-9][0-9]?)?(?:Wd|Nb)|[1-9][0-9]?(?:B|Lb|P))$/.test(part),
+      )
+    )
+      continue;
+    recognised += 1;
+    if (parts.some((part) => /(?:Wd|Nb)$/.test(part))) extras += 1;
+    if (parts.some((part) => part === "4" || part === "6")) fourSixMarkers += 1;
+  }
+  return { total: rows.length, recognised, extras, fourSixMarkers };
 }
 
 /**
@@ -34,14 +58,16 @@ function recentBalls(value: unknown): string[] {
  */
 export function buildCricketPreview(match: MatchSnapshot, task: IntelligenceTask): CricketPreview {
   const data = match.liveState ?? {};
-  const runs = integer(data["runs"], 2000);
+  const runs = integer(data["runs"], 2000, -2000);
   const wickets = integer(data["wickets"], 10);
+  const settings = object(data["settings"]);
+  const ballsPerOver = integer(settings["ballsPerOver"], 10, 1);
   const target = integer(data["target"], 3000);
   const overs =
-    typeof data["overs"] === "string" && /^\d{1,3}\.[0-5]$/.test(data["overs"])
-      ? data["overs"]
-      : null;
-  const balls = recentBalls(data["recent"]);
+    typeof data["overs"] === "string" && /^\d{1,3}\.\d$/.test(data["overs"]) ? data["overs"] : null;
+  const oversParts = overs?.split(".").map(Number);
+  const oversValid = Boolean(oversParts && ballsPerOver !== null && oversParts[1]! < ballsPerOver);
+  const balls = recentBallEvidence(data["recent"]);
   const facts: string[] = [];
   const coachingPrompts: string[] = [];
   const limitations = [
@@ -50,12 +76,14 @@ export function buildCricketPreview(match: MatchSnapshot, task: IntelligenceTask
   ];
 
   if (runs !== null && wickets !== null) {
-    facts.push(`Score: ${runs}/${wickets}${overs ? ` after ${overs} overs` : ""}.`);
+    facts.push(
+      `Score: ${runs}/${wickets}${overs && oversValid ? ` after ${overs} ${ballsPerOver === 5 ? "five-ball sets" : "overs"}` : ""}.`,
+    );
   } else {
     facts.push("A complete score is not available yet; add confirmed deliveries first.");
   }
 
-  if (runs !== null && target !== null && target > 0) {
+  if (runs !== null && target !== null && target > 0 && match.status === "live") {
     const needed = Math.max(0, target - runs);
     facts.push(
       needed > 0
@@ -64,36 +92,47 @@ export function buildCricketPreview(match: MatchSnapshot, task: IntelligenceTask
     );
   }
 
-  if (overs && runs !== null) {
-    const [completedOvers, ballsInOver] = overs.split(".").map(Number);
-    const legalBalls = (completedOvers ?? 0) * 6 + (ballsInOver ?? 0);
+  if (oversValid && oversParts && ballsPerOver !== null && runs !== null) {
+    const [completedOvers, ballsInOver] = oversParts;
+    const legalBalls = (completedOvers ?? 0) * ballsPerOver + (ballsInOver ?? 0);
     if (legalBalls > 0) {
-      const rr = (runs * 6) / legalBalls;
-      facts.push(`Run rate: ${rr.toFixed(2)} (assuming six-ball overs).`);
+      const rr = (runs * ballsPerOver) / legalBalls;
+      facts.push(`Run rate: ${rr.toFixed(2)} per ${ballsPerOver} legal balls.`);
     }
-  }
-
-  if (balls.length > 0) {
-    const extras = balls.filter((ball) => ball === "Wd" || ball === "Nb").length;
-    const boundaries = balls.filter((ball) => ball === "4" || ball === "6").length;
-    facts.push(
-      `Last ${balls.length} scored events: ${boundaries} boundaries and ${extras} recorded wide/no-ball markers.`,
+  } else if (overs) {
+    limitations.push(
+      "Run rate is unavailable without consistent recorded overs and balls per over.",
     );
-    if (extras > 0)
+  }
+  if (runs !== null && runs < 0)
+    limitations.push(
+      "The recorded team score is negative. Confirm deductions and format rules before interpreting it.",
+    );
+
+  if (balls.recognised > 0) {
+    facts.push(
+      `Recognised ${balls.recognised} of ${balls.total} recent scored events: ${balls.fourSixMarkers} four/six-run markers and ${balls.extras} recorded wide/no-ball markers.`,
+    );
+    limitations.push(
+      "Delivery chips are score labels, not independently verified boundary or technique evidence.",
+    );
+    if (balls.extras > 0)
       coachingPrompts.push(
-        `Review bowling control: ${extras} wide/no-ball marker${extras === 1 ? "" : "s"} among the recent entries.`,
+        `Review bowling control: ${balls.extras} wide/no-ball marker${balls.extras === 1 ? "" : "s"} among the recognised entries.`,
       );
-    if (boundaries > 0)
+    if (balls.fourSixMarkers > 0)
       coachingPrompts.push(
-        `Discuss the ${boundaries} recent boundary ${boundaries === 1 ? "event" : "events"} and how field positioning could be reviewed.`,
+        "Review the recent four/six-run markers with the scorer and coach before drawing conclusions about shot placement.",
       );
   } else {
     limitations.push("Recent delivery details are unavailable for this match.");
   }
+  if (balls.recognised < balls.total && balls.recognised > 0)
+    limitations.push("Some recent delivery labels could not be classified and were excluded.");
 
-  if (wickets !== null && wickets >= 6) {
+  if (wickets !== null && wickets >= 6 && runs !== null && runs >= 0) {
     coachingPrompts.push(
-      `With ${wickets} wickets recorded, discuss batting partnerships and risk management.`,
+      `With ${wickets} wickets recorded, discuss batting risk in the context of this match's rules.`,
     );
   }
 
