@@ -89,7 +89,8 @@ test("scorer publication excludes unsupported pairs matches and uses actual wick
   };
   assert.equal(publicLiveState(pairs)["winModelEligible"], false);
   assert.equal(
-    publicWinForecast(publicLiveState(pairs), "live", match.teams[0].id, match.teams[1].id).prediction,
+    publicWinForecast(publicLiveState(pairs), "live", match.teams[0].id, match.teams[1].id)
+      .prediction,
     null,
   );
 });
