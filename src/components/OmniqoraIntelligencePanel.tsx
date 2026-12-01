@@ -94,9 +94,7 @@ function ScopedIntelligencePanel({
     connection,
   });
   const historyCurrent =
-    historyLoaded &&
-    historyRevision !== undefined &&
-    historyRevision === selectedMatch?.updatedAt;
+    historyLoaded && historyRevision !== undefined && historyRevision === selectedMatch?.updatedAt;
   const historyReadiness = assessIntelligenceHistory({
     historyLoaded: historyCurrent && historyComplete,
     requests: history,
