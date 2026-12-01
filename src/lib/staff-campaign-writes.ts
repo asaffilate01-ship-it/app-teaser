@@ -79,7 +79,9 @@ export function campaignCleanupPaths(campaignId: string, paths: readonly string[
       owner === campaignId &&
       rest.length === 0 &&
       typeof filename === "string" &&
-      /^(top|side)-(?:[a-f0-9]{8}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.[a-z0-9]+$/i.test(filename)
+      /^(top|side)-(?:[a-f0-9]{8}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.[a-z0-9]+$/i.test(
+        filename,
+      )
     );
   });
 }
