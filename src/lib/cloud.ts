@@ -15,6 +15,7 @@ import type { PlatformRole } from "@/lib/platform";
 import {
   createOrderedQueueDrainer,
   parsePendingScorerQueue,
+  verifyScoringAcknowledgement,
   type PendingScorerQueueEvent,
 } from "@/lib/offline-queue";
 import { readScorerSnapshot, recoverLatestScorerSnapshot } from "@/lib/scorer-storage";
@@ -597,7 +598,11 @@ export async function appendMatchEvent(event: PendingMatchEvent): Promise<MatchE
 const drainInThisTab = createOrderedQueueDrainer<PendingMatchEvent>({
   read: readPendingEvents,
   write: persistPendingEvents,
-  send: appendMatchEvent,
+  send: async (event) => {
+    const receipt = await appendMatchEvent(event);
+    verifyScoringAcknowledgement(event, receipt);
+    return receipt;
+  },
 });
 
 /** One sender per match across every open tab of this browser, so saved changes go up strictly in order. */
