@@ -1,4 +1,5 @@
 import { buildGroundFeed, type GroundFeed } from "./ground-feed.ts";
+import { publicWinForecast, type PublicForecast } from "./public-win-forecast.ts";
 
 /** Pages a ground (big) screen can rotate through. */
 export const groundPageIds = ["score", "batting", "bowling", "manhattan", "worm", "chase"] as const;
@@ -95,6 +96,7 @@ export interface InningsProgress {
 
 export interface GroundBoard {
   feed: GroundFeed;
+  forecast: PublicForecast;
   batting: BattingLine[];
   bowling: BowlingLine[];
   extras: number;
@@ -112,6 +114,40 @@ export interface PublicBoardInput {
   awayTeam: Team;
   liveState?: Record<string, unknown> | null;
   sponsor?: Record<string, unknown> | null;
+}
+
+/** Preserve signed net scores and refuse partial or unattributed progress charts. */
+export function readGroundProgress(value: unknown, home: Team, away: Team): InningsProgress[] {
+  if (!Array.isArray(value) || value.length > 32) return [];
+  const progress: InningsProgress[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const row = entry as Record<string, unknown>;
+    const team =
+      row["battingTeamId"] === home.id ? home : row["battingTeamId"] === away.id ? away : null;
+    const overs = row["overs"];
+    if (!team || !Array.isArray(overs) || overs.length > 2000) return [];
+    const parsed: [number, number][] = [];
+    for (const over of overs) {
+      if (
+        !Array.isArray(over) ||
+        over.length !== 2 ||
+        !Number.isSafeInteger(over[0]) ||
+        Math.abs(over[0]) > 10000 ||
+        !Number.isSafeInteger(over[1]) ||
+        over[1] < 0 ||
+        over[1] > 100
+      )
+        return [];
+      parsed.push([over[0], over[1]]);
+    }
+    progress.push({
+      team: team.shortName || team.name,
+      superOver: row["superOver"] === true,
+      overs: parsed,
+    });
+  }
+  return progress;
 }
 
 const num = (value: unknown, fallback = 0) =>
@@ -163,19 +199,7 @@ export function buildGroundBoard(
     economy: num(row["economy"]),
     current: row["current"] === true,
   }));
-  const teamName = (id: unknown) =>
-    id === board.awayTeam.id
-      ? board.awayTeam.shortName || board.awayTeam.name
-      : board.homeTeam.shortName || board.homeTeam.name;
-  const progress = (
-    Array.isArray(state["progress"]) ? (state["progress"] as Record<string, unknown>[]) : []
-  ).map((item) => ({
-    team: teamName(item["battingTeamId"]),
-    superOver: item["superOver"] === true,
-    overs: (Array.isArray(item["overs"]) ? (item["overs"] as unknown[]) : []).map(
-      (over): [number, number] => (Array.isArray(over) ? [num(over[0]), num(over[1])] : [0, 0]),
-    ),
-  }));
+  const progress = readGroundProgress(state["progress"], board.homeTeam, board.awayTeam);
   const stand = state["partnership"] as Record<string, unknown> | undefined;
   const sponsorName =
     board.sponsor && typeof board.sponsor["name"] === "string"
@@ -183,6 +207,7 @@ export function buildGroundBoard(
       : null;
   return {
     feed: buildGroundFeed(board),
+    forecast: publicWinForecast(state, board.status ?? "", board.homeTeam.id, board.awayTeam.id),
     batting,
     bowling,
     extras: num(card["extras"]),
@@ -196,7 +221,9 @@ export function buildGroundBoard(
 
 /** Pages that have something to show right now (no empty charts, chase only when there is a target). */
 export function availablePages(board: GroundBoard): GroundPageId[] {
-  const hasOvers = board.progress.some((innings) => innings.overs.length > 0);
+  const hasOvers = board.progress.some(
+    (innings) => !innings.superOver && innings.overs.length > 0,
+  );
   return groundPageIds.filter((id) => {
     switch (id) {
       case "score":
@@ -209,7 +236,7 @@ export function availablePages(board: GroundBoard): GroundPageId[] {
       case "worm":
         return hasOvers;
       case "chase":
-        return board.feed.target != null && !board.feed.result;
+        return board.feed.target != null && board.feed.runsNeeded != null && !board.feed.result;
     }
   });
 }
