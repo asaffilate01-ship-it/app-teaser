@@ -241,7 +241,7 @@ function InsightsBoard({
     refetchOnWindowFocus: true,
   });
   const inconsistent = query.error instanceof InsightProgressError;
-  const innings = inconsistent ? [] : (query.data ?? []);
+  const innings = query.isError ? [] : (query.data ?? []);
   const [inningsId, setInningsId] = useState<string | null>(null);
   const current: InsightInnings | undefined =
     innings.find((item) => item.id === inningsId) ??
@@ -323,22 +323,32 @@ function InsightsBoard({
           <RefreshCw className="size-4" aria-hidden="true" /> Refresh insights
         </button>
       </div>
-      {query.data && !inconsistent && (query.isError || query.isPaused) && (
+      {query.data && !query.isError && query.isPaused && (
         <p className="broadcast-panel p-3 text-sm" role="status">
-          Showing the last successfully loaded figures. They may be out of date.
+          Showing the last successfully loaded figures while offline. They may be out of date.
+        </p>
+      )}
+      {current && !query.isError && current.progressVerification === "unavailable" && (
+        <p className="broadcast-panel p-3 text-xs" role="status">
+          Stored delivery and innings totals reconcile, but no published over-progress projection
+          is available for this match. Team deductions and non-delivery dismissals cannot be
+          independently reconciled here.
         </p>
       )}
       {inconsistent ? (
         <div className="broadcast-panel insights-empty" role="alert">
           <p className="text-sm">
-            Stored scoreboard progress disagrees with the loaded delivery records. Analysis and
-            exports are paused until the figures reconcile. Refresh to check again.
+            {query.error instanceof InsightProgressError
+              ? query.error.message
+              : "Stored match records could not be reconciled."}{" "}
+            Analysis and exports are paused until verification succeeds.
           </p>
         </div>
-      ) : query.isError && !query.data ? (
+      ) : query.isError ? (
         <div className="broadcast-panel insights-empty" role="alert">
           <p className="text-sm">
-            Match insights could not be loaded. Use Refresh insights to try again.
+            Match insights could not be verified. Analysis and exports are paused. Use Refresh
+            insights to try again.
           </p>
         </div>
       ) : query.isPending && query.isPaused ? (
