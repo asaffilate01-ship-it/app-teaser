@@ -104,10 +104,11 @@ Deno.serve(async (request) => {
     if (!match) return fail("Match is not available to this club.", 404, request);
 
     if (command.operation === "run.list") {
-      const { data, error } = await client
+      const { data, error, count } = await client
         .from("criclume_omniqora_runs")
         .select(
           "id,task,status,requested_at,source_version,omniqora_reserved_minor,omniqora_currency",
+          { count: "exact" },
         )
         .eq("organisation_id", command.organisationId)
         .eq("match_id", command.matchId)
@@ -115,11 +116,19 @@ Deno.serve(async (request) => {
         .order("id")
         .limit(11);
       if (error) throw error;
+      if (
+        !Array.isArray(data) ||
+        count === null ||
+        !Number.isSafeInteger(count) ||
+        count < 0 ||
+        data.length !== Math.min(count, 11)
+      )
+        return fail("Intelligence history could not be verified.", 503, request);
       return json(
         {
           sourceRevision: match.updated_at,
-          hasMore: (data ?? []).length > 10,
-          requests: (data ?? []).slice(0, 10).map((row) => ({
+          hasMore: count > 10,
+          requests: data.slice(0, 10).map((row) => ({
             requestId: row.id,
             task: row.task,
             status: sameScoreRevision(row.source_version, match.updated_at) ? row.status : "stale",
