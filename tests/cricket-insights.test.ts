@@ -26,7 +26,9 @@ test("free match analysis quotes only observed totals and never exports player s
   assert.ok(view.facts.some((item) => item.includes("17 more runs")));
   assert.ok(view.facts.some((item) => item.includes("12.00")));
   assert.ok(
-    view.facts.some((item) => item.includes("2 four/six-run markers") && item.includes("1 recorded")),
+    view.facts.some(
+      (item) => item.includes("2 four/six-run markers") && item.includes("1 recorded"),
+    ),
   );
   assert.doesNotMatch(JSON.stringify(view), /Sensitive Junior|dob|medical|videoUrl|private/i);
   assert.match(view.limitations.join(" "), /not GenAI output/);
