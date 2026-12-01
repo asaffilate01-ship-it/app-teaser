@@ -58,8 +58,10 @@ export function createCloudSessionObserver<T>(observer: SessionObserver<T>) {
         // The auth event may already have arrived, or a new sign-in may have replaced it.
         if (revision.current(token)) publish(null);
       } catch (reason) {
-        if (revision.current(token))
+        if (revision.current(token)) {
           observer.error(messageOf(reason, "Could not sign out. Please retry."));
+          observer.loading(false);
+        }
         throw reason;
       }
     },
