@@ -3147,6 +3147,7 @@
 .gs-chart-page { display: grid; grid-template-rows: 1fr auto; gap: 1.4cqh; min-height: 0; }
 .gs-chart { width: 100%; height: 100%; min-height: 0; }
 .gs-grid { stroke: oklch(var(--tn-1000) 0 0 / 0.1); stroke-width: 2; }
+.gs-zero { stroke: oklch(var(--tn-1000) 0 0 / 0.45); stroke-width: 3; }
 .gs-axis { fill: oklch(var(--tn-0750) calc(0.02 * var(--t-chroma)) 260); font-size: 30px; font-family: var(--font-display); }
 .gs-bar-0 { fill: var(--gold); }
 .gs-bar-1 { fill: var(--primary); }
