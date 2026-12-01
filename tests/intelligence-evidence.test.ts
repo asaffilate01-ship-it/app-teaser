@@ -29,7 +29,10 @@ test("validated advisory is current only at its exact source revision", () => {
   assert.equal(advisoryCurrent(parsed, "2026-12-01T08:01:00Z"), false);
   assert.equal(advisoryCurrent(parsed, undefined), false);
   assert.doesNotMatch(JSON.stringify(parsed), /write_score/);
-  assert.equal(readIntelligenceRequest({ ...report, sourceRevision: undefined }).summary, undefined);
+  assert.equal(
+    readIntelligenceRequest({ ...report, sourceRevision: undefined }).summary,
+    undefined,
+  );
   assert.equal(readIntelligenceRequest({ ...report, status: "running" }).summary, undefined);
 });
 
