@@ -9,6 +9,7 @@ import {
 } from "@/lib/ground-board";
 import { fetchGroundNames, fetchPublicBoard } from "@/lib/ground-screen-cloud";
 import { GroundPage } from "@/components/ground/GroundPages";
+import { createLivePolling } from "@/lib/live-polling";
 
 /**
  * Small live copy of the big screen inside the control panel. It is drawn here rather than framed,
@@ -27,30 +28,62 @@ export function GroundPreview({
 
   useEffect(() => {
     let active = true;
-    const load = () => void fetchPublicBoard(slug).then((value) => active && setBoard(value));
-    load();
-    const timer = window.setInterval(load, 5_000);
-    const clock = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.clearInterval(clock);
-    };
-  }, [slug]);
-
-  useEffect(() => {
-    if (!settings.showNames) {
+    let revision = 0;
+    const clear = () => {
+      revision += 1;
+      setBoard(null);
       setNames({});
-      return;
-    }
-    let active = true;
-    void fetchGroundNames(slug).then((value) => active && setNames(value));
+    };
+    clear();
+    const polling = createLivePolling({
+      load: async () => {
+        if (!navigator.onLine || document.visibilityState !== "visible") return;
+        const request = revision;
+        try {
+          const next = await fetchPublicBoard(slug);
+          if (!active || revision !== request) return;
+          if (!next) {
+            clear();
+            return;
+          }
+          const allowed = settings.showNames ? await fetchGroundNames(slug) : {};
+          if (!active || revision !== request || !navigator.onLine) return;
+          setBoard(next);
+          setNames(allowed);
+        } catch {
+          if (active && revision === request) clear();
+        }
+      },
+      interval: () => 5_000,
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+    });
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) {
+        clear();
+        return;
+      }
+      void polling.request();
+    };
+    refresh();
+    const clock = window.setInterval(() => setNow(Date.now()), 1_000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", clear);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
+      polling.dispose();
+      window.clearInterval(clock);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", clear);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [slug, settings.showNames]);
 
-  const view = useMemo(() => (board ? buildGroundBoard(board, names) : null), [board, names]);
+  const view = useMemo(
+    () => (board ? buildGroundBoard(board, settings.showNames ? names : {}) : null),
+    [board, names, settings.showNames],
+  );
   if (!board || !view) {
     return (
       <div className="stay-dark gs-stage gs-stage-preview gs-waiting">
