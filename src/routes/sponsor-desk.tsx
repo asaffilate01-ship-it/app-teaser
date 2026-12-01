@@ -854,7 +854,11 @@ function SlotCreatives({
           disabled={busy || locked || !file || Boolean(problem)}
           onClick={() => void upload()}
         >
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{" "}
+          {busy ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <ImagePlus className="size-4" />
+          )}{" "}
           {busy ? "Uploading…" : "Upload creative"}
         </button>
       </div>
