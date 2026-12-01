@@ -112,6 +112,7 @@ const delivery = z
       })
       .optional(),
   })
+  .refine((value) => value.legal === (value.extras.wide === 0 && value.extras.noBall === 0))
   .refine((value) => {
     if (value.speedEvidence === undefined) return true;
     const evidence = validateVideoSpeedEvidence(value.speedEvidence);
