@@ -597,7 +597,13 @@ export async function appendMatchEvent(event: PendingMatchEvent): Promise<MatchE
 const drainInThisTab = createOrderedQueueDrainer<PendingMatchEvent>({
   read: readPendingEvents,
   write: persistPendingEvents,
-  send: appendMatchEvent,
+  send: async (event) => {
+    const receipt = await appendMatchEvent(event);
+    if (receipt.matchId !== event.matchId || receipt.clientEventId !== event.clientEventId) {
+      throw new Error("Scoring acknowledgement does not match the pending event.");
+    }
+    return receipt;
+  },
 });
 
 /** One sender per match across every open tab of this browser, so saved changes go up strictly in order. */
