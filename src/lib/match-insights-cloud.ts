@@ -60,7 +60,9 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
   for (const row of deliveryRows) {
     const { inningsId, sequence, ball } = readInsightDelivery(row);
     if (!inningsIds.has(inningsId) || sequence <= previous)
-      throw new InsightProgressError("Match deliveries changed during loading. Refresh the analysis.");
+      throw new InsightProgressError(
+        "Match deliveries changed during loading. Refresh the analysis.",
+      );
     previous = sequence;
     appendDashboardGroup(ballsByInnings, inningsId, ball);
   }
