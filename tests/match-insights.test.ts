@@ -200,3 +200,28 @@ test("a non-striker run-out marks the dismissed batter, not the striker", () => 
   assert.equal(lines.find((line) => line.playerId === "b")?.out, true);
   assert.equal(lines.find((line) => line.playerId === "b")?.balls, 0);
 });
+
+test("Manhattan preserves sparse overs, signed scores and empty innings", () => {
+  const rows = manhattan([
+    [ball(0, { batterRuns: 4 }), ball(2, { wicketPenalty: 5, dismissalType: "bowled" })],
+    [],
+    [ball(1, { batterRuns: 2 })],
+  ]);
+  assert.deepEqual(rows, [
+    { over: 1, innings: [{ runs: 4, wickets: 0 }, null, null] },
+    { over: 2, innings: [null, null, { runs: 2, wickets: 0 }] },
+    { over: 3, innings: [{ runs: -5, wickets: 1 }, null, null] },
+  ]);
+  assert.deepEqual(manhattan([[], []]), []);
+});
+
+test("Manhattan aligns extended innings without dropping the final over", () => {
+  const balls = Array.from({ length: 2000 }, (_, over) => ball(over, { batterRuns: 1 }));
+  const rows = manhattan([balls, [ball(1999, { batterRuns: 6 })]]);
+  assert.equal(rows.length, 2000);
+  assert.deepEqual(rows[0]?.innings, [{ runs: 1, wickets: 0 }, null]);
+  assert.deepEqual(rows.at(-1)?.innings, [
+    { runs: 1, wickets: 0 },
+    { runs: 6, wickets: 0 },
+  ]);
+});
