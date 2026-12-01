@@ -255,7 +255,10 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
           .range(from, to),
       ),
       // Even a voided delivery is evidence that this is no longer a pristine setup.
-      client.from("deliveries").select("id", { count: "exact", head: true }).eq("match_id", matchId),
+      client
+        .from("deliveries")
+        .select("id", { count: "exact", head: true })
+        .eq("match_id", matchId),
       match.ground_id
         ? client.from("grounds").select("name").eq("id", match.ground_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -390,9 +393,14 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
     latest.rule_version_id !== match.rule_version_id ||
     JSON.stringify(latest.live_state) !== JSON.stringify(match.live_state)
   )
-    throw new ScorerRecoveryError("The match changed during setup recovery. Reopen the cloud match.");
+    throw new ScorerRecoveryError(
+      "The match changed during setup recovery. Reopen the cloud match.",
+    );
   const finalCount = requireDashboardCount(
-    await client.from("deliveries").select("id", { count: "exact", head: true }).eq("match_id", matchId),
+    await client
+      .from("deliveries")
+      .select("id", { count: "exact", head: true })
+      .eq("match_id", matchId),
   );
   if (finalCount !== 0) throw new ScorerRecoveryError();
   const validated = readScorerSnapshot(reconstructed, matchId);
