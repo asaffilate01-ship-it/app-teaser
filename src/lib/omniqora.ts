@@ -96,10 +96,9 @@ export async function readIntelligence(input: {
   matchId: string;
   requestId: string;
 }) {
-  return readIntelligenceRequest(
-    await invokeIntelligence({ operation: "run.get", ...input }),
-    { requestId: input.requestId },
-  );
+  return readIntelligenceRequest(await invokeIntelligence({ operation: "run.get", ...input }), {
+    requestId: input.requestId,
+  });
 }
 
 export async function listIntelligence(input: { organisationId: string; matchId: string }) {
