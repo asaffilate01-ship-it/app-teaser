@@ -259,24 +259,23 @@ export function safeRunView(value: unknown): OmniqoraRunView {
   if (status === null) throw new Error("Invalid upstream run state.");
   const summaryValue = result.summary ?? result.answer ?? result.text ?? null;
   const summary =
-    status === "completed" && typeof summaryValue === "string"
-      ? summaryValue.slice(0, 6000)
-      : null;
+    status === "completed" && typeof summaryValue === "string" ? summaryValue.slice(0, 6000) : null;
   const suggestions = result.recommendations ?? result.suggestions ?? result.findings ?? [];
-  const recommendations = status === "completed" && Array.isArray(suggestions)
-    ? suggestions
-        .slice(0, 8)
-        .map((item) => {
-          if (typeof item === "string") return item.slice(0, 600);
-          if (item && typeof item === "object") {
-            const record = item as Record<string, unknown>;
-            const text = record.suggestion ?? record.message ?? record.text;
-            return typeof text === "string" ? text.slice(0, 600) : "";
-          }
-          return "";
-        })
-        .filter(Boolean)
-    : [];
+  const recommendations =
+    status === "completed" && Array.isArray(suggestions)
+      ? suggestions
+          .slice(0, 8)
+          .map((item) => {
+            if (typeof item === "string") return item.slice(0, 600);
+            if (item && typeof item === "object") {
+              const record = item as Record<string, unknown>;
+              const text = record.suggestion ?? record.message ?? record.text;
+              return typeof text === "string" ? text.slice(0, 600) : "";
+            }
+            return "";
+          })
+          .filter(Boolean)
+      : [];
   return {
     status,
     summary,
