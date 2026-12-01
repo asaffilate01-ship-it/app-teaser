@@ -1,4 +1,9 @@
 import { getCloudClient } from "@/lib/cloud";
+import {
+  readIntelligenceConnection,
+  readIntelligenceHistory,
+  readIntelligenceRequest,
+} from "./intelligence-evidence";
 
 export type IntelligenceTask =
   | "match_insights"
@@ -22,6 +27,7 @@ export interface IntelligenceRequest {
   task: IntelligenceTask;
   status: string;
   requestedAt?: string;
+  sourceRevision?: string;
   summary?: string | null;
   recommendations?: string[];
   provider?: string | null;
@@ -61,7 +67,7 @@ type GatewayRequest =
       task: IntelligenceTask;
     };
 
-async function invokeIntelligence<T>(body: GatewayRequest): Promise<T> {
+async function invokeIntelligence(body: GatewayRequest): Promise<unknown> {
   const { data, error } = await getCloudClient().functions.invoke("omniqora-intelligence", {
     body,
   });
@@ -82,7 +88,7 @@ async function invokeIntelligence<T>(body: GatewayRequest): Promise<T> {
     }
     throw new Error("CricLume intelligence is not yet available in Lovable Cloud.");
   }
-  return data as T;
+  return data;
 }
 
 export async function readIntelligence(input: {
@@ -90,17 +96,14 @@ export async function readIntelligence(input: {
   matchId: string;
   requestId: string;
 }) {
-  return invokeIntelligence<IntelligenceRequest>({
-    operation: "run.get",
-    ...input,
-  });
+  return readIntelligenceRequest(
+    await invokeIntelligence({ operation: "run.get", ...input }),
+    { requestId: input.requestId },
+  );
 }
 
 export async function listIntelligence(input: { organisationId: string; matchId: string }) {
-  return invokeIntelligence<{ requests: IntelligenceRequest[] }>({
-    operation: "run.list",
-    ...input,
-  });
+  return readIntelligenceHistory(await invokeIntelligence({ operation: "run.list", ...input }));
 }
 
 /** No model inference or charge. Verifies live tenant-scoped Omniqora access only. */
@@ -108,10 +111,9 @@ export async function verifyIntelligenceConnection(input: {
   organisationId: string;
   matchId: string;
 }) {
-  return invokeIntelligence<IntelligenceConnection>({
-    operation: "connection.verify",
-    ...input,
-  });
+  return readIntelligenceConnection(
+    await invokeIntelligence({ operation: "connection.verify", ...input }),
+  );
 }
 
 /**
@@ -124,8 +126,8 @@ export async function requestBudgetedIntelligence(input: {
   matchId: string;
   task: IntelligenceTask;
 }) {
-  return invokeIntelligence<BudgetedIntelligenceReceipt>({
-    operation: "run.start.budgeted",
-    ...input,
-  });
+  return readIntelligenceRequest(
+    await invokeIntelligence({ operation: "run.start.budgeted", ...input }),
+    { task: input.task },
+  );
 }
