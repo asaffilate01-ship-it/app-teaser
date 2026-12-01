@@ -460,7 +460,12 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
         {rates.map(([label, value, tone]) => (
           <div key={label} className="gs-rate">
             <span>{label}</span>
-            <div className="gs-rate-track">
+            <div className="gs-rate-track relative">
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 w-px bg-foreground/50"
+                style={{ left: `${ratePosition(0)}%` }}
+              />
               <div
                 className={`gs-rate-fill ${tone}`}
                 style={{
@@ -475,7 +480,10 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
       </div>
       {prediction ? (
         <div className="gs-win">
-          <span>Win chance</span>
+          <span>
+            Win estimate · {feed.battingTeam} {prediction.battingWin}% · {feed.bowlingTeam}{" "}
+            {prediction.bowlingWin}%
+          </span>
           <div
             className="gs-win-bar"
             role="img"
@@ -483,13 +491,12 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
           >
             <div
               className="gs-win-bat"
-              style={{ width: `${prediction.battingWin}%` }}
-            >
-              {prediction.battingWin >= 12 ? `${feed.battingTeam} ${prediction.battingWin}%` : ""}
-            </div>
-            <div className="gs-win-bowl" style={{ width: `${prediction.bowlingWin}%` }}>
-              {prediction.bowlingWin >= 12 ? `${feed.bowlingTeam} ${prediction.bowlingWin}%` : ""}
-            </div>
+              style={{ flex: `0 0 ${prediction.battingWin}%`, padding: 0 }}
+            />
+            <div
+              className="gs-win-bowl"
+              style={{ flex: `0 0 ${prediction.bowlingWin}%`, padding: 0 }}
+            />
           </div>
         </div>
       ) : (
