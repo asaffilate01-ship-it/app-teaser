@@ -222,7 +222,20 @@ export function requiredRateByOver(
   ballsPerOver = 6,
 ): { over: number; rate: number | null }[] {
   const maxBalls = maxOvers * ballsPerOver;
-  const start = { over: 0, rate: Math.round((target / maxOvers) * 100) / 100 };
+  const validAllocation =
+    Number.isFinite(maxOvers) &&
+    maxOvers > 0 &&
+    Number.isSafeInteger(ballsPerOver) &&
+    ballsPerOver > 0 &&
+    Number.isSafeInteger(maxBalls) &&
+    maxBalls > 0 &&
+    Number.isSafeInteger(target);
+  if (!validAllocation)
+    return [{ over: 0, rate: null }, ...points.map((point) => ({ over: point.over, rate: null }))];
+  const start = {
+    over: 0,
+    rate: target > 0 ? Math.round((target / maxOvers) * 100) / 100 : null,
+  };
   return [
     start,
     ...points.map((point) => {
