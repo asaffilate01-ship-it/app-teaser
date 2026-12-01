@@ -132,12 +132,24 @@ test("revision comparison ignores nested object key order but preserves array or
     home: "home",
     away: "away",
     status: "live",
-    state: { runs: 4, progress: [{ over: 1, balls: 6 }, { over: 2, balls: 1 }] },
+    state: {
+      runs: 4,
+      progress: [
+        { over: 1, balls: 6 },
+        { over: 2, balls: 1 },
+      ],
+    },
   };
   assert.doesNotThrow(() =>
     verifyInsightRevision(before, {
       ...before,
-      state: { progress: [{ balls: 6, over: 1 }, { balls: 1, over: 2 }], runs: 4 },
+      state: {
+        progress: [
+          { balls: 6, over: 1 },
+          { balls: 1, over: 2 },
+        ],
+        runs: 4,
+      },
     }),
   );
   assert.throws(
