@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { LoaderCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { buildCricketPreview } from "@/lib/cricket-insights";
 import { assessCricketAIRequest, assessIntelligenceHistory } from "@/lib/ai-readiness";
+import { advisoryCurrent } from "@/lib/intelligence-evidence";
 import { coachBriefingMarkdown } from "@/lib/coach-briefing";
 import type { MatchRecord } from "@/lib/platform-cloud";
 import {
@@ -72,6 +73,11 @@ function ScopedIntelligencePanel({
   const [history, setHistory] = useState<IntelligenceRequest[]>([]);
   const [historyWarning, setHistoryWarning] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState<string | undefined>();
+  const [historyComplete, setHistoryComplete] = useState(false);
+  const historyGeneration = useRef(0);
+  const historyLock = useRef(false);
+  const verifyLock = useRef(false);
   const requestLock = useRef(false);
   const [report, setReport] = useState<IntelligenceRequest | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,8 +93,17 @@ function ScopedIntelligencePanel({
     hasMatch: Boolean(selectedMatch),
     connection,
   });
-  const historyReadiness = assessIntelligenceHistory({ historyLoaded, requests: history, task });
-  const canStartPaid = readiness.ready && historyReadiness.ready;
+  const historyCurrent =
+    historyLoaded &&
+    historyRevision !== undefined &&
+    historyRevision === selectedMatch?.updatedAt;
+  const historyReadiness = assessIntelligenceHistory({
+    historyLoaded: historyCurrent && historyComplete,
+    requests: history,
+    task,
+  });
+  const reportCurrent = report !== null && advisoryCurrent(report, selectedMatch?.updatedAt);
+  const canStartPaid = readiness.ready && historyReadiness.ready && !checking;
   const downloadBriefing = () => {
     if (!preview) return;
     const content = coachBriefingMarkdown(preview);
@@ -100,62 +115,51 @@ function ScopedIntelligencePanel({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  useEffect(() => {
-    let active = true;
-    setReport(null);
-    setHistory([]);
-    setHistoryLoaded(false);
-    setHistoryWarning("");
-    setMessage("");
-    setConnection(null);
-    if (!matchId || !mayRequest) return;
-    setLoading(true);
-    void listIntelligence({ organisationId, matchId })
-      .then((result) => {
-        if (!Array.isArray(result.requests)) throw new Error("Invalid task history");
-        if (active) {
-          setHistory(result.requests);
-          setHistoryLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (active)
-          setHistoryWarning(
-            "Cloud AI history is not available yet. Free match previews still work.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [organisationId, matchId, mayRequest]);
-
   const reloadHistory = async () => {
-    if (!matchId || !mayRequest) return;
+    if (!matchId || !mayRequest || historyLock.current) return;
+    historyLock.current = true;
+    const request = ++historyGeneration.current;
+    const current = () => mounted.current && historyGeneration.current === request;
     setLoading(true);
     setHistoryLoaded(false);
+    setHistoryComplete(false);
     setHistoryWarning("");
     try {
       const result = await listIntelligence({ organisationId, matchId });
-      if (!Array.isArray(result.requests)) throw new Error("Invalid task history");
-      if (mounted.current) {
-        setHistory(result.requests);
-        setHistoryLoaded(true);
-      }
+      if (!current()) return;
+      setHistory(result.requests);
+      setHistoryRevision(result.sourceRevision);
+      setHistoryComplete(result.complete);
+      setHistoryLoaded(true);
     } catch {
-      if (mounted.current)
+      if (current()) {
+        setHistory([]);
+        setHistoryRevision(undefined);
         setHistoryWarning(
-          "History could not be refreshed. Any confirmed run below is preserved. Retry history before starting another run.",
+          "Cloud advisory history could not be verified. Free match previews still work. Refresh before starting another run.",
         );
+      }
     } finally {
-      if (mounted.current) setLoading(false);
+      if (current()) {
+        historyLock.current = false;
+        setLoading(false);
+      }
     }
   };
 
+  useEffect(() => {
+    void reloadHistory();
+    return () => {
+      historyGeneration.current += 1;
+      historyLock.current = false;
+    };
+    // The keyed panel remounts for a different club, role or match.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organisationId, matchId, mayRequest]);
+
   const verify = async () => {
-    if (!matchId || !mayRequest || checking) return;
+    if (!matchId || !mayRequest || checking || busy || verifyLock.current) return;
+    verifyLock.current = true;
     setChecking(true);
     setMessage("");
     setConnection(null);
@@ -168,6 +172,7 @@ function ScopedIntelligencePanel({
         error instanceof Error ? error.message : "Omniqora connection is not yet verified.",
       );
     } finally {
+      verifyLock.current = false;
       if (mounted.current) setChecking(false);
     }
   };
@@ -185,7 +190,7 @@ function ScopedIntelligencePanel({
         task,
       });
       if (!mounted.current) return;
-      setReport({ ...receipt, task });
+      setReport(receipt);
       await reloadHistory();
     } catch (error) {
       if (!mounted.current) return;
@@ -203,7 +208,8 @@ function ScopedIntelligencePanel({
   };
 
   const refresh = async (requestId: string) => {
-    if (!matchId || !mayRequest || busy || loading) return;
+    if (!matchId || !mayRequest || busy || loading || requestLock.current) return;
+    requestLock.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -215,6 +221,7 @@ function ScopedIntelligencePanel({
       if (!mounted.current) return;
       setMessage(error instanceof Error ? error.message : "Could not refresh this advisory.");
     } finally {
+      requestLock.current = false;
       if (mounted.current) setBusy(false);
     }
   };
@@ -255,7 +262,7 @@ function ScopedIntelligencePanel({
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="space-y-2">
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                    Verified score facts
+                    Recorded score facts
                   </p>
                   {preview.facts.map((fact) => (
                     <p key={fact} className="text-sm text-slate-200">
@@ -330,7 +337,7 @@ function ScopedIntelligencePanel({
               </ul>
               <button
                 type="button"
-                disabled={checking || !matchId}
+                disabled={checking || busy || !matchId}
                 onClick={() => void verify()}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 py-3 text-sm font-bold text-gold-foreground disabled:opacity-50"
               >
@@ -406,7 +413,19 @@ function ScopedIntelligencePanel({
                   {historyWarning}
                 </p>
               )}
-              {history.length === 0 && !historyWarning && !loading && Boolean(matchId) && (
+              {historyLoaded && !historyCurrent && (
+                <p role="status" className="text-xs text-amber-200">
+                  History is not bound to the currently loaded score revision. Refresh it before
+                  reviewing current advice.
+                </p>
+              )}
+              {historyLoaded && !historyComplete && (
+                <p className="office-meta">
+                  Only the most recent requests are shown, or history completeness is unverified.
+                  New paid requests remain blocked by this preflight.
+                </p>
+              )}
+              {history.length === 0 && historyLoaded && !loading && Boolean(matchId) && (
                 <p className="text-sm text-slate-400">No previous advisory runs for this match.</p>
               )}
               {history.map((item) => (
@@ -429,7 +448,10 @@ function ScopedIntelligencePanel({
                     </span>
                   </span>
                   <span className="flex items-center gap-1 text-fuchsia-200">
-                    {item.status.replaceAll("_", " ")} <RefreshCw className="size-3" />
+                    {item.sourceRevision && item.sourceRevision !== selectedMatch?.updatedAt
+                      ? "Prior revision"
+                      : item.status.replaceAll("_", " ")}{" "}
+                    <RefreshCw className="size-3" />
                   </span>
                 </button>
               ))}
@@ -449,7 +471,12 @@ function ScopedIntelligencePanel({
                   <p className="text-xs font-semibold uppercase text-fuchsia-300">
                     {report.status.replaceAll("_", " ")} · Human review required
                   </p>
-                  {report.summary ? (
+                  {report.status === "completed" && !reportCurrent ? (
+                    <p className="text-amber-200" role="status">
+                      This advisory is outdated or its score revision could not be verified. Its
+                      advice is withheld. Refresh the match and this run to review current evidence.
+                    </p>
+                  ) : reportCurrent && report.summary ? (
                     <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
                       {report.summary}
                     </p>
@@ -462,7 +489,7 @@ function ScopedIntelligencePanel({
                           : "Omniqora has not returned a completed summary. Select this run again to refresh."}
                     </p>
                   )}
-                  {report.recommendations?.length ? (
+                  {reportCurrent && report.recommendations?.length ? (
                     <ul className="list-inside list-disc space-y-2 text-slate-200">
                       {report.recommendations.map((suggestion, index) => (
                         <li key={index}>{suggestion}</li>
@@ -480,7 +507,7 @@ function ScopedIntelligencePanel({
                       verified receipt.
                     </p>
                   )}
-                  {report.model && (
+                  {reportCurrent && report.model && (
                     <p className="text-xs text-slate-400">
                       Model: {report.provider ? `${report.provider} /` : ""} {report.model}
                     </p>
