@@ -145,3 +145,34 @@ test("verified analytics distinguishes empty results from unavailable counts", a
     /exact workspace count/,
   );
 });
+
+test("verified analytics stops after the first page when counts exceed the safety limit", async () => {
+  let calls = 0;
+  await assert.rejects(
+    collectVerifiedDashboardPages(async () => {
+      calls++;
+      return { data: [], error: null, count: dashboardPageSize * dashboardMaxPages + 1 };
+    }),
+    /safety limit/,
+  );
+  assert.equal(calls, 1);
+});
+
+test("verified analytics rejects rows outside the requested range and blank IDs", async () => {
+  await assert.rejects(
+    collectVerifiedDashboardPages(async () => ({
+      data: [{ id: "unexpected" }],
+      error: null,
+      count: 0,
+    })),
+    /exceed the requested range/,
+  );
+  await assert.rejects(
+    collectVerifiedDashboardPages(async () => ({
+      data: [{ id: " " }],
+      error: null,
+      count: 1,
+    })),
+    /invalid match record/,
+  );
+});
