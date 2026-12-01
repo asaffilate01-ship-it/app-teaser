@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reconcilePendingEvents } from "../src/lib/offline-queue.ts";
+import { reconcilePendingEvents, verifyScoringAcknowledgement } from "../src/lib/offline-queue.ts";
 
 test("replay reconciliation does not drop deliveries added during an upload", () => {
   const beforeReplay = [
@@ -163,4 +163,26 @@ test("invalid server acknowledgements preserve the ordered offline queue", async
     assert.deepEqual(queue, original);
     assert.deepEqual(calls, ["first"]);
   }
+});
+
+test("mismatched acknowledgement identity retains the pending score for retry", async () => {
+  const event = { matchId: "match", clientEventId: "ball-1" };
+  let queue = [event];
+  let receipt = { matchId: "other", clientEventId: "ball-1", sequence: 1 };
+  const drain = createOrderedQueueDrainer({
+    read: () => queue,
+    write: (_match, next) => {
+      queue = next;
+    },
+    send: async (pending) => {
+      verifyScoringAcknowledgement(pending, receipt);
+      return receipt;
+    },
+  });
+  assert.equal((await drain("match")).remaining, 1);
+  receipt = { ...receipt, matchId: "match", clientEventId: "wrong-ball" };
+  assert.equal((await drain("match")).remaining, 1);
+  assert.deepEqual(queue, [event]);
+  receipt = { ...receipt, clientEventId: "ball-1" };
+  assert.deepEqual(await drain("match"), { sent: 1, remaining: 0, lastSequence: 1 });
 });
