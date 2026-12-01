@@ -161,3 +161,27 @@ test("revision comparison ignores nested object key order but preserves array or
     InsightProgressError,
   );
 });
+
+test("legal-ball evidence must agree with wide and no-ball extras", () => {
+  for (const extras of [{ wide: 1 }, { noBall: 1 }]) {
+    const illegal = {
+      ...delivery,
+      extras,
+      legal_ball: false,
+      total_runs: 5,
+    };
+    assert.equal(readInsightDelivery(illegal).ball.legal, false);
+    assert.throws(
+      () => readInsightDelivery({ ...illegal, legal_ball: true }),
+      InsightProgressError,
+    );
+  }
+  assert.throws(
+    () => readInsightDelivery({ ...delivery, legal_ball: false }),
+    InsightProgressError,
+  );
+  assert.equal(
+    readInsightDelivery({ ...delivery, extras: { bye: 1 }, total_runs: 5 }).ball.legal,
+    true,
+  );
+});
