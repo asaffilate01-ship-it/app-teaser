@@ -225,3 +225,25 @@ test("Manhattan aligns extended innings without dropping the final over", () => 
     { runs: 6, wickets: 0 },
   ]);
 });
+
+test("required rate suppresses unavailable allocations and invalid targets", () => {
+  const points = overProgression([ball(0, { batterRuns: 4 })]);
+  const unavailable = [
+    { over: 0, rate: null },
+    { over: 1, rate: null },
+  ];
+  for (const overs of [0, -1, NaN, Infinity]) {
+    assert.deepEqual(requiredRateByOver(points, 50, overs), unavailable);
+  }
+  assert.deepEqual(requiredRateByOver(points, NaN, 10), unavailable);
+  assert.deepEqual(requiredRateByOver(points, 50, 10, 0), unavailable);
+  assert.deepEqual(requiredRateByOver(points, 0, 10), unavailable);
+});
+
+test("required rate supports a revised allocation expressed in legal balls", () => {
+  const points = overProgression([ball(0, { batterRuns: 4 })]);
+  assert.deepEqual(requiredRateByOver(points, 20, 1.5), [
+    { over: 0, rate: 13.33 },
+    { over: 1, rate: 12 },
+  ]);
+});
