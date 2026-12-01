@@ -10,7 +10,9 @@ import {
 } from "./scoring-duties";
 import { supabase as generatedSupabase } from "@/integrations/supabase/client";
 import * as tus from "tus-js-client";
-import type { CricketMatch, Delivery, FieldZone, Innings, MatchFormat, Team } from "@/lib/cricket";
+import type { CricketMatch, Innings, MatchFormat, Team } from "@/lib/cricket";
+import { assertInitialScorerRecovery, ScorerRecoveryError } from "@/lib/cloud-scorer-recovery";
+import { collectVerifiedDashboardPages, requireDashboardCount } from "@/lib/dashboard-load";
 import type { PlatformRole } from "@/lib/platform";
 import {
   createOrderedQueueDrainer,
@@ -220,27 +222,40 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
   if (matchError) throw matchError;
 
   const teamIds = [match.home_team_id as string, match.away_team_id as string];
-  const [teamsResult, squadsResult, inningsResult, deliveriesResult, groundResult, ruleResult] =
+  const [teamsResult, squadRows, inningsRows, deliveriesResult, groundResult, ruleResult] =
     await Promise.all([
       client.from("teams").select("id,name").in("id", teamIds),
-      client
-        .from("match_squads")
-        .select("team_id,player_id,batting_position")
-        .eq("match_id", matchId),
-      client
-        .from("innings")
-        .select("id,innings_number,batting_team_id,bowling_team_id,status")
-        .eq("match_id", matchId)
-        .order("innings_number"),
-      client
-        .from("deliveries")
-        .select(
-          "id,innings_id,sequence,over_number,ball_in_over,striker_id,non_striker_id,bowler_id,end_name,delivery_style,outcome,batter_runs,extras,legal_ball,dismissal,fielding_zone,fielder_id,notes,occurred_at",
-        )
-        .eq("match_id", matchId)
-        .is("superseded_by", null)
-        .is("voided_by_event_id", null)
-        .order("sequence"),
+      collectVerifiedDashboardPages(async (from, to) => {
+        const result = await client
+          .from("match_squads")
+          .select("team_id,player_id,batting_position", { count: "exact" })
+          .eq("match_id", matchId)
+          .order("team_id")
+          .order("player_id")
+          .range(from, to);
+        return {
+          ...result,
+          data:
+            result.data?.map((row) => ({
+              ...row,
+              id: JSON.stringify([row.team_id, row.player_id]),
+            })) ?? null,
+        };
+      }),
+      collectVerifiedDashboardPages((from, to) =>
+        client
+          .from("innings")
+          .select(
+            "id,innings_number,batting_team_id,bowling_team_id,status,runs,wickets,legal_balls,target",
+            { count: "exact" },
+          )
+          .eq("match_id", matchId)
+          .order("innings_number")
+          .order("id")
+          .range(from, to),
+      ),
+      // Even a voided delivery is evidence that this is no longer a pristine setup.
+      client.from("deliveries").select("id", { count: "exact", head: true }).eq("match_id", matchId),
       match.ground_id
         ? client.from("grounds").select("name").eq("id", match.ground_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -253,18 +268,26 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
         : Promise.resolve({ data: null, error: null }),
     ]);
 
-  for (const result of [
-    teamsResult,
-    squadsResult,
-    inningsResult,
-    deliveriesResult,
-    groundResult,
-    ruleResult,
-  ]) {
+  for (const result of [teamsResult, groundResult, ruleResult]) {
     if (result.error) throw result.error;
   }
+  assertInitialScorerRecovery({
+    status: match.status,
+    home: teamIds[0]!,
+    away: teamIds[1]!,
+    innings: inningsRows,
+    deliveryCount: requireDashboardCount(deliveriesResult),
+    state: match.live_state,
+  });
+  if (
+    teamsResult.data?.length !== 2 ||
+    !teamIds.every((id) => teamsResult.data?.some((team) => team.id === id)) ||
+    squadRows.some((row) => !teamIds.includes(row.team_id) || !row.player_id) ||
+    new Set(squadRows.map((row) => row.player_id)).size !== squadRows.length ||
+    (match.rule_version_id && !ruleResult.data)
+  )
+    throw new ScorerRecoveryError("The initial cloud match setup could not be verified.");
 
-  const squadRows = squadsResult.data ?? [];
   const playerIds = squadRows.map((row) => row.player_id as string);
   const { data: playerRows, error: playerError } = playerIds.length
     ? await client.from("players").select("id,display_name").in("id", playerIds)
@@ -293,39 +316,6 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
     throw new Error("Both cloud squads need at least two registered players before scoring.");
   }
 
-  const deliveriesByInnings = new Map<string, Delivery[]>();
-  for (const row of deliveriesResult.data ?? []) {
-    const inningsId = row.innings_id as string;
-    const extras = (row.extras ?? {}) as Partial<Delivery["extras"]>;
-    const delivery: Delivery = {
-      id: row.id as string,
-      sequence: Number(row.sequence),
-      recordedAt: row.occurred_at as string,
-      over: Number(row.over_number),
-      ball: Number(row.ball_in_over),
-      legal: Boolean(row.legal_ball),
-      strikerId: row.striker_id as string,
-      nonStrikerId: row.non_striker_id as string,
-      bowlerId: row.bowler_id as string,
-      end: (row.end_name as Delivery["end"]) ?? "Pavilion",
-      deliveryStyle: (row.delivery_style as Delivery["deliveryStyle"]) ?? "Other",
-      outcome: (row.outcome as Delivery["outcome"]) ?? "missed",
-      batterRuns: Number(row.batter_runs),
-      extras: {
-        wide: Number(extras.wide ?? 0),
-        noBall: Number(extras.noBall ?? 0),
-        bye: Number(extras.bye ?? 0),
-        legBye: Number(extras.legBye ?? 0),
-        penalty: Number(extras.penalty ?? 0),
-      },
-      fieldZone: (row.fielding_zone as FieldZone | null) ?? "Not recorded",
-      fielderId: (row.fielder_id as string | null) || undefined,
-      dismissal: (row.dismissal as Delivery["dismissal"] | null) || undefined,
-      note: (row.notes as string | null) || undefined,
-    };
-    deliveriesByInnings.set(inningsId, [...(deliveriesByInnings.get(inningsId) ?? []), delivery]);
-  }
-
   const liveState = (match.live_state ?? {}) as Record<string, unknown>;
   const liveSettings = (liveState["settings"] ?? {}) as Record<string, unknown>;
   const ruleSettings = {
@@ -342,22 +332,20 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
     liveSettings["ballsPerOver"] ?? ruleSettings["ballsPerOver"],
     6,
   );
-  const innings = (inningsResult.data ?? []).map<Innings>((row) => {
+  const innings = inningsRows.map<Innings>((row) => {
     const battingTeam = teams.find((team) => team.id === row.batting_team_id)!;
     const bowlingTeam = teams.find((team) => team.id === row.bowling_team_id)!;
-    const inningsDeliveries = deliveriesByInnings.get(row.id as string) ?? [];
-    const latest = inningsDeliveries.at(-1);
     return {
       id: row.id as string,
       number: Number(row.innings_number),
       battingTeamId: row.batting_team_id as string,
       bowlingTeamId: row.bowling_team_id as string,
-      strikerId: latest?.strikerId ?? battingTeam.players[0]!.id,
-      nonStrikerId: latest?.nonStrikerId ?? battingTeam.players[1]!.id,
-      bowlerId: latest?.bowlerId ?? bowlingTeam.players[0]!.id,
-      end: latest?.end ?? "Pavilion",
-      status: row.status === "completed" ? "completed" : "live",
-      deliveries: inningsDeliveries,
+      strikerId: battingTeam.players[0]!.id,
+      nonStrikerId: battingTeam.players[1]!.id,
+      bowlerId: bowlingTeam.players[0]!.id,
+      end: "Pavilion",
+      status: "live",
+      deliveries: [],
     };
   });
   if (innings.length === 0) throw new Error("The cloud match has no innings workspace.");
@@ -386,6 +374,27 @@ export async function loadCloudMatchSnapshot(matchId: string): Promise<CricketMa
     ...(cloudRain(liveState["rain"]) ? { rain: cloudRain(liveState["rain"])! } : {}),
     ...(cloudDays(liveState["days"]) ? { days: cloudDays(liveState["days"])! } : {}),
   };
+  const { data: latest, error: latestError } = await client
+    .from("matches")
+    .select("id,updated_at,status,home_team_id,away_team_id,live_state,rule_version_id")
+    .eq("id", matchId)
+    .single();
+  if (latestError) throw latestError;
+  if (
+    !latest ||
+    latest.id !== matchId ||
+    latest.updated_at !== match.updated_at ||
+    latest.status !== match.status ||
+    latest.home_team_id !== match.home_team_id ||
+    latest.away_team_id !== match.away_team_id ||
+    latest.rule_version_id !== match.rule_version_id ||
+    JSON.stringify(latest.live_state) !== JSON.stringify(match.live_state)
+  )
+    throw new ScorerRecoveryError("The match changed during setup recovery. Reopen the cloud match.");
+  const finalCount = requireDashboardCount(
+    await client.from("deliveries").select("id", { count: "exact", head: true }).eq("match_id", matchId),
+  );
+  if (finalCount !== 0) throw new ScorerRecoveryError();
   const validated = readScorerSnapshot(reconstructed, matchId);
   if (!validated) throw new Error("The cloud match contains incomplete scoring data.");
   return validated;
