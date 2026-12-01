@@ -112,15 +112,20 @@ Deno.serve(async (request) => {
         .eq("organisation_id", command.organisationId)
         .eq("match_id", command.matchId)
         .order("requested_at", { ascending: false })
-        .limit(10);
+        .order("id")
+        .limit(11);
       if (error) throw error;
       return json(
         {
-          requests: (data ?? []).map((row) => ({
+          sourceRevision: match.updated_at,
+          hasMore: (data ?? []).length > 10,
+          requests: (data ?? []).slice(0, 10).map((row) => ({
             requestId: row.id,
             task: row.task,
             status: sameScoreRevision(row.source_version, match.updated_at) ? row.status : "stale",
             requestedAt: row.requested_at,
+            sourceRevision: row.source_version,
+            humanReviewRequired: true,
             reservedMinor: row.omniqora_reserved_minor,
             currency: row.omniqora_currency,
           })),
@@ -195,6 +200,7 @@ Deno.serve(async (request) => {
           {
             requestId: local.id,
             task: local.task,
+            sourceRevision: local.source_version,
             status: "stale",
             summary: null,
             recommendations: [],
@@ -210,6 +216,7 @@ Deno.serve(async (request) => {
           {
             requestId: local.id,
             task: local.task,
+            sourceRevision: local.source_version,
             status: local.status,
             humanReviewRequired: true,
           },
@@ -230,6 +237,7 @@ Deno.serve(async (request) => {
         {
           requestId: local.id,
           task: local.task,
+          sourceRevision: local.source_version,
           ...view,
           reservedMinor: local.omniqora_reserved_minor,
           currency: local.omniqora_currency,
@@ -275,6 +283,7 @@ Deno.serve(async (request) => {
           {
             requestId: claimed.requestId,
             task: command.task,
+            sourceRevision: revision,
             status: claimed.status,
             reused: true,
             humanReviewRequired: true,
@@ -327,6 +336,7 @@ Deno.serve(async (request) => {
           {
             requestId: claimed.requestId,
             task: command.task,
+            sourceRevision: revision,
             status: "queued",
             reservedMinor: budget.reservedMinor,
             currency: budget.currency,
