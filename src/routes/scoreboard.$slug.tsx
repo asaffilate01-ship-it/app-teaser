@@ -13,7 +13,8 @@ import { chaseState } from "@/lib/match-broadcast";
 import { WinPredictor } from "@/components/scorer/WinPredictor";
 import { CommentaryFeed } from "@/components/scorer/CommentaryFeed";
 import { ReadAloud } from "@/components/scorer/ReadAloud";
-import { predictWin, type MatchConditions } from "@/lib/win-predictor";
+import type { MatchConditions } from "@/lib/win-predictor";
+import { publicWinForecast } from "@/lib/public-win-forecast";
 import type { CommentaryLine } from "@/lib/commentary";
 import { rainMethodShort, type RainMethod } from "@/lib/rain-rules";
 
@@ -217,22 +218,12 @@ function ScopedScoreboard({ slug }: { slug: string }) {
             : (tossLine ?? state.message ?? `${batting.name} batting`);
   const recent = state.recent ?? [];
   const commentary = state.commentary ?? null;
-  const prediction =
-    state.result || !isLive
-      ? null
-      : predictWin({
-          oversPerInnings: oversLimit,
-          inningsPerSide: state.settings?.inningsPerSide ?? 1,
-          ballsPerOver,
-          inningsNumber: state.inningsNumber ?? (state.target ? 2 : 1),
-          runs,
-          wickets,
-          legalBalls,
-          target: state.target ?? null,
-          maxWickets: state.maxWickets ?? 10,
-          battingIsHome: state.battingIsHome ?? batting.id === scoreboard.homeTeam.id,
-          conditions: state.conditions ?? undefined,
-        });
+  const { prediction, reason: forecastReason } = publicWinForecast(
+    state,
+    scoreboard.status,
+    scoreboard.homeTeam.id,
+    scoreboard.awayTeam.id,
+  );
   const homeBatting = batting.id === scoreboard.homeTeam.id;
   const homeWin = prediction ? (homeBatting ? prediction.battingWin : prediction.bowlingWin) : null;
   const updated = new Date(scoreboard.updatedAt).toLocaleTimeString([], {
@@ -331,6 +322,7 @@ function ScopedScoreboard({ slug }: { slug: string }) {
                 firstWin={homeWin}
                 prediction={prediction}
                 battingName={batting.name}
+                unavailableReason={forecastReason}
               />
             </div>
 
