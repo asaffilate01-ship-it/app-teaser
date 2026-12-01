@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { LoaderCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { buildCricketPreview } from "@/lib/cricket-insights";
 import { assessCricketAIRequest, assessIntelligenceHistory } from "@/lib/ai-readiness";
@@ -115,7 +115,7 @@ function ScopedIntelligencePanel({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const reloadHistory = async () => {
+  const reloadHistory = useCallback(async () => {
     if (!matchId || !mayRequest || historyLock.current) return;
     historyLock.current = true;
     const request = ++historyGeneration.current;
@@ -145,7 +145,7 @@ function ScopedIntelligencePanel({
         setLoading(false);
       }
     }
-  };
+  }, [organisationId, matchId, mayRequest]);
 
   useEffect(() => {
     void reloadHistory();
@@ -153,9 +153,7 @@ function ScopedIntelligencePanel({
       historyGeneration.current += 1;
       historyLock.current = false;
     };
-    // The keyed panel remounts for a different club, role or match.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [organisationId, matchId, mayRequest]);
+  }, [reloadHistory]);
 
   const verify = async () => {
     if (!matchId || !mayRequest || checking || busy || verifyLock.current) return;
