@@ -9,6 +9,7 @@ import {
   findPlayer,
   findTeam,
   inningsOversLimit,
+  inningsWicketLimit,
   isSuperOver,
   liveParScore,
   matchResult,
@@ -268,7 +269,13 @@ export function publicLiveState(
     partnership: publicPartnership(innings),
     // Win predictor inputs: conditions and match shape only, nothing personal.
     inningsNumber: match.innings.length,
-    maxWickets: Math.min(10, Math.max(1, (batting?.players.length ?? 11) - 1)),
+    maxWickets: inningsWicketLimit(match, innings),
+    winModelEligible:
+      match.settings.inningsPerSide === 1 &&
+      !match.settings.rules?.pairs &&
+      !isSuperOver(innings) &&
+      match.teams[0].players.length === match.teams[1].players.length &&
+      inningsWicketLimit(match, innings) <= 10,
     battingIsHome: innings.battingTeamId === match.teams[0].id,
     conditions: match.conditions ?? null,
     // Ball-by-ball text only when the scorer switches it on; built without a name resolver, so roles only.
