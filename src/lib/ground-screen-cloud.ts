@@ -2,6 +2,14 @@ import { getCloudClient } from "@/lib/cloud";
 import { loadCameraRoomReview, loadClipOffsets } from "@/lib/camera-review-cloud";
 import type { CameraClip } from "@/lib/camera-review";
 import {
+  groundReplayConfirmed,
+  groundSettingsMatch,
+  readRecordedGroundControl,
+  readReplayCandidates,
+  type RecordedGroundControl,
+  type ReplayCandidateRecord,
+} from "./ground-control-receipts";
+import {
   readGroundSettings,
   type GroundScreenSettings,
   type PublicBoardInput,
@@ -29,12 +37,9 @@ export async function fetchGroundNames(slug: string): Promise<Record<string, str
   return data as Record<string, string>;
 }
 
-export interface GroundControlRow extends GroundScreenSettings {
-  replayDeliveryId: string | null;
-  replayRequestedAt: string | null;
-}
+export type GroundControlRow = RecordedGroundControl;
 
-/** Saved settings plus the latest replay request (club members and people on the match only). */
+/** A failed read is not equivalent to an unconfigured screen. */
 export async function loadGroundControl(matchId: string): Promise<GroundControlRow | null> {
   const { data, error } = await getCloudClient()
     .from("ground_screens")
@@ -43,19 +48,14 @@ export async function loadGroundControl(matchId: string): Promise<GroundControlR
     )
     .eq("match_id", matchId)
     .maybeSingle();
-  if (error || !data) return null;
-  const row = data as Record<string, unknown>;
-  return {
-    ...readGroundSettings(row),
-    replayDeliveryId: (row["replay_delivery_id"] as string | null) ?? null,
-    replayRequestedAt: (row["replay_requested_at"] as string | null) ?? null,
-  };
+  if (error) throw error;
+  return data === null ? null : readRecordedGroundControl(data);
 }
 
 export async function saveGroundScreen(
   matchId: string,
   settings: GroundScreenSettings,
-): Promise<void> {
+): Promise<GroundControlRow> {
   const { error } = await getCloudClient().rpc("set_ground_screen", {
     p_match_id: matchId,
     p_mode: settings.mode,
@@ -66,17 +66,13 @@ export async function saveGroundScreen(
     p_show_names: settings.showNames,
   });
   if (error) throw error;
+  const confirmed = await loadGroundControl(matchId);
+  if (!confirmed || !groundSettingsMatch(confirmed, settings))
+    throw new Error("Screen settings could not be confirmed. Refresh the recorded configuration.");
+  return confirmed;
 }
 
-export interface ReplayCandidate {
-  id: string;
-  sequence: number;
-  over_number: number;
-  ball_in_over: number;
-  occurred_at: string;
-  wicket: boolean;
-  batter_runs: number;
-}
+export type ReplayCandidate = ReplayCandidateRecord;
 
 /** Recent wickets and boundaries whose batter and bowler both allow public highlights. */
 export async function loadReplayCandidates(matchId: string): Promise<ReplayCandidate[]> {
@@ -84,15 +80,25 @@ export async function loadReplayCandidates(matchId: string): Promise<ReplayCandi
     p_match_id: matchId,
   });
   if (error) throw error;
-  return (data ?? []) as ReplayCandidate[];
+  return readReplayCandidates(data);
 }
 
-export async function requestGroundReplay(matchId: string, deliveryId: string): Promise<void> {
+export async function requestGroundReplay(
+  matchId: string,
+  deliveryId: string,
+): Promise<GroundControlRow> {
+  const before = await loadGroundControl(matchId);
+  if (!before || before.replays === "off")
+    throw new Error("Confirm that replay controls are enabled before requesting a replay.");
   const { error } = await getCloudClient().rpc("request_ground_replay", {
     p_match_id: matchId,
     p_delivery_id: deliveryId,
   });
   if (error) throw error;
+  const confirmed = await loadGroundControl(matchId);
+  if (!confirmed || !groundReplayConfirmed(before, confirmed, deliveryId))
+    throw new Error("Replay request could not be confirmed. Refresh before trying again.");
+  return confirmed;
 }
 
 export interface MatchReplayFootage {
