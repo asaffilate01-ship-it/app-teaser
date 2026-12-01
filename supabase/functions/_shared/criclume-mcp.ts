@@ -4,6 +4,8 @@ export async function handleCricketMcp(
   input: unknown,
   read: (tool: string, org: string, match: string) => Promise<unknown>,
 ) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
   const r = input as {
     jsonrpc?: unknown;
     id?: unknown;
@@ -12,7 +14,14 @@ export async function handleCricketMcp(
   };
   if (!r || r.jsonrpc !== "2.0" || typeof r.method !== "string")
     return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
-  const id = typeof r.id === "number" || typeof r.id === "string" ? r.id : null;
+  const idValid =
+    (typeof r.id === "string" && r.id.length <= 128) ||
+    (typeof r.id === "number" && Number.isSafeInteger(r.id));
+  if (r.id !== undefined && !idValid)
+    return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request ID" } };
+  const id = idValid ? r.id : null;
+  // Notifications cannot request evidence. Do not perform a tool read without a request ID.
+  if (r.id === undefined) return null;
   const result = (v: unknown) => ({ jsonrpc: "2.0", id, result: v });
   if (r.method === "initialize")
     return result({
@@ -20,7 +29,8 @@ export async function handleCricketMcp(
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "criclume-evidence", version: "1.0.0" },
     });
-  if (r.method === "notifications/initialized") return null;
+  if (r.method === "notifications/initialized")
+    return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid notification" } };
   if (r.method === "ping") return result({});
   if (r.method === "tools/list")
     return result({
@@ -55,6 +65,8 @@ export async function handleCricketMcp(
     typeof tool !== "string" ||
     !cricketTools.some((t) => t === tool) ||
     !a ||
+    typeof a !== "object" ||
+    Array.isArray(a) ||
     Object.keys(a).some((k) => !["organisationId", "matchId"].includes(k)) ||
     !isUuid(a.organisationId) ||
     !isUuid(a.matchId)
