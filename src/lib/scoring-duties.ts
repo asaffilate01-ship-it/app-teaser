@@ -138,6 +138,7 @@ function readTag(value: unknown): DeliveryTag | null {
     const id = raw[key];
     if (id === undefined) continue;
     if (id !== null && typeof id !== "string") return null;
+    if (typeof id === "string" && id.length > 0 && !id.trim()) return null;
     tag[key] = id || null;
   }
   if (raw["deliveryStyle"] !== undefined) {
@@ -163,13 +164,13 @@ export function readPatchEvent(event: {
   )
     return null;
   const inningsId = event.payload["inningsId"];
-  if (typeof inningsId !== "string" || !inningsId) return null;
+  if (typeof inningsId !== "string" || !inningsId.trim()) return null;
   const occurredAt = event.occurredAt ?? new Date(0).toISOString();
   if (!Number.isFinite(Date.parse(occurredAt))) return null;
   if (event.eventType === "delivery.tagged") {
     const deliveryId = event.payload["deliveryId"];
     const tag = readTag(event.payload["tag"]);
-    if (typeof deliveryId !== "string" || !deliveryId || !tag) return null;
+    if (typeof deliveryId !== "string" || !deliveryId.trim() || !tag) return null;
     return {
       kind: "delivery.tagged",
       sequence: event.sequence,
@@ -182,7 +183,7 @@ export function readPatchEvent(event: {
   if (event.eventType === "bowling.updated") {
     const bowlerId = event.payload["bowlerId"];
     const end = event.payload["end"];
-    if (typeof bowlerId !== "string" || !bowlerId) return null;
+    if (typeof bowlerId !== "string" || !bowlerId.trim()) return null;
     if (end !== undefined && end !== "Pavilion" && end !== "Far") return null;
     return {
       kind: "bowling.updated",
@@ -255,7 +256,12 @@ export function applyBowlingUpdate(
   const fielding = match.teams.find((team) => team.id === innings.bowlingTeamId);
   if (!fielding?.players.some((player) => player.id === bowlerId)) return match;
   const last = innings.deliveries.at(-1);
-  if (last && Date.parse(last.recordedAt) > Date.parse(occurredAt)) return match;
+  const updateTime = Date.parse(occurredAt);
+  if (!Number.isFinite(updateTime)) return match;
+  if (last) {
+    const lastTime = Date.parse(last.recordedAt);
+    if (!Number.isFinite(lastTime) || lastTime > updateTime) return match;
+  }
   if (innings.bowlerId === bowlerId && (!end || innings.end === end)) return match;
   const allInnings = match.innings.slice();
   allInnings[index] = { ...innings, bowlerId, ...(end ? { end } : {}) };
