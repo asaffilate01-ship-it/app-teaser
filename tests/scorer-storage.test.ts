@@ -356,3 +356,30 @@ test("known player substitution and handedness metadata must use valid values", 
   assert.deepEqual(readScorerSnapshot(valid, valid.id), valid);
   assert.deepEqual(parseScorerBackup(JSON.stringify(valid)), [valid]);
 });
+
+test("snapshot recovery rejects legal-ball flags inconsistent with extras", () => {
+  const original = fixture();
+  const innings = currentInnings(original);
+  const scored = recordDelivery(original, {
+    strikerId: innings.strikerId,
+    nonStrikerId: innings.nonStrikerId,
+    bowlerId: innings.bowlerId,
+    end: innings.end,
+    deliveryStyle: "Fast",
+    outcome: "hit",
+    batterRuns: 4,
+  });
+  assert.deepEqual(readScorerSnapshot(scored, scored.id), scored);
+  for (const extra of ["wide", "noBall"] as const) {
+    const corrupted = structuredClone(scored);
+    const ball = currentInnings(corrupted).deliveries[0]!;
+    ball.extras[extra] = 1;
+    assert.equal(readScorerSnapshot(corrupted, scored.id), null);
+    assert.throws(() => parseScorerBackup(JSON.stringify(corrupted)), /incomplete or unsupported/);
+    ball.legal = false;
+    assert.deepEqual(readScorerSnapshot(corrupted, scored.id), corrupted);
+  }
+  const corrupted = structuredClone(scored);
+  currentInnings(corrupted).deliveries[0]!.legal = false;
+  assert.equal(readScorerSnapshot(corrupted, scored.id), null);
+});
