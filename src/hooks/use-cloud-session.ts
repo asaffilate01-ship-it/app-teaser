@@ -37,6 +37,7 @@ export function useCloudSession() {
       unsubscribe = () => data.subscription.unsubscribe();
     } catch {
       observer.dispose();
+      if (observerRef.current === observer) observerRef.current = null;
       setSession(null);
       setError("Could not monitor the cloud session. Refresh to try again.");
       setLoading(false);
