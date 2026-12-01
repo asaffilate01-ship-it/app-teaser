@@ -287,12 +287,14 @@ export interface ManhattanOver {
 export function manhattan(inningsBalls: InsightBall[][], ballsPerOver = 6): ManhattanOver[] {
   const series = inningsBalls.map((balls) => overProgression(balls, ballsPerOver));
   const lastOver = Math.max(0, ...series.map((points) => points.at(-1)?.over ?? 0));
+  // Index each innings once instead of rescanning its overs for every chart column.
+  const byInnings = series.map((points) => new Map(points.map((point) => [point.over, point])));
   return Array.from({ length: lastOver }, (_, index) => {
     const over = index + 1;
     return {
       over,
-      innings: series.map((points) => {
-        const point = points.find((item) => item.over === over);
+      innings: byInnings.map((points) => {
+        const point = points.get(over);
         return point ? { runs: point.runs, wickets: point.wickets } : null;
       }),
     };
