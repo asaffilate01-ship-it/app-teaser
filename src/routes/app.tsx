@@ -126,6 +126,7 @@ import {
   reviewRemoteScorerSnapshot,
 } from "@/lib/scorer-reconciliation";
 import { describeScorerSyncRecovery } from "@/lib/scorer-sync-status";
+import { scorerRecoveryConflict } from "@/lib/cloud-scorer-recovery";
 import { syncChipLabel } from "@/lib/sync-retry";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { ClubNameChip } from "@/components/devices/ClubNameChip";
@@ -349,6 +350,7 @@ export function CricketApp() {
       })
       .catch((reason: unknown) => {
         if (local) {
+          setBootstrapConflict(scorerRecoveryConflict(reason, navigator.onLine));
           setSelectedId(local.id);
           setScreen("match");
           setCloudBootstrap({ status: "ready" });
