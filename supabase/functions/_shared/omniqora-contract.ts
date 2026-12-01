@@ -255,11 +255,15 @@ export function safeRunView(value: unknown): OmniqoraRunView {
       raw.status,
     )
       ? raw.status
-      : "queued";
+      : null;
+  if (status === null) throw new Error("Invalid upstream run state.");
   const summaryValue = result.summary ?? result.answer ?? result.text ?? null;
-  const summary = typeof summaryValue === "string" ? summaryValue.slice(0, 6000) : null;
+  const summary =
+    status === "completed" && typeof summaryValue === "string"
+      ? summaryValue.slice(0, 6000)
+      : null;
   const suggestions = result.recommendations ?? result.suggestions ?? result.findings ?? [];
-  const recommendations = Array.isArray(suggestions)
+  const recommendations = status === "completed" && Array.isArray(suggestions)
     ? suggestions
         .slice(0, 8)
         .map((item) => {
