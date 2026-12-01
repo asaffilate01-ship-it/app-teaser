@@ -4,10 +4,20 @@ import { readPayoutEstimates } from "@/lib/payout-estimates";
 import { readStaffPlanRows } from "./staff-organisation-control";
 import { collectVerifiedDashboardPages } from "./dashboard-load";
 import { campaignPlayBucket, campaignPlayTotals } from "./campaign-play-report";
+import { campaignActivationError, campaignDraftError } from "./campaign-readiness";
+import { clubPromoMediaKinds } from "./club-promo-admin";
+import {
+  campaignCleanupPaths,
+  campaignFields,
+  confirmedCampaignWrite,
+  confirmedCreativeWrite,
+  creativeUploadProblem,
+} from "./staff-campaign-writes";
 
 /** Data for CricLume's ads desk. Every read and write is limited to CricLume staff by the database. */
 export interface PromoCampaign {
   id: string;
+  updated_at?: string;
   advertiser: string;
   name: string;
   status: "draft" | "live" | "paused" | "ended";
@@ -34,7 +44,7 @@ export interface PromoCreative {
   active: boolean;
 }
 
-export type CampaignDraft = Omit<PromoCampaign, "id">;
+export type CampaignDraft = Omit<PromoCampaign, "id" | "updated_at">;
 
 export async function isPromoStaff(userId: string): Promise<boolean> {
   const { data, error } = await getCloudClient().rpc("has_role", {
@@ -102,96 +112,216 @@ export async function loadDesk(): Promise<{
   return { campaigns, creatives, plays };
 }
 
-export async function saveCampaign(id: string | null, draft: CampaignDraft): Promise<string> {
+function campaignVersion(campaign: PromoCampaign): string {
+  if (!campaign.updated_at) throw new Error("Refresh the campaign to obtain its current revision.");
+  return campaign.updated_at;
+}
+
+async function verifyActivation(campaign: PromoCampaign) {
+  if (campaign.status !== "live") return;
   const client = getCloudClient();
-  const row = { ...draft, updated_at: new Date().toISOString() };
-  if (id) {
-    const { error } = await client.from("promo_campaigns").update(row).eq("id", id);
+  const rows = await collectVerifiedDashboardPages((from, to) =>
+    client
+      .from("promo_creatives")
+      .select("*", { count: "exact" })
+      .eq("campaign_id", campaign.id)
+      .order("id")
+      .range(from, to),
+  );
+  const problem = campaignActivationError(
+    campaign,
+    rows as PromoCreative[],
+    new Date().toISOString().slice(0, 10),
+  );
+  if (problem) throw new Error(problem);
+}
+
+export async function saveCampaign(
+  existing: PromoCampaign | null,
+  draft: CampaignDraft,
+  createId: string | null,
+): Promise<string> {
+  const client = getCloudClient();
+  const fields = campaignFields(draft);
+  const problem = campaignDraftError(fields);
+  if (problem) throw new Error(problem);
+  const id = existing?.id ?? createId;
+  if (!id) throw new Error("Reopen the campaign form before saving.");
+  if (existing ? fields.status !== existing.status : fields.status !== "draft")
+    throw new Error("Use the campaign status controls to change activation.");
+  await verifyActivation({ ...fields, id });
+  const row = { ...fields, updated_at: new Date().toISOString() };
+  if (existing) {
+    const { data, error } = await client
+      .from("promo_campaigns")
+      .update(row)
+      .eq("id", id)
+      .eq("updated_at", campaignVersion(existing))
+      .eq("status", existing.status)
+      .select("*")
+      .maybeSingle();
     if (error) throw error;
+    if (!confirmedCampaignWrite(data, id, fields))
+      throw new Error("Campaign change not confirmed. Refresh and reopen the current record.");
     return id;
   }
-  const { data, error } = await client.from("promo_campaigns").insert(row).select("id").single();
-  if (error) throw error;
-  return data.id;
+  const result = await client
+    .from("promo_campaigns")
+    .insert({ ...row, id })
+    .select("*")
+    .maybeSingle();
+  if (!result.error && confirmedCampaignWrite(result.data, id, fields)) return id;
+  // A retry in the same form must not create another campaign after an ambiguous response.
+  const previous = await client.from("promo_campaigns").select("*").eq("id", id).maybeSingle();
+  if (!previous.error && confirmedCampaignWrite(previous.data, id, fields)) return id;
+  throw new Error("Campaign creation not confirmed. Review the register before starting another.");
 }
 
 export async function setCampaignStatus(
-  id: string,
+  campaign: PromoCampaign,
   status: PromoCampaign["status"],
 ): Promise<void> {
-  const { error } = await getCloudClient()
+  await verifyActivation({ ...campaign, status });
+  const { data, error } = await getCloudClient()
     .from("promo_campaigns")
     .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", campaign.id)
+    .eq("updated_at", campaignVersion(campaign))
+    .eq("status", campaign.status)
+    .select("id,status")
+    .maybeSingle();
   if (error) throw error;
+  if (data?.id !== campaign.id || data.status !== status)
+    throw new Error("Campaign status not confirmed. Refresh the current record.");
 }
 
-export async function deleteCampaign(id: string, paths: string[]): Promise<void> {
+/** Only remove known, scoped files after the row mutation is confirmed and no reference is visible. */
+async function cleanupCreativeMedia(campaignId: string, paths: string[]): Promise<void> {
   const client = getCloudClient();
-  const { error } = await client.from("promo_campaigns").delete().eq("id", id);
-  if (error) throw error;
-  if (paths.length) await client.storage.from("promo-media").remove(paths);
+  const safe = campaignCleanupPaths(campaignId, paths);
+  let pending = safe.length !== new Set(paths).size || safe.length > 100;
+  for (const path of safe.slice(0, 100)) {
+    try {
+      const remaining = await client
+        .from("promo_creatives")
+        .select("id", { count: "exact", head: true })
+        .eq("media_path", path);
+      if (remaining.error || remaining.count !== 0) {
+        pending = true;
+        continue;
+      }
+      const removed = await client.storage.from("promo-media").remove([path]);
+      if (removed.error || removed.data?.length !== 1) pending = true;
+    } catch {
+      pending = true;
+    }
+  }
+  if (pending)
+    throw new Error("Record removed; some media cleanup could not be verified. Review storage.");
 }
 
-const allowedTypes: Record<string, "image" | "video"> = {
-  "image/png": "image",
-  "image/jpeg": "image",
-  "image/gif": "image",
-  "image/webp": "image",
-  "video/mp4": "video",
-};
+export async function deleteCampaign(campaign: PromoCampaign, paths: string[]): Promise<void> {
+  const client = getCloudClient();
+  const { data, error } = await client
+    .from("promo_campaigns")
+    .delete()
+    .eq("id", campaign.id)
+    .eq("updated_at", campaignVersion(campaign))
+    .eq("status", campaign.status)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  if (data?.id !== campaign.id)
+    throw new Error("Campaign deletion not confirmed. No media cleanup was attempted.");
+  await cleanupCreativeMedia(campaign.id, paths);
+}
 
-/** Upload an image, GIF or MP4 for one banner of a campaign. */
+/** Upload validated artwork; preserve the object on an ambiguous insert response. */
 export async function uploadCreative(
   campaignId: string,
   slot: PromoSlot,
   file: File,
   options: { durationSeconds: number; altText: string },
 ): Promise<void> {
-  const kind = allowedTypes[file.type];
-  if (!kind) throw new Error("Use a PNG, JPG, GIF, WebP image or an MP4 video.");
-  if (file.size > 50 * 1024 * 1024) throw new Error("Files can be up to 50 MB.");
+  const problem = creativeUploadProblem(slot, file, options);
+  if (problem) throw new Error(problem);
+  const kind = clubPromoMediaKinds[file.type];
+  if (!kind) throw new Error("Unsupported media type.");
   const client = getCloudClient();
-  const extension = (file.name.split(".").pop() ?? (kind === "video" ? "mp4" : "png"))
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  const path = `${campaignId}/${slot}-${crypto.randomUUID().slice(0, 8)}.${extension || "bin"}`;
+  const id = crypto.randomUUID();
+  const extension =
+    (file.name.split(".").pop() ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") ||
+    (kind === "video" ? "mp4" : "png");
+  const path = `${campaignId}/${slot}-${id}.${extension}`;
   const upload = await client.storage
     .from("promo-media")
     .upload(path, file, { contentType: file.type, upsert: false });
   if (upload.error) throw upload.error;
-  const { error } = await client.from("promo_creatives").insert({
-    campaign_id: campaignId,
-    slot,
-    media_path: path,
-    media_kind: kind,
-    duration_seconds: Math.max(3, Math.min(60, Math.round(options.durationSeconds))),
-    alt_text: options.altText.slice(0, 200),
-  });
-  if (error) {
-    await client.storage.from("promo-media").remove([path]);
-    throw error;
-  }
+  const expected = { id, campaign_id: campaignId, media_path: path, active: true };
+  const { data, error } = await client
+    .from("promo_creatives")
+    .insert({
+      ...expected,
+      slot,
+      media_kind: kind,
+      duration_seconds: options.durationSeconds,
+      alt_text: options.altText.trim(),
+    })
+    .select("id,campaign_id,media_path,active")
+    .maybeSingle();
+  if (error || !confirmedCreativeWrite(data, expected))
+    throw new Error("Media uploaded; banner creation not confirmed. Check the refreshed register.");
 }
 
-export async function setCreativeActive(id: string, active: boolean): Promise<void> {
-  const { error } = await getCloudClient().from("promo_creatives").update({ active }).eq("id", id);
+export async function setCreativeActive(creative: PromoCreative, active: boolean): Promise<void> {
+  const { data, error } = await getCloudClient()
+    .from("promo_creatives")
+    .update({ active })
+    .eq("id", creative.id)
+    .eq("campaign_id", creative.campaign_id)
+    .eq("media_path", creative.media_path)
+    .eq("active", creative.active)
+    .select("id,campaign_id,media_path,active")
+    .maybeSingle();
   if (error) throw error;
+  if (!confirmedCreativeWrite(data, { ...creative, active }))
+    throw new Error("Banner status not confirmed. Refresh the current record.");
 }
 
 export async function deleteCreative(creative: PromoCreative): Promise<void> {
   const client = getCloudClient();
-  const { error } = await client.from("promo_creatives").delete().eq("id", creative.id);
+  const { data, error } = await client
+    .from("promo_creatives")
+    .delete()
+    .eq("id", creative.id)
+    .eq("campaign_id", creative.campaign_id)
+    .eq("media_path", creative.media_path)
+    .eq("active", creative.active)
+    .select("id,campaign_id,media_path,active")
+    .maybeSingle();
   if (error) throw error;
-  await client.storage.from("promo-media").remove([creative.media_path]);
+  if (!confirmedCreativeWrite(data, creative))
+    throw new Error("Banner deletion not confirmed. No media cleanup was attempted.");
+  await cleanupCreativeMedia(creative.campaign_id, [creative.media_path]);
 }
 
 export async function previewLinks(paths: string[]): Promise<Record<string, string>> {
-  if (paths.length === 0) return {};
-  const { data } = await getCloudClient().storage.from("promo-media").createSignedUrls(paths, 3600);
-  const out: Record<string, string> = {};
-  for (const row of data ?? []) if (row.path && row.signedUrl) out[row.path] = row.signedUrl;
-  return out;
+  const unique = [...new Set(paths)];
+  const links: Record<string, string> = {};
+  for (let offset = 0; offset < unique.length; offset += 80) {
+    try {
+      const { data, error } = await getCloudClient()
+        .storage.from("promo-media")
+        .createSignedUrls(unique.slice(offset, offset + 80), 3600);
+      if (error) continue;
+      for (const row of data ?? []) {
+        if (row.path && row.signedUrl) links[row.path] = row.signedUrl;
+      }
+    } catch {
+      // A preview failure is not a missing campaign or a reason to invent a media URL.
+    }
+  }
+  return links;
 }
 
 export interface PayoutRow {
