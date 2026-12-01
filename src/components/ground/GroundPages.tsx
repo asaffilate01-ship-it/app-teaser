@@ -1,6 +1,6 @@
 import type { GroundBoard, GroundPageId } from "@/lib/ground-board";
 import { wormLine } from "@/lib/ground-board";
-import { predictWin, type MatchConditions } from "@/lib/win-predictor";
+import { scoreChartRange } from "@/lib/score-chart-range";
 
 /** One widescreen (16:9) page of the ground screen. Sizes use the stage's container units so it stays sharp at HD or 4K. */
 export function GroundPage({
@@ -191,7 +191,7 @@ function BowlingPage({ board }: { board: GroundBoard }) {
 const W = 1600;
 const H = 620;
 const PAD = { left: 90, right: 30, top: 30, bottom: 70 };
-const tickStep = (overs: number) => (overs > 25 ? 5 : overs > 12 ? 2 : 1);
+const tickStep = (overs: number) => Math.max(1, Math.ceil(overs / 12));
 
 function Legend({ board }: { board: GroundBoard }) {
   return (
@@ -216,13 +216,15 @@ function ManhattanPage({ board }: { board: GroundBoard }) {
   const overs = Math.max(
     1,
     ...innings.map((item) => item.overs.length),
-    board.feed.oversLimit ?? 0,
+    Math.ceil(board.feed.oversLimit ?? 0),
   );
-  const top = Math.max(6, ...innings.flatMap((item) => item.overs.map(([runs]) => runs)));
-  const scaleMax = Math.ceil(top / 4) * 4;
+  const { lower, upper, ticks } = scoreChartRange(
+    innings.flatMap((item) => item.overs.map(([runs]) => runs)),
+  );
   const slot = (W - PAD.left - PAD.right) / overs;
   const bar = (slot * 0.8) / Math.max(1, innings.length);
-  const y = (runs: number) => H - PAD.bottom - (runs / scaleMax) * (H - PAD.top - PAD.bottom);
+  const y = (runs: number) =>
+    H - PAD.bottom - ((runs - lower) / (upper - lower)) * (H - PAD.top - PAD.bottom);
   return (
     <div className="gs-chart-page">
       <svg
@@ -231,14 +233,14 @@ function ManhattanPage({ board }: { board: GroundBoard }) {
         role="img"
         aria-label="Runs per over for each innings"
       >
-        {Array.from({ length: 5 }, (_, i) => (scaleMax / 4) * i).map((value) => (
+        {ticks.map((value) => (
           <g key={value}>
             <line
               x1={PAD.left}
               x2={W - PAD.right}
               y1={y(value)}
               y2={y(value)}
-              className="gs-grid"
+              className={value === 0 ? "gs-grid gs-zero" : "gs-grid"}
             />
             <text x={PAD.left - 16} y={y(value) + 10} className="gs-axis" textAnchor="end">
               {value}
@@ -252,21 +254,32 @@ function ManhattanPage({ board }: { board: GroundBoard }) {
               <g key={`${inningsIndex}-${over}`}>
                 <rect
                   x={x}
-                  y={y(runs)}
-                  width={Math.max(2, bar - 3)}
-                  height={Math.max(0, H - PAD.bottom - y(runs))}
+                  y={Math.min(y(0), y(runs))}
+                  width={Math.max(0.5, bar - 3)}
+                  height={Math.abs(y(0) - y(runs))}
                   className={`gs-bar gs-bar-${inningsIndex % 2}`}
                   rx={3}
                 />
-                {Array.from({ length: wickets }, (_, w) => (
-                  <circle
-                    key={w}
-                    cx={x + (bar - 3) / 2}
-                    cy={y(runs) - 16 - w * 26}
-                    r={10}
-                    className="gs-wicket"
-                  />
-                ))}
+                {wickets > 0 && (
+                  <g>
+                    <circle
+                      cx={x + Math.max(0.5, bar - 3) / 2}
+                      cy={Math.max(PAD.top + 10, y(Math.max(0, runs)) - 16)}
+                      r={10}
+                      className="gs-wicket"
+                    />
+                    {wickets > 1 && (
+                      <text
+                        x={x + Math.max(0.5, bar - 3) / 2}
+                        y={Math.max(PAD.top + 10, y(Math.max(0, runs)) - 16) - 14}
+                        className="gs-axis"
+                        textAnchor="middle"
+                      >
+                        {wickets}
+                      </text>
+                    )}
+                  </g>
+                )}
               </g>
             );
           }),
@@ -296,12 +309,12 @@ function WormPage({ board }: { board: GroundBoard }) {
   const overs = Math.max(
     1,
     ...innings.map((item) => item.overs.length),
-    board.feed.oversLimit ?? 0,
+    Math.ceil(board.feed.oversLimit ?? 0),
   );
-  const top = Math.max(20, board.feed.target ?? 0, ...lines.flat());
-  const scaleMax = Math.ceil(top / 20) * 20;
+  const { lower, upper, ticks } = scoreChartRange([board.feed.target ?? 0, ...lines.flat()], 20);
   const x = (over: number) => PAD.left + (over / overs) * (W - PAD.left - PAD.right);
-  const y = (runs: number) => H - PAD.bottom - (runs / scaleMax) * (H - PAD.top - PAD.bottom);
+  const y = (runs: number) =>
+    H - PAD.bottom - ((runs - lower) / (upper - lower)) * (H - PAD.top - PAD.bottom);
   return (
     <div className="gs-chart-page">
       <svg
@@ -310,14 +323,14 @@ function WormPage({ board }: { board: GroundBoard }) {
         role="img"
         aria-label="Running total by over for each innings"
       >
-        {Array.from({ length: 5 }, (_, i) => (scaleMax / 4) * i).map((value) => (
+        {ticks.map((value) => (
           <g key={value}>
             <line
               x1={PAD.left}
               x2={W - PAD.right}
               y1={y(value)}
               y2={y(value)}
-              className="gs-grid"
+              className={value === 0 ? "gs-grid gs-zero" : "gs-grid"}
             />
             <text x={PAD.left - 16} y={y(value) + 10} className="gs-axis" textAnchor="end">
               {value}
@@ -383,28 +396,21 @@ function WormPage({ board }: { board: GroundBoard }) {
 
 function ChasePage({ board, state }: { board: GroundBoard; state: Record<string, unknown> }) {
   const { feed } = board;
-  const settings = (state["settings"] ?? {}) as Record<string, unknown>;
-  const numberOr = (value: unknown, fallback: number) =>
-    typeof value === "number" && Number.isFinite(value) ? value : fallback;
-  const bpo = numberOr(settings["ballsPerOver"], 6);
-  const maxWickets = numberOr(state["maxWickets"], 10);
-  const parts = /^(\d+)\.(\d+)$/.exec(feed.overs);
-  const legal = parts ? Number(parts[1]) * bpo + Number(parts[2]) : 0;
-  const prediction = predictWin({
-    oversPerInnings: feed.oversLimit,
-    inningsPerSide: numberOr(settings["inningsPerSide"], 1),
-    ballsPerOver: bpo,
-    inningsNumber: numberOr(state["inningsNumber"], 2),
-    runs: feed.runs,
-    wickets: feed.wickets,
-    legalBalls: legal,
-    target: feed.target,
-    maxWickets,
-    battingIsHome: state["battingIsHome"] === true,
-    conditions: (state["conditions"] as MatchConditions | null) ?? undefined,
-  });
-  const need = feed.runsNeeded ?? 0;
+  const prediction = board.forecast.prediction;
+  const maxWickets = state["maxWickets"];
+  const wicketsLeft =
+    state["winModelEligible"] === true &&
+    typeof maxWickets === "number" &&
+    Number.isSafeInteger(maxWickets) &&
+    maxWickets >= feed.wickets &&
+    maxWickets <= 10
+      ? maxWickets - feed.wickets
+      : null;
+  const need = feed.runsNeeded;
   const rateMax = Math.max(12, feed.runRate ?? 0, feed.requiredRate ?? 0);
+  const rateMin = Math.min(0, feed.runRate ?? 0);
+  const rateSpan = rateMax - rateMin;
+  const ratePosition = (value: number) => ((value - rateMin) / rateSpan) * 100;
   const rates: Array<[string, number | null, string]> = [
     ["Current rate", feed.runRate, "gs-rate-now"],
     ["Required rate", feed.requiredRate, "gs-rate-need"],
@@ -412,7 +418,9 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
   return (
     <div className="gs-chase">
       <p className="gs-chase-need">
-        {need > 0 ? (
+        {need === null ? (
+          <>Chase figures are unavailable for the current recorded score.</>
+        ) : need > 0 ? (
           <>
             {feed.battingTeam} need <strong>{need}</strong> {need === 1 ? "run" : "runs"}
             {feed.ballsLeft != null && (
@@ -439,7 +447,7 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
         </div>
         <div>
           <span>Wickets left</span>
-          <strong>{Math.max(0, maxWickets - feed.wickets)}</strong>
+          <strong>{wicketsLeft ?? "–"}</strong>
         </div>
         {feed.par != null && (
           <div>
@@ -455,28 +463,37 @@ function ChasePage({ board, state }: { board: GroundBoard; state: Record<string,
             <div className="gs-rate-track">
               <div
                 className={`gs-rate-fill ${tone}`}
-                style={{ width: `${Math.min(100, ((value ?? 0) / rateMax) * 100)}%` }}
+                style={{
+                  marginLeft: `${Math.min(ratePosition(0), ratePosition(value ?? 0))}%`,
+                  width: `${Math.abs(ratePosition(value ?? 0) - ratePosition(0))}%`,
+                }}
               />
             </div>
             <strong>{value != null ? value.toFixed(2) : "–"}</strong>
           </div>
         ))}
       </div>
-      {prediction && (
+      {prediction ? (
         <div className="gs-win">
           <span>Win chance</span>
-          <div className="gs-win-bar">
+          <div
+            className="gs-win-bar"
+            role="img"
+            aria-label={`${feed.battingTeam} ${prediction.battingWin}%, ${feed.bowlingTeam} ${prediction.bowlingWin}%`}
+          >
             <div
               className="gs-win-bat"
-              style={{ width: `${Math.max(8, Math.min(92, prediction.battingWin))}%` }}
+              style={{ width: `${prediction.battingWin}%` }}
             >
-              {feed.battingTeam} {prediction.battingWin}%
+              {prediction.battingWin >= 12 ? `${feed.battingTeam} ${prediction.battingWin}%` : ""}
             </div>
-            <div className="gs-win-bowl">
-              {feed.bowlingTeam} {prediction.bowlingWin}%
+            <div className="gs-win-bowl" style={{ width: `${prediction.bowlingWin}%` }}>
+              {prediction.bowlingWin >= 12 ? `${feed.bowlingTeam} ${prediction.bowlingWin}%` : ""}
             </div>
           </div>
         </div>
+      ) : (
+        <p className="gs-muted">{board.forecast.reason}</p>
       )}
     </div>
   );
