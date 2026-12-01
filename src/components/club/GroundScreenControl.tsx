@@ -83,7 +83,8 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
       ready.current = true;
       setLoaded(true);
     } catch {
-      if (current()) setError("Screen configuration could not be verified. Refresh before editing.");
+      if (current())
+        setError("Screen configuration could not be verified. Refresh before editing.");
     } finally {
       if (current()) setLoading(false);
     }
@@ -195,7 +196,9 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
       const confirmed = await requestGroundReplay(matchId, ball.id);
       if (!current()) return;
       setSettings(confirmed);
-      setNotice(`Replay request recorded: over ${ball.over_number}.${ball.ball_in_over}. Playback is not confirmed.`);
+      setNotice(
+        `Replay request recorded: over ${ball.over_number}.${ball.ball_in_over}. Playback is not confirmed.`,
+      );
     } catch (reason) {
       if (current()) {
         setBalls(null);
@@ -234,7 +237,11 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
 
           <div className="ground-control-preview" aria-label="Live preview of the big screen">
             {open && loaded && (
-              <GroundPreview key={JSON.stringify([slug, settings.showNames])} slug={slug} settings={settings} />
+              <GroundPreview
+                key={JSON.stringify([slug, settings.showNames])}
+                slug={slug}
+                settings={settings}
+              />
             )}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -275,8 +282,16 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
               <RefreshCw className="size-4" /> Refresh settings
             </button>
           </div>
-          {error && <p className="office-meta" role="alert">{error}</p>}
-          {notice && <p className="office-meta" role="status">{notice}</p>}
+          {error && (
+            <p className="office-meta" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="office-meta" role="status">
+              {notice}
+            </p>
+          )}
           <section className="ground-control-section">
             <h3>Pages</h3>
             <div className="insights-toggle" role="group" aria-label="Page switching">
@@ -320,11 +335,13 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
                     }
                     disabled={disabled}
                   >
-                    {[...new Set([...intervals, settings.intervalSeconds])].sort((a, b) => a - b).map((value) => (
-                      <option key={value} value={value}>
-                        {value} seconds
-                      </option>
-                    ))}
+                    {[...new Set([...intervals, settings.intervalSeconds])]
+                      .sort((a, b) => a - b)
+                      .map((value) => (
+                        <option key={value} value={value}>
+                          {value} seconds
+                        </option>
+                      ))}
                   </select>
                 </label>
               </>
@@ -408,9 +425,15 @@ function ScopedGroundControl({ matchId, slug, matchTitle }: GroundControlProps) 
                   </button>
                 </div>
                 {replayError ? (
-                  <p className="ground-control-hint" role="alert">{replayError}</p>
+                  <p className="ground-control-hint" role="alert">
+                    {replayError}
+                  </p>
                 ) : !balls ? (
-                  <p className="ground-control-hint">{loadingBalls ? "Checking eligible deliveries…" : "Replay eligibility has not been loaded."}</p>
+                  <p className="ground-control-hint">
+                    {loadingBalls
+                      ? "Checking eligible deliveries…"
+                      : "Replay eligibility has not been loaded."}
+                  </p>
                 ) : balls.length === 0 ? (
                   <p className="ground-control-hint">
                     No wickets or boundaries with public-highlight consent yet.
