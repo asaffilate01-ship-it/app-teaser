@@ -160,6 +160,21 @@ export function readInsightMatchRevision(value: unknown, matchId: string): Insig
   };
 }
 
+/** JSON object key order is not meaningful; array order remains significant. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const fields = value as Record<string, unknown>;
+    return `{${Object.keys(fields)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(fields[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
 /** A changed match revision during non-transactional reads requires a refresh. */
 export function verifyInsightRevision(before: InsightMatchRevision, after: InsightMatchRevision) {
   if (
@@ -168,7 +183,7 @@ export function verifyInsightRevision(before: InsightMatchRevision, after: Insig
     before.home !== after.home ||
     before.away !== after.away ||
     before.status !== after.status ||
-    JSON.stringify(before.state) !== JSON.stringify(after.state)
+    canonicalJson(before.state) !== canonicalJson(after.state)
   )
     throw new InsightProgressError(
       "The match changed while analysis was loading. Refresh to retry.",
