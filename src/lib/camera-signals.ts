@@ -23,7 +23,9 @@ export function isCameraSignal(value: unknown): value is CameraSignal {
     return false;
   if (
     message["to"] !== undefined &&
-    (typeof message["to"] !== "string" || message["to"].trim().length === 0 || message["to"].length > 120)
+    (typeof message["to"] !== "string" ||
+      message["to"].trim().length === 0 ||
+      message["to"].length > 120)
   )
     return false;
   if (kind === "offer" || kind === "answer") {
