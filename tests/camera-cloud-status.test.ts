@@ -4,6 +4,7 @@ import {
   cameraCloudActive,
   cameraCloudControls,
   cameraCloudLabel,
+  createCameraPublisherGate,
   isCameraCloudState,
 } from "../src/lib/camera-cloud-status.ts";
 
@@ -47,4 +48,19 @@ test("an uncertain recording state permits a server-authorised stop, not another
   assert.equal(cameraCloudControls({ ...input, verified: true }).canStop, false);
   assert.equal(cameraCloudControls({ ...input, verified: true, state: "recording" }).canStop, true);
   assert.equal(cameraCloudControls({ ...input, verified: true, state: "stopping" }).canStop, false);
+});
+
+test("cancelled camera publishers cannot become current or release a new connection", () => {
+  const gate = createCameraPublisherGate();
+  const first = gate.begin()!;
+  assert.equal(gate.begin(), null);
+  assert.equal(gate.busy(), true);
+  gate.cancel();
+  assert.equal(gate.current(first), false);
+  const second = gate.begin()!;
+  assert.notEqual(first, second);
+  assert.equal(gate.release(first), false);
+  assert.equal(gate.current(second), true);
+  assert.equal(gate.release(second), true);
+  assert.equal(gate.busy(), false);
 });
