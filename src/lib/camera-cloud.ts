@@ -75,10 +75,16 @@ export async function publishCameraToCloud(
   deviceId: string,
   stream: MediaStream,
   onDisconnected: () => void,
+  canContinue: () => boolean = () => true,
 ): Promise<CameraCloudPublisher> {
   if (!stream.active || stream.getVideoTracks().length === 0)
     throw new Error("Start an active camera preview before publishing.");
+  const checkPermission = () => {
+    if (!canContinue() || !stream.active) throw new Error("Cloud camera publishing was cancelled.");
+  };
+  checkPermission();
   const credentials = await cameraCloudRequest<TokenResponse>("token", roomId, deviceId, "camera");
+  checkPermission();
   if (!credentials.url.startsWith("wss://") || !credentials.token)
     throw new Error("Provider returned an invalid camera connection.");
   const room = new Room({ adaptiveStream: true, dynacast: true });
@@ -88,11 +94,15 @@ export async function publishCameraToCloud(
   });
   try {
     await room.connect(credentials.url, credentials.token);
+    checkPermission();
     for (const track of stream.getTracks()) {
+      checkPermission();
+      if (track.readyState !== "live") continue;
       await room.localParticipant.publishTrack(track, {
         name: track.kind === "video" ? "criclume-camera" : "criclume-audio",
         source: track.kind === "video" ? Track.Source.Camera : Track.Source.Microphone,
       });
+      checkPermission();
     }
   } catch {
     closed = true;
