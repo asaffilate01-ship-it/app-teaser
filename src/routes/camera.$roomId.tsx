@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { lockDarkWhileMounted } from "@/lib/theme";
 import {
@@ -29,6 +29,7 @@ import { storageVideoMimeType } from "@/lib/camera-review";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
+  shouldBlockCameraNavigation,
   unsavedRecordingSegments,
 } from "@/lib/camera-recording-lifecycle";
 import {
@@ -158,6 +159,24 @@ function MatchCamera() {
     },
     [recordingLifecycle],
   );
+
+  // In-app links and history navigation do not necessarily unload the document.
+  useBlocker({
+    shouldBlockFn: () =>
+      shouldBlockCameraNavigation(
+        cameraCaptureNeedsExitWarning(
+          recordingLifecycle.running(),
+          recordingLifecycle.finalizing(),
+          pendingSegmentsRef.current.size,
+          failedSegmentsRef.current.length,
+        ),
+        () =>
+          window.confirm(
+            "Recording or unsaved clips are still on this page. Leave anyway and risk losing them?",
+          ),
+      ),
+    enableBeforeUnload: false,
+  });
 
   // Native browser prompts are best-effort only, especially on mobile.
   useEffect(() => {
@@ -1020,6 +1039,11 @@ function MatchCamera() {
               <p role="status" className="mt-3 text-xs leading-5 text-slate-300">
                 {failedSegments} clip{failedSegments === 1 ? "" : "s"} could not be confirmed saved.
                 Download these clips before leaving this page.
+              </p>
+            )}
+            {(pendingUploads > 0 || failedSegments > 0) && (
+              <p className="mt-3 text-xs leading-5 text-slate-300">
+                Keep recovered footage private, especially recordings involving junior players.
               </p>
             )}
             {(pendingUploads > 0 || failedSegments > 0) && (
