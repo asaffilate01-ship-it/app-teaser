@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCameraSignal } from "../src/lib/camera-signals.ts";
+import { cameraSignalMatchesPeer, isCameraSignal } from "../src/lib/camera-signals.ts";
 
 test("only bounded and addressed live camera messages are accepted", () => {
   assert.equal(isCameraSignal({ kind: "ready", from: "camera-device-1" }), true);
@@ -58,4 +58,51 @@ test("live-video SDP and ICE candidates must be bounded, typed and non-empty", (
   ]) {
     assert.equal(isCameraSignal(value), false);
   }
+});
+
+test("directors accept signals only from their selected camera", () => {
+  assert.equal(
+    cameraSignalMatchesPeer({ kind: "ready", from: "camera" }, "director", "camera", "director"),
+    true,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ kind: "ready", from: "other" }, "director", "camera", "director"),
+    false,
+  );
+  const offer = { kind: "offer", from: "camera", to: "director" } as const;
+  assert.equal(cameraSignalMatchesPeer(offer, "director", "camera", "director"), true);
+  assert.equal(
+    cameraSignalMatchesPeer({ ...offer, from: "other" }, "director", "camera", "director"),
+    false,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ ...offer, to: "other" }, "director", "camera", "director"),
+    false,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ kind: "offer", from: "camera" }, "director", "camera", "director"),
+    false,
+  );
+});
+
+test("camera operators accept only directed camera-side signalling", () => {
+  const watch = { kind: "watch", from: "director", to: "camera" } as const;
+  assert.equal(cameraSignalMatchesPeer(watch, "camera", "camera", "camera"), true);
+  assert.equal(
+    cameraSignalMatchesPeer({ ...watch, to: "other" }, "camera", "camera", "camera"),
+    false,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ kind: "watch", from: "director" }, "camera", "camera", "camera"),
+    false,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ ...watch, from: "camera" }, "camera", "camera", "camera"),
+    false,
+  );
+  assert.equal(
+    cameraSignalMatchesPeer({ ...watch, kind: "offer" }, "camera", "camera", "camera"),
+    false,
+  );
+  assert.equal(isCameraSignal({ kind: "ready", from: " " }), false);
 });
