@@ -1030,8 +1030,8 @@ function MatchCamera() {
             )}
             {backlogFull && (
               <p role="alert" className="mt-3 text-xs leading-5 text-slate-300">
-                Local capture limit reached. Recording cannot restart until the backlog clears.
-                Keep this page open for uploads and recover failed clips before leaving.
+                Local capture limit reached. Recording cannot restart until the backlog clears. Keep
+                this page open for uploads and recover failed clips before leaving.
               </p>
             )}
             {pendingUploads > 0 && (
