@@ -295,11 +295,7 @@ test("scoring patches reject blank identities but allow explicit fielder clearin
     payload: { inningsId: "i", deliveryId: "d", tag: { fielderId: "" } },
   };
   assert.deepEqual(readPatchEvent(event)?.kind, "delivery.tagged");
-  for (const patch of [
-    { inningsId: " " },
-    { deliveryId: " " },
-    { tag: { fielderId: " " } },
-  ]) {
+  for (const patch of [{ inningsId: " " }, { deliveryId: " " }, { tag: { fielderId: " " } }]) {
     assert.equal(readPatchEvent({ ...event, payload: { ...event.payload, ...patch } }), null);
   }
 });
@@ -310,8 +306,5 @@ test("bowling updates cannot override a score when timestamps are invalid", () =
   const next = match.teams[1].players[2]!.id;
   assert.equal(applyBowlingUpdate(match, innings.id, next, "invalid"), match);
   innings.deliveries[0]!.recordedAt = "invalid";
-  assert.equal(
-    applyBowlingUpdate(match, innings.id, next, "2026-12-01T12:00:00Z"),
-    match,
-  );
+  assert.equal(applyBowlingUpdate(match, innings.id, next, "2026-12-01T12:00:00Z"), match);
 });
