@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  cameraUploadFingerprint,
   currentReplaySource,
+  matchingCameraUploadMetadata,
   estimateDeliveryCues,
   isReviewableClip,
   privateReplayDeadline,
@@ -195,4 +197,41 @@ test("unknown blur policies and invalid clocks never authorise playback", () => 
   assert.equal(isReviewableClip(invalid, now), false);
   assert.equal(requestedReplayUrlSeconds(invalid, now), null);
   assert.equal(isReviewableClip(clip, -Infinity), false);
+});
+
+test("camera upload fingerprints isolate assets, tenants, users and recording formats", () => {
+  const input = {
+    projectRef: "project",
+    userId: "operator",
+    objectName: "club/room/asset/source.webm",
+    size: 4096,
+    contentType: "video/webm",
+  };
+  const fingerprint = cameraUploadFingerprint(input);
+  assert.equal(cameraUploadFingerprint({ ...input }), fingerprint);
+  for (const patch of [
+    { projectRef: "other-project" },
+    { userId: "other-operator" },
+    { objectName: "club/room/other-asset/source.webm" },
+    { objectName: "other-club/room/asset/source.webm" },
+    { size: 4097 },
+    { contentType: "video/mp4" },
+  ]) {
+    assert.notEqual(cameraUploadFingerprint({ ...input, ...patch }), fingerprint);
+  }
+});
+
+test("resumable camera uploads require matching private storage metadata", () => {
+  const metadata = {
+    bucketName: "match-video",
+    objectName: "club/room/asset/source.webm",
+    contentType: "video/webm",
+  };
+  const matches = (value: Record<string, string> | undefined) =>
+    matchingCameraUploadMetadata(value, metadata.objectName, metadata.contentType);
+  assert.equal(matches(metadata), true);
+  assert.equal(matches(undefined), false);
+  assert.equal(matches({ ...metadata, bucketName: "other" }), false);
+  assert.equal(matches({ ...metadata, objectName: "other/room/asset/source.webm" }), false);
+  assert.equal(matches({ ...metadata, contentType: "video/mp4" }), false);
 });
