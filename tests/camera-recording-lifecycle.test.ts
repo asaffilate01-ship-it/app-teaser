@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
+  unsavedRecordingSegments,
 } from "../src/lib/camera-recording-lifecycle.ts";
 
 test("a stopped recorder retains its lease until the final segment callback", () => {
@@ -77,4 +78,16 @@ test("camera exit protection remains active until recording and uploads settle",
   assert.equal(cameraCaptureNeedsExitWarning(false, true, 0, 0), true);
   assert.equal(cameraCaptureNeedsExitWarning(false, false, 2, 0), true);
   assert.equal(cameraCaptureNeedsExitWarning(false, false, 0, 1), true);
+});
+
+test("pending and failed recording clips remain recoverable without duplicate downloads", () => {
+  const waiting = { id: "waiting" };
+  const failed = { id: "failed" };
+  const pending = new Set([waiting, failed]);
+  assert.deepEqual(unsavedRecordingSegments(pending, [failed]), [waiting, failed]);
+  pending.delete(failed);
+  assert.deepEqual(unsavedRecordingSegments(pending, [failed]), [waiting, failed]);
+  pending.delete(waiting);
+  assert.deepEqual(unsavedRecordingSegments(pending, [failed]), [failed]);
+  assert.deepEqual(unsavedRecordingSegments([], []), []);
 });

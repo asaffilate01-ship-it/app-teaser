@@ -46,3 +46,8 @@ export function cameraCaptureNeedsExitWarning(
 ): boolean {
   return recording || finalizing || pendingUploads > 0 || failedSegments > 0;
 }
+
+/** A failed upload can briefly appear in both collections while its promise settles. */
+export function unsavedRecordingSegments<T>(pending: Iterable<T>, failed: Iterable<T>): T[] {
+  return [...new Set([...pending, ...failed])];
+}

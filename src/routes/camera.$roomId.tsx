@@ -29,6 +29,7 @@ import { storageVideoMimeType } from "@/lib/camera-review";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
+  unsavedRecordingSegments,
 } from "@/lib/camera-recording-lifecycle";
 import {
   cameraCaptureRates,
@@ -58,6 +59,8 @@ export const Route = createFileRoute("/camera/$roomId")({
   }),
   component: MatchCamera,
 });
+
+type RecordingSegment = { blob: Blob; startedAt: string; endedAt: string };
 
 type CameraAngle = "pavilion_end" | "far_end" | "off_side" | "leg_side" | "roaming" | "other";
 
@@ -98,7 +101,8 @@ function MatchCamera() {
   const capturePermission = useRef(false);
   const segmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const failedSegmentsRef = useRef<Array<{ blob: Blob; startedAt: string; endedAt: string }>>([]);
+  const failedSegmentsRef = useRef<RecordingSegment[]>([]);
+  const pendingSegmentsRef = useRef(new Set<RecordingSegment>());
   const liveRef = useRef<LiveCameraSession | null>(null);
   const cloudPublisherRef = useRef<CameraCloudPublisher | null>(null);
   const commandHandlerRef = useRef<(command: Record<string, unknown>) => void>(() => {});
@@ -510,11 +514,16 @@ function MatchCamera() {
           const endedAt = new Date().toISOString();
           const blob = new Blob(chunks, { type: segment.mimeType || mimeType });
           if (blob.size > 0) {
-            setPendingUploads((count) => count + 1);
+            const clip = { blob, startedAt, endedAt };
+            pendingSegmentsRef.current.add(clip);
+            setPendingUploads(pendingSegmentsRef.current.size);
             uploadQueueRef.current = uploadQueueRef.current
               .catch(() => {})
-              .then(() => saveRecording(blob, startedAt, endedAt))
-              .finally(() => setPendingUploads((count) => Math.max(0, count - 1)));
+              .then(() => saveRecording(clip))
+              .finally(() => {
+                pendingSegmentsRef.current.delete(clip);
+                setPendingUploads(pendingSegmentsRef.current.size);
+              });
           }
           setFinalizing(false);
           if (result.continueRecording) beginSegment();
@@ -721,11 +730,12 @@ function MatchCamera() {
     });
   };
 
-  const saveRecording = async (blob: Blob, startedAt: string, endedAt: string) => {
-    if (!device || !session) return;
+  const saveRecording = async (clip: RecordingSegment) => {
+    const { blob, startedAt, endedAt } = clip;
     setUploadProgress(0);
     setMessage("Preparing private cloud upload…");
     try {
+      if (!device || !session) throw new Error("Camera session unavailable.");
       const storageContentType = storageVideoMimeType(blob.type);
       const { data: room, error: roomError } = await getCloudClient()
         .from("camera_rooms")
@@ -785,7 +795,7 @@ function MatchCamera() {
         );
       }
     } catch (error) {
-      failedSegmentsRef.current.push({ blob, startedAt, endedAt });
+      failedSegmentsRef.current.push(clip);
       setFailedSegments(failedSegmentsRef.current.length);
       setMessage(
         (error instanceof Error ? error.message : "Upload failed.") +
@@ -794,8 +804,9 @@ function MatchCamera() {
     }
   };
 
-  const downloadFailedSegments = () => {
-    failedSegmentsRef.current.forEach((segment, index) => {
+  const downloadUnsavedSegments = () => {
+    const unsaved = unsavedRecordingSegments(pendingSegmentsRef.current, failedSegmentsRef.current);
+    unsaved.forEach((segment, index) => {
       const url = URL.createObjectURL(segment.blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1006,12 +1017,18 @@ function MatchCamera() {
               </p>
             )}
             {failedSegments > 0 && (
+              <p role="status" className="mt-3 text-xs leading-5 text-slate-300">
+                {failedSegments} clip{failedSegments === 1 ? "" : "s"} could not be confirmed saved.
+                Download these clips before leaving this page.
+              </p>
+            )}
+            {(pendingUploads > 0 || failedSegments > 0) && (
               <button
                 type="button"
-                onClick={downloadFailedSegments}
+                onClick={downloadUnsavedSegments}
                 className="action-secondary mt-3 min-h-10 text-xs"
               >
-                Download {failedSegments} unsaved recording clip{failedSegments === 1 ? "" : "s"}
+                Download pending or failed recordings
               </button>
             )}
             {uploadProgress !== null && (
