@@ -36,3 +36,13 @@ export function createRecordingLifecycle<T>() {
     finalizing: () => !requested && current !== null,
   };
 }
+
+/** Browser-held footage remains at risk until capture and every upload have settled. */
+export function cameraCaptureNeedsExitWarning(
+  recording: boolean,
+  finalizing: boolean,
+  pendingUploads: number,
+  failedSegments: number,
+): boolean {
+  return recording || finalizing || pendingUploads > 0 || failedSegments > 0;
+}
