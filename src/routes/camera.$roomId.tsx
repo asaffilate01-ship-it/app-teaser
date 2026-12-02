@@ -29,6 +29,7 @@ import { storageVideoMimeType } from "@/lib/camera-review";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
+  unsavedRecordingSegments,
 } from "@/lib/camera-recording-lifecycle";
 import {
   cameraCaptureRates,
@@ -804,8 +805,11 @@ function MatchCamera() {
   };
 
   const downloadUnsavedSegments = () => {
-    const unsaved = new Set([...pendingSegmentsRef.current, ...failedSegmentsRef.current]);
-    [...unsaved].forEach((segment, index) => {
+    const unsaved = unsavedRecordingSegments(
+      pendingSegmentsRef.current,
+      failedSegmentsRef.current,
+    );
+    unsaved.forEach((segment, index) => {
       const url = URL.createObjectURL(segment.blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1015,13 +1019,19 @@ function MatchCamera() {
                 completion. Keep this page open until uploads finish.
               </p>
             )}
+            {failedSegments > 0 && (
+              <p role="status" className="mt-3 text-xs leading-5 text-slate-300">
+                {failedSegments} clip{failedSegments === 1 ? "" : "s"} could not be confirmed saved.
+                Download these clips before leaving this page.
+              </p>
+            )}
             {(pendingUploads > 0 || failedSegments > 0) && (
               <button
                 type="button"
                 onClick={downloadUnsavedSegments}
                 className="action-secondary mt-3 min-h-10 text-xs"
               >
-                Download recordings not yet confirmed saved
+                Download pending or failed recordings
               </button>
             )}
             {uploadProgress !== null && (
