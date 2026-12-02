@@ -103,5 +103,8 @@ test("camera route navigation prompts only while footage is at risk", () => {
   assert.equal(prompts, 0);
   assert.equal(shouldBlockCameraNavigation(true, stay), true);
   assert.equal(prompts, 1);
-  assert.equal(shouldBlockCameraNavigation(true, () => true), false);
+  assert.equal(
+    shouldBlockCameraNavigation(true, () => true),
+    false,
+  );
 });
