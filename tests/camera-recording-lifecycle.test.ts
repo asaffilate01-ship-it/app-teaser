@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRecordingLifecycle } from "../src/lib/camera-recording-lifecycle.ts";
+import {
+  cameraCaptureNeedsExitWarning,
+  createRecordingLifecycle,
+} from "../src/lib/camera-recording-lifecycle.ts";
 
 test("a stopped recorder retains its lease until the final segment callback", () => {
   const lifecycle = createRecordingLifecycle<object>();
@@ -66,4 +69,12 @@ test("failed startup can release an attached recorder without allowing rotation"
   lifecycle.stop();
   assert.equal(lifecycle.finish(session, recorder).continueRecording, false);
   assert.notEqual(lifecycle.begin(), null);
+});
+
+test("camera exit protection remains active until recording and uploads settle", () => {
+  assert.equal(cameraCaptureNeedsExitWarning(false, false, 0, 0), false);
+  assert.equal(cameraCaptureNeedsExitWarning(true, false, 0, 0), true);
+  assert.equal(cameraCaptureNeedsExitWarning(false, true, 0, 0), true);
+  assert.equal(cameraCaptureNeedsExitWarning(false, false, 2, 0), true);
+  assert.equal(cameraCaptureNeedsExitWarning(false, false, 0, 1), true);
 });

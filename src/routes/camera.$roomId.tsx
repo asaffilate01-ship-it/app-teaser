@@ -26,7 +26,10 @@ import {
   type CameraCommandCursor,
 } from "@/lib/camera-command-receipts";
 import { storageVideoMimeType } from "@/lib/camera-review";
-import { createRecordingLifecycle } from "@/lib/camera-recording-lifecycle";
+import {
+  cameraCaptureNeedsExitWarning,
+  createRecordingLifecycle,
+} from "@/lib/camera-recording-lifecycle";
 import {
   cameraCaptureRates,
   reportedCaptureRate,
@@ -124,6 +127,7 @@ function MatchCamera() {
   const [cloudAutoEnabled, setCloudAutoEnabled] = useState(false);
   const [cloudAutoBusy, setCloudAutoBusy] = useState(false);
   const [failedSegments, setFailedSegments] = useState(0);
+  const [pendingUploads, setPendingUploads] = useState(0);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [consent, setConsent] = useState(false);
   // Treat the age category as junior/uncertain until the operator explicitly confirms adult-only.
@@ -150,6 +154,18 @@ function MatchCamera() {
     },
     [recordingLifecycle],
   );
+
+  // Native browser prompts are best-effort only, especially on mobile.
+  useEffect(() => {
+    if (!cameraCaptureNeedsExitWarning(recording, finalizing, pendingUploads, failedSegments))
+      return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [recording, finalizing, pendingUploads, failedSegments]);
 
   // Request a foreground screen wake lock when the operator starts a preview.
   // Screen lock, OS suspension and phone battery policy may still interrupt
@@ -494,9 +510,11 @@ function MatchCamera() {
           const endedAt = new Date().toISOString();
           const blob = new Blob(chunks, { type: segment.mimeType || mimeType });
           if (blob.size > 0) {
+            setPendingUploads((count) => count + 1);
             uploadQueueRef.current = uploadQueueRef.current
               .catch(() => {})
-              .then(() => saveRecording(blob, startedAt, endedAt));
+              .then(() => saveRecording(blob, startedAt, endedAt))
+              .finally(() => setPendingUploads((count) => Math.max(0, count - 1)));
           }
           setFinalizing(false);
           if (result.continueRecording) beginSegment();
@@ -980,6 +998,12 @@ function MatchCamera() {
               <div role="status" className="hero-ribbon mt-3 text-left text-xs">
                 {message}
               </div>
+            )}
+            {pendingUploads > 0 && (
+              <p role="status" className="mt-3 text-xs leading-5 text-slate-300">
+                {pendingUploads} recording clip{pendingUploads === 1 ? "" : "s"} awaiting upload
+                completion. Keep this page open until uploads finish.
+              </p>
             )}
             {failedSegments > 0 && (
               <button
