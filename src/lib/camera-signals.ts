@@ -17,13 +17,15 @@ export function isCameraSignal(value: unknown): value is CameraSignal {
   if (typeof kind !== "string" || !kinds.has(kind as CameraSignalKind)) return false;
   if (
     typeof message["from"] !== "string" ||
-    message["from"].length === 0 ||
+    message["from"].trim().length === 0 ||
     message["from"].length > 120
   )
     return false;
   if (
     message["to"] !== undefined &&
-    (typeof message["to"] !== "string" || message["to"].length === 0 || message["to"].length > 120)
+    (typeof message["to"] !== "string" ||
+      message["to"].trim().length === 0 ||
+      message["to"].length > 120)
   )
     return false;
   if (kind === "offer" || kind === "answer") {
@@ -44,4 +46,36 @@ export function isCameraSignal(value: unknown): value is CameraSignal {
     return typeof data["candidate"] === "string" && data["candidate"].length <= 4_096;
   }
   return true;
+}
+
+/** Route addressed messages only to their intended peer and selected camera.
+ * Channel authorisation remains the server's responsibility.
+ */
+export function cameraSignalMatchesPeer(
+  signal: CameraSignal,
+  localId: string,
+  cameraId: string,
+  mode: "camera" | "director",
+): boolean {
+  if (signal.from === localId) return false;
+  if (signal.kind === "ready") {
+    return (
+      mode === "director" &&
+      signal.from === cameraId &&
+      (signal.to === undefined || signal.to === localId)
+    );
+  }
+  if (signal.to !== localId) return false;
+  if (mode === "director") {
+    return (
+      signal.from === cameraId &&
+      (signal.kind === "offer" || signal.kind === "ice" || signal.kind === "leave")
+    );
+  }
+  return (
+    signal.kind === "watch" ||
+    signal.kind === "answer" ||
+    signal.kind === "ice" ||
+    signal.kind === "leave"
+  );
 }

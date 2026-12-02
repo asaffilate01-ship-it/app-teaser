@@ -1,6 +1,6 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getCloudClient } from "@/lib/cloud";
-import { isCameraSignal, type CameraSignal } from "@/lib/camera-signals";
+import { cameraSignalMatchesPeer, isCameraSignal, type CameraSignal } from "@/lib/camera-signals";
 
 // This transport is for private, small-team live review; server-side SFU/egress is
 // required before public broadcast or unattended recording can be advertised.
@@ -41,6 +41,7 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   const { roomId, identity, mode, stream, onStream, onStatus, onReady, onError } = options;
   const cameraId = mode === "camera" ? identity : options.cameraId;
   if (!cameraId) throw new Error("Director must select a paired camera.");
+  const selectedCameraId = cameraId;
   const client = getCloudClient();
   await client.realtime.setAuth();
   // A separate RLS-protected topic for each device prevents other operators
@@ -119,7 +120,7 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   }
 
   async function receive(message: CameraSignal): Promise<void> {
-    if (closed || message.from === identity || (message.to && message.to !== identity)) return;
+    if (closed || !cameraSignalMatchesPeer(message, identity, selectedCameraId, mode)) return;
     if (message.kind === "ready" && mode === "director") {
       onReady?.(message.from);
     } else if (message.kind === "watch" && mode === "camera" && stream) {
