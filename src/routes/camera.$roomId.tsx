@@ -805,10 +805,7 @@ function MatchCamera() {
   };
 
   const downloadUnsavedSegments = () => {
-    const unsaved = unsavedRecordingSegments(
-      pendingSegmentsRef.current,
-      failedSegmentsRef.current,
-    );
+    const unsaved = unsavedRecordingSegments(pendingSegmentsRef.current, failedSegmentsRef.current);
     unsaved.forEach((segment, index) => {
       const url = URL.createObjectURL(segment.blob);
       const link = document.createElement("a");
