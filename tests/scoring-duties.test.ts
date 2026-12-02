@@ -287,3 +287,24 @@ test("fielding recovery accepts an exact limit but rejects additional history", 
   assert.equal(calls.at(-1), 1);
   await assert.rejects(collectScoringPatches(0, load(maximum + 1)), /recovery limit/);
 });
+
+test("scoring patches reject blank identities but allow explicit fielder clearing", () => {
+  const event = {
+    eventType: "delivery.tagged",
+    sequence: 1,
+    payload: { inningsId: "i", deliveryId: "d", tag: { fielderId: "" } },
+  };
+  assert.deepEqual(readPatchEvent(event)?.kind, "delivery.tagged");
+  for (const patch of [{ inningsId: " " }, { deliveryId: " " }, { tag: { fielderId: " " } }]) {
+    assert.equal(readPatchEvent({ ...event, payload: { ...event.payload, ...patch } }), null);
+  }
+});
+
+test("bowling updates cannot override a score when timestamps are invalid", () => {
+  const match = fixture();
+  const innings = currentInnings(match);
+  const next = match.teams[1].players[2]!.id;
+  assert.equal(applyBowlingUpdate(match, innings.id, next, "invalid"), match);
+  innings.deliveries[0]!.recordedAt = "invalid";
+  assert.equal(applyBowlingUpdate(match, innings.id, next, "2026-12-01T12:00:00Z"), match);
+});
