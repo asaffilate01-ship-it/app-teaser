@@ -195,3 +195,36 @@ export function requestedReplayUrlSeconds(clip: CameraClip, nowMs: number): numb
   const remaining = Math.floor((Date.parse(clip.retention_expires_at) - nowMs - 5000) / 1000);
   return remaining > 0 ? Math.min(300, remaining) : null;
 }
+
+/** Scope resumable upload records to the exact private destination and signed-in operator.
+ * Browser Blobs of equal size are not necessarily the same recording.
+ */
+export function cameraUploadFingerprint(input: {
+  projectRef: string;
+  userId: string;
+  objectName: string;
+  size: number;
+  contentType: string;
+}): string {
+  return JSON.stringify([
+    "criclume-camera-v2",
+    input.projectRef,
+    input.userId,
+    input.objectName,
+    input.size,
+    input.contentType,
+  ]);
+}
+
+/** Never attach an upload URL belonging to a different private asset. */
+export function matchingCameraUploadMetadata(
+  metadata: Record<string, string> | undefined,
+  objectName: string,
+  contentType: string,
+): boolean {
+  return (
+    metadata?.["bucketName"] === "match-video" &&
+    metadata["objectName"] === objectName &&
+    metadata["contentType"] === contentType
+  );
+}
