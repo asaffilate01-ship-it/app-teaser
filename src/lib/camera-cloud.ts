@@ -80,8 +80,7 @@ export async function publishCameraToCloud(
   if (!stream.active || stream.getVideoTracks().length === 0)
     throw new Error("Start an active camera preview before publishing.");
   const checkPermission = () => {
-    if (!canContinue() || !stream.active)
-      throw new Error("Cloud camera publishing was cancelled.");
+    if (!canContinue() || !stream.active) throw new Error("Cloud camera publishing was cancelled.");
   };
   checkPermission();
   const credentials = await cameraCloudRequest<TokenResponse>("token", roomId, deviceId, "camera");
