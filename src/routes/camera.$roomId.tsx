@@ -968,7 +968,7 @@ function MatchCamera() {
                     </button>
                   ) : !recording ? (
                     <button
-                      disabled={finalizing || !consent}
+                      disabled={finalizing || !consent || backlogFull}
                       onClick={startRecording}
                       className="wicket-bar disabled:opacity-50"
                     >
