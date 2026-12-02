@@ -26,6 +26,7 @@ import {
   type CameraCommandCursor,
 } from "@/lib/camera-command-receipts";
 import { storageVideoMimeType } from "@/lib/camera-review";
+import { createCameraPublisherGate } from "@/lib/camera-cloud-status";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
@@ -106,6 +107,7 @@ function MatchCamera() {
   const pendingSegmentsRef = useRef(new Set<RecordingSegment>());
   const liveRef = useRef<LiveCameraSession | null>(null);
   const cloudPublisherRef = useRef<CameraCloudPublisher | null>(null);
+  const cloudPublisherGate = useRef(createCameraPublisherGate()).current;
   const commandHandlerRef = useRef<(command: Record<string, unknown>) => void>(() => {});
   const lastAppliedCommandRef = useRef<CameraCommandCursor | null>(null);
   const presenceHeartbeatRef = useRef<() => void>(() => {});
@@ -153,11 +155,12 @@ function MatchCamera() {
         // Release the camera tracks even if the browser recorder fails to stop.
       }
       liveRef.current?.close();
+      cloudPublisherGate.cancel();
       void cloudPublisherRef.current?.close();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       presenceRef.current?.leave();
     },
-    [recordingLifecycle],
+    [recordingLifecycle, cloudPublisherGate],
   );
 
   // In-app links and history navigation do not necessarily unload the document.
@@ -335,6 +338,7 @@ function MatchCamera() {
       setMessage("Confirm match recording permission before arming automatic capture.");
       return;
     }
+    if (!armed && cloudPublisherGate.busy()) void stopCloudPublisher();
     const { error } = await getCloudClient()
       .from("camera_recording_arms")
       .upsert(
@@ -392,32 +396,55 @@ function MatchCamera() {
   };
 
   const startCloudPublisher = async () => {
-    if (!device || !streamRef.current || !consent || !autoRecordArmed) {
+    const stream = streamRef.current;
+    if (!device || !stream?.active || !consent || !autoRecordArmed || !capturePermission.current) {
       setMessage("Camera preview, permission and automatic recording arming are required.");
       return;
     }
-    if (cloudPublisherRef.current || cloudConnecting) return;
+    const request = cloudPublisherGate.begin();
+    if (request === null) return;
+    const canContinue = () =>
+      cloudPublisherGate.current(request) &&
+      capturePermission.current &&
+      streamRef.current === stream &&
+      stream.active;
     setCloudConnecting(true);
     try {
-      const publisher = await publishCameraToCloud(roomId, device.id, streamRef.current, () => {
-        cloudPublisherRef.current = null;
-        setCloudPublishing(false);
-        setMessage("Cloud camera connection lost. Confirm provider recording status.");
-      });
+      const publisher = await publishCameraToCloud(
+        roomId,
+        device.id,
+        stream,
+        () => {
+          if (!cloudPublisherGate.release(request)) return;
+          cloudPublisherRef.current = null;
+          setCloudPublishing(false);
+          setCloudConnecting(false);
+          setMessage("Cloud camera connection lost. Confirm provider recording status.");
+        },
+        canContinue,
+      );
+      if (!canContinue()) {
+        await publisher.close();
+        return;
+      }
       cloudPublisherRef.current = publisher;
       setCloudPublishing(true);
       setMessage(
         "Camera is publishing privately to LiveKit. A director must separately start cloud recording.",
       );
     } catch (error) {
+      if (!cloudPublisherGate.release(request)) return;
       setCloudPublishing(false);
+      setCloudConnecting(false);
       setMessage(error instanceof Error ? error.message : "Private cloud publishing failed.");
     } finally {
-      setCloudConnecting(false);
+      if (cloudPublisherGate.current(request)) setCloudConnecting(false);
     }
   };
 
   const stopCloudPublisher = async () => {
+    cloudPublisherGate.cancel();
+    setCloudConnecting(false);
     const publisher = cloudPublisherRef.current;
     cloudPublisherRef.current = null;
     setCloudPublishing(false);
