@@ -10,6 +10,7 @@ import {
 } from "./scoring-duties";
 import { supabase as generatedSupabase } from "@/integrations/supabase/client";
 import * as tus from "tus-js-client";
+import { cameraUploadFingerprint, matchingCameraUploadMetadata } from "./camera-review";
 import type { CricketMatch, Delivery, FieldZone, Innings, MatchFormat, Team } from "@/lib/cricket";
 import type { PlatformRole } from "@/lib/platform";
 import {
@@ -688,14 +689,24 @@ export async function uploadVideoResumably(input: {
     throw new Error("CricLume Cloud is briefly unavailable. Please refresh in a moment.");
   const { data } = await getCloudClient().auth.getSession();
   if (!data.session) throw new Error("Sign in before uploading video.");
+  const session = data.session;
   const extension = input.contentType.includes("mp4") ? "mp4" : "webm";
   const objectName = `${input.organisationId}/${input.roomId}/${input.assetId}/source.${extension}`;
 
+  const fingerprint = cameraUploadFingerprint({
+    projectRef: configuration.projectRef,
+    userId: session.user.id,
+    objectName,
+    size: input.file.size,
+    contentType: input.contentType,
+  });
+
   return await new Promise((resolve, reject) => {
     const upload = new tus.Upload(input.file, {
+      fingerprint: async () => fingerprint,
       endpoint: `https://${configuration.projectRef}.storage.supabase.co/storage/v1/upload/resumable`,
       retryDelays: [0, 3_000, 5_000, 10_000, 20_000],
-      headers: { authorization: `Bearer ${data.session.access_token}` },
+      headers: { authorization: `Bearer ${session.access_token}` },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
       chunkSize: 6 * 1024 * 1024,
@@ -709,10 +720,18 @@ export async function uploadVideoResumably(input: {
       onProgress: (uploaded, total) => input.onProgress?.(uploaded, total),
       onSuccess: () => resolve(objectName),
     });
-    void upload.findPreviousUploads().then((previous) => {
-      if (previous[0]) upload.resumeFromPreviousUpload(previous[0]);
-      upload.start();
-    });
+    void upload
+      .findPreviousUploads()
+      .then((previous) => {
+        const matching = previous.find((entry) =>
+          matchingCameraUploadMetadata(entry.metadata, objectName, input.contentType),
+        );
+        if (previous.length > 0 && !matching)
+          throw new Error("Saved upload destination could not be verified.");
+        if (matching) upload.resumeFromPreviousUpload(matching);
+        upload.start();
+      })
+      .catch(reject);
   });
 }
 
