@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cameraUploadFingerprint,
+  cameraRecordingBacklogBytes,
+  cameraRecordingBacklogClips,
+  cameraRecordingBacklogFull,
   currentReplaySource,
   matchingCameraUploadMetadata,
   estimateDeliveryCues,
@@ -234,4 +237,21 @@ test("resumable camera uploads require matching private storage metadata", () =>
   assert.equal(matches({ ...metadata, bucketName: "other" }), false);
   assert.equal(matches({ ...metadata, objectName: "other/room/asset/source.webm" }), false);
   assert.equal(matches({ ...metadata, contentType: "video/mp4" }), false);
+});
+
+test("camera capture stops at the soft recording backlog budget without double counting", () => {
+  const clip = { blob: { size: cameraRecordingBacklogBytes / 2 } };
+  const other = { blob: { size: cameraRecordingBacklogBytes / 2 } };
+  assert.equal(cameraRecordingBacklogFull([], []), false);
+  assert.equal(cameraRecordingBacklogFull([clip], [clip]), false);
+  assert.equal(cameraRecordingBacklogFull([clip], [other]), true);
+  assert.equal(cameraRecordingBacklogFull([], [other]), false);
+});
+
+test("small recordings cannot accumulate indefinitely when uploads stall", () => {
+  const clips = Array.from({ length: cameraRecordingBacklogClips }, () => ({
+    blob: { size: 1 },
+  }));
+  assert.equal(cameraRecordingBacklogFull(clips.slice(1), []), false);
+  assert.equal(cameraRecordingBacklogFull(clips, []), true);
 });

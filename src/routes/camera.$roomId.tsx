@@ -25,7 +25,7 @@ import {
   reportCameraCommandResult,
   type CameraCommandCursor,
 } from "@/lib/camera-command-receipts";
-import { storageVideoMimeType } from "@/lib/camera-review";
+import { cameraRecordingBacklogFull, storageVideoMimeType } from "@/lib/camera-review";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
@@ -133,6 +133,7 @@ function MatchCamera() {
   const [cloudAutoBusy, setCloudAutoBusy] = useState(false);
   const [failedSegments, setFailedSegments] = useState(0);
   const [pendingUploads, setPendingUploads] = useState(0);
+  const [backlogFull, setBacklogFull] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [consent, setConsent] = useState(false);
   // Treat the age category as junior/uncertain until the operator explicitly confirms adult-only.
@@ -476,9 +477,17 @@ function MatchCamera() {
     setCloudAutoBusy(false);
   };
 
+  const recordingBacklogFull = () =>
+    cameraRecordingBacklogFull(pendingSegmentsRef.current, failedSegmentsRef.current);
+
   const startRecording = () => {
     const stream = streamRef.current;
     if (!stream?.active || !device || recordingLifecycle.running()) return;
+    if (recordingBacklogFull()) {
+      setBacklogFull(true);
+      setMessage("Recording paused: unsaved footage has reached the local capture limit.");
+      return;
+    }
     if (recordingLifecycle.finalizing()) {
       setMessage("Wait for the previous recording segment to finish before restarting.");
       return;
@@ -536,16 +545,25 @@ function MatchCamera() {
             const clip = { blob, startedAt, endedAt };
             pendingSegmentsRef.current.add(clip);
             setPendingUploads(pendingSegmentsRef.current.size);
+            setBacklogFull(recordingBacklogFull());
             uploadQueueRef.current = uploadQueueRef.current
               .catch(() => {})
               .then(() => saveRecording(clip))
               .finally(() => {
                 pendingSegmentsRef.current.delete(clip);
                 setPendingUploads(pendingSegmentsRef.current.size);
+                setBacklogFull(recordingBacklogFull());
               });
           }
           setFinalizing(false);
-          if (result.continueRecording) beginSegment();
+          if (result.continueRecording) {
+            if (recordingBacklogFull()) {
+              stopRecording();
+              setMessage("Recording paused: unsaved footage has reached the local capture limit.");
+            } else {
+              beginSegment();
+            }
+          }
         };
         segment.onerror = () => {
           if (!recordingLifecycle.owns(generation, segment)) return;
@@ -969,7 +987,7 @@ function MatchCamera() {
                     </button>
                   ) : !recording ? (
                     <button
-                      disabled={finalizing || !consent}
+                      disabled={finalizing || !consent || backlogFull}
                       onClick={startRecording}
                       className="wicket-bar disabled:opacity-50"
                     >
@@ -1028,6 +1046,12 @@ function MatchCamera() {
               <div role="status" className="hero-ribbon mt-3 text-left text-xs">
                 {message}
               </div>
+            )}
+            {backlogFull && (
+              <p role="alert" className="mt-3 text-xs leading-5 text-slate-300">
+                Local capture limit reached. Recording cannot restart until the backlog clears. Keep
+                this page open for uploads and recover failed clips before leaving.
+              </p>
             )}
             {pendingUploads > 0 && (
               <p role="status" className="mt-3 text-xs leading-5 text-slate-300">

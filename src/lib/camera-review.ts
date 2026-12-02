@@ -228,3 +228,21 @@ export function matchingCameraUploadMetadata(
     metadata["contentType"] === contentType
   );
 }
+
+/** Soft capture budget: stop between segments without discarding unsaved footage. */
+export const cameraRecordingBacklogBytes = 128 * 1024 * 1024;
+export const cameraRecordingBacklogClips = 16;
+
+export function cameraRecordingBacklogFull<T extends { blob: { size: number } }>(
+  pending: Iterable<T>,
+  failed: Iterable<T>,
+): boolean {
+  const clips = new Set([...pending, ...failed]);
+  if (clips.size >= cameraRecordingBacklogClips) return true;
+  let bytes = 0;
+  for (const clip of clips) {
+    bytes += clip.blob.size;
+    if (bytes >= cameraRecordingBacklogBytes) return true;
+  }
+  return false;
+}
