@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   cameraCaptureNeedsExitWarning,
   createRecordingLifecycle,
+  shouldBlockCameraNavigation,
   unsavedRecordingSegments,
 } from "../src/lib/camera-recording-lifecycle.ts";
 
@@ -90,4 +91,20 @@ test("pending and failed recording clips remain recoverable without duplicate do
   pending.delete(waiting);
   assert.deepEqual(unsavedRecordingSegments(pending, [failed]), [failed]);
   assert.deepEqual(unsavedRecordingSegments([], []), []);
+});
+
+test("camera route navigation prompts only while footage is at risk", () => {
+  let prompts = 0;
+  const stay = () => {
+    prompts++;
+    return false;
+  };
+  assert.equal(shouldBlockCameraNavigation(false, stay), false);
+  assert.equal(prompts, 0);
+  assert.equal(shouldBlockCameraNavigation(true, stay), true);
+  assert.equal(prompts, 1);
+  assert.equal(
+    shouldBlockCameraNavigation(true, () => true),
+    false,
+  );
 });

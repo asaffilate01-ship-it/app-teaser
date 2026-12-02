@@ -51,3 +51,11 @@ export function cameraCaptureNeedsExitWarning(
 export function unsavedRecordingSegments<T>(pending: Iterable<T>, failed: Iterable<T>): T[] {
   return [...new Set([...pending, ...failed])];
 }
+
+/** Router navigation must require explicit permission while browser-held capture is at risk. */
+export function shouldBlockCameraNavigation(
+  unsavedCapture: boolean,
+  confirmLeave: () => boolean,
+): boolean {
+  return unsavedCapture && !confirmLeave();
+}
