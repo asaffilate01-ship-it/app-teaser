@@ -41,6 +41,7 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   const { roomId, identity, mode, stream, onStream, onStatus, onReady, onError } = options;
   const cameraId = mode === "camera" ? identity : options.cameraId;
   if (!cameraId) throw new Error("Director must select a paired camera.");
+  const selectedCameraId = cameraId;
   const client = getCloudClient();
   await client.realtime.setAuth();
   // A separate RLS-protected topic for each device prevents other operators
@@ -119,7 +120,7 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   }
 
   async function receive(message: CameraSignal): Promise<void> {
-    if (closed || !cameraSignalMatchesPeer(message, identity, cameraId, mode)) return;
+    if (closed || !cameraSignalMatchesPeer(message, identity, selectedCameraId, mode)) return;
     if (message.kind === "ready" && mode === "director") {
       onReady?.(message.from);
     } else if (message.kind === "watch" && mode === "camera" && stream) {
