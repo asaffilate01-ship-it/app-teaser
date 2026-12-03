@@ -147,7 +147,9 @@ function EventTravel({
             value={travelNotes}
             onChange={(item) => setTravelNotes(item.target.value)}
           />
-          <button className="action-primary" disabled={writesDisabled}>Save</button>
+          <button className="action-primary" disabled={writesDisabled}>
+            Save
+          </button>
         </form>
       )}
       {offering && (
@@ -215,7 +217,9 @@ function EventTravel({
             />
           </OfficeField>
           <div className="flex items-end">
-            <button className="action-primary w-full" disabled={writesDisabled}>Offer</button>
+            <button className="action-primary w-full" disabled={writesDisabled}>
+              Offer
+            </button>
           </div>
         </form>
       )}
@@ -293,7 +297,8 @@ function EventTravel({
                                 disabled={writesDisabled}
                                 onClick={() =>
                                   void act(
-                                    () => office.setSeat({
+                                    () =>
+                                      office.setSeat({
                                         userId: data.userId,
                                         organisationId,
                                         booking,
@@ -310,12 +315,14 @@ function EventTravel({
                                 className="app-chip-button"
                                 disabled={writesDisabled}
                                 onClick={() =>
-                                  void act(() => office.setSeat({
-                                        userId: data.userId,
-                                        organisationId,
-                                        booking,
-                                        status: "declined",
-                                      }))
+                                  void act(() =>
+                                    office.setSeat({
+                                      userId: data.userId,
+                                      organisationId,
+                                      booking,
+                                      status: "declined",
+                                    }),
+                                  )
                                 }
                               >
                                 Decline
@@ -324,25 +331,26 @@ function EventTravel({
                           )}
                           {data.myPlayerIds.includes(booking.player_id) &&
                             (booking.status === "requested" || booking.status === "confirmed") && (
-                            <button
-                              type="button"
-                              className="app-chip-button"
-                              disabled={writesDisabled}
-                              onClick={() =>
-                                void act(
-                                  () => office.setSeat({
+                              <button
+                                type="button"
+                                className="app-chip-button"
+                                disabled={writesDisabled}
+                                onClick={() =>
+                                  void act(
+                                    () =>
+                                      office.setSeat({
                                         userId: data.userId,
                                         organisationId,
                                         booking,
                                         status: "cancelled",
                                       }),
-                                  "Seat cancelled",
-                                )
-                              }
-                            >
-                              Cancel seat
-                            </button>
-                          )}
+                                    "Seat cancelled",
+                                  )
+                                }
+                              >
+                                Cancel seat
+                              </button>
+                            )}
                         </span>
                       </div>
                     ))}
@@ -364,7 +372,8 @@ function EventTravel({
                           playerId,
                           data.userId,
                         );
-                        const previous = bookings.find((booking) => booking.player_id === playerId) ?? null;
+                        const previous =
+                          bookings.find((booking) => booking.player_id === playerId) ?? null;
                         const key = `${ride.id}:${playerId}`;
                         const blocker = rideBlocker({
                           isJunior: junior,
@@ -407,7 +416,8 @@ function EventTravel({
                                           organisationId,
                                           ride,
                                           playerId,
-                                          guardianConsent: junior && guardian && (consent[key] ?? false),
+                                          guardianConsent:
+                                            junior && guardian && (consent[key] ?? false),
                                           previous,
                                         }),
                                       "Seat requested — the driver will confirm",
