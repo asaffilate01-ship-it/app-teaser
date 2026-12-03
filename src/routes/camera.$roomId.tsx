@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import logoAsset from "@/assets/criclume-logo-on-dark.png.asset.json";
 import { connectLiveCamera, type LiveCameraSession } from "@/lib/camera-live";
+import { createLiveShareGate } from "@/lib/camera-signals";
 import {
   cameraCloudStop,
   publishCameraToCloud,
@@ -106,6 +107,7 @@ function MatchCamera() {
   const failedSegmentsRef = useRef<RecordingSegment[]>([]);
   const pendingSegmentsRef = useRef(new Set<RecordingSegment>());
   const liveRef = useRef<LiveCameraSession | null>(null);
+  const liveShareGate = useRef(createLiveShareGate()).current;
   const cloudPublisherRef = useRef<CameraCloudPublisher | null>(null);
   const cloudPublisherGate = useRef(createCameraPublisherGate()).current;
   const commandHandlerRef = useRef<(command: Record<string, unknown>) => void>(() => {});
@@ -128,6 +130,7 @@ function MatchCamera() {
   const previewLock = useRef(false);
   const [wakeLockHeld, setWakeLockHeld] = useState(false);
   const [liveSharing, setLiveSharing] = useState(false);
+  const [liveConnecting, setLiveConnecting] = useState(false);
   const [cloudPublishing, setCloudPublishing] = useState(false);
   const [cloudConnecting, setCloudConnecting] = useState(false);
   const [autoRecordArmed, setAutoRecordArmed] = useState(false);
@@ -155,13 +158,14 @@ function MatchCamera() {
       } catch {
         // Release the camera tracks even if the browser recorder fails to stop.
       }
+      liveShareGate.cancel();
       liveRef.current?.close();
       cloudPublisherGate.cancel();
       void cloudPublisherRef.current?.close();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       presenceRef.current?.leave();
     },
-    [recordingLifecycle, cloudPublisherGate],
+    [recordingLifecycle, cloudPublisherGate, liveShareGate],
   );
 
   // In-app links and history navigation do not necessarily unload the document.
@@ -306,8 +310,7 @@ function MatchCamera() {
           setActualCaptureRate(null);
           streamRef.current = null;
           stream.getTracks().forEach((item) => item.stop());
-          liveRef.current?.close();
-          setLiveSharing(false);
+          stopLiveSharing();
           void stopCloudPublisher();
           setMessage("Camera or microphone disconnected. Check that the saved clips uploaded.");
         });
@@ -369,29 +372,52 @@ function MatchCamera() {
   };
 
   const startLiveSharing = async () => {
-    if (!device || !streamRef.current || !consent) {
+    const stream = streamRef.current;
+    if (!device || !stream?.active || !consent || !capturePermission.current) {
       setMessage("Camera preview and club permission are required before live sharing.");
       return;
     }
+    const request = liveShareGate.begin();
+    if (!request) return;
+    setLiveConnecting(true);
     try {
       const connection = await connectLiveCamera({
         roomId,
         identity: device.id,
         mode: "camera",
-        stream: streamRef.current,
-        onError: (error) => setMessage(error),
+        stream,
+        signal: request.signal,
+        onError: (error) => {
+          if (liveShareGate.current(request)) setMessage(error);
+        },
       });
+      if (!liveShareGate.current(request)) {
+        connection.close();
+        return;
+      }
+      if (!capturePermission.current || streamRef.current !== stream || !stream.active) {
+        liveShareGate.release(request);
+        connection.close();
+        setLiveConnecting(false);
+        return;
+      }
       liveRef.current = connection;
       setLiveSharing(true);
       setMessage("Private live feed enabled for authorised match directors.");
     } catch (error) {
+      if (!liveShareGate.release(request)) return;
+      setLiveConnecting(false);
       setMessage(error instanceof Error ? error.message : "Private live share failed.");
+    } finally {
+      if (liveShareGate.current(request)) setLiveConnecting(false);
     }
   };
 
   const stopLiveSharing = () => {
+    liveShareGate.cancel();
     liveRef.current?.close();
     liveRef.current = null;
+    setLiveConnecting(false);
     setLiveSharing(false);
     setMessage("Private live video sharing stopped.");
   };
@@ -1055,15 +1081,23 @@ function MatchCamera() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => (liveSharing ? stopLiveSharing() : void startLiveSharing())}
+                      onClick={() =>
+                        liveSharing || liveConnecting ? stopLiveSharing() : void startLiveSharing()
+                      }
                       className={`${liveSharing ? "action-secondary" : "action-primary"} min-h-11 text-xs`}
                     >
-                      {liveSharing ? "Stop private live share" : "Share live view with director"}
+                      {liveConnecting
+                        ? "Cancel live connection"
+                        : liveSharing
+                          ? "Stop private live share"
+                          : "Share live view with director"}
                     </button>
                     <span className="scoreboard-muted text-[11px]">
-                      {liveSharing
-                        ? "Private feed active"
-                        : "Camera preview is local until sharing is enabled"}
+                      {liveConnecting
+                        ? "Connecting private live feed"
+                        : liveSharing
+                          ? "Private feed active"
+                          : "Camera preview is local until sharing is enabled"}
                     </span>
                   </div>
                 )}
