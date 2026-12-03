@@ -269,7 +269,7 @@ export const en = {
     selectLabel: "Select your country",
     mostPopular: "For clubs",
     pilotNotice:
-      "Club and League plans are set up with you directly for now. Prices shown are for your country; contact us to get started.",
+      "Club and League plans require organisation setup. Public enquiries are currently paused. Prices are shown for your region.",
     free: "Free",
     custom: "Custom",
     plans: [
@@ -317,7 +317,7 @@ export const en = {
           "Season averages, strike rates, milestones and head-to-heads",
           "Co-branded club website on your own domain — or a free yourclub.criclume.com address",
           "Ads still show — clubs earn 30% of the ad money from their own screens",
-          "Data export and priority support",
+          "Data export",
         ],
         cta: "Talk to us",
       },
@@ -738,7 +738,7 @@ export const de: Content = {
     selectLabel: "Land auswählen",
     mostPopular: "Für Vereine",
     pilotNotice:
-      "Club- und Liga-Abos richten wir vorerst direkt mit dir ein. Die Preise gelten für dein Land; melde dich, um zu starten.",
+      "Club- und Liga-Abos erfordern eine Organisationseinrichtung. Öffentliche Anfragen sind derzeit pausiert. Die Preise gelten für deine Region.",
     free: "Kostenlos",
     custom: "Individuell",
     plans: [
@@ -785,7 +785,7 @@ export const de: Content = {
           "Saisondurchschnitte, Strike Rates, Meilensteine und direkte Vergleiche",
           "Co-gebrandete Vereinswebsite mit eigener Domain – oder kostenlose Adresse deinverein.criclume.com",
           "Werbung läuft weiter – Vereine erhalten 30 % der Werbeeinnahmen von den eigenen Bildschirmen",
-          "Datenexport und bevorzugter Support",
+          "Datenexport",
         ],
         cta: "Kontakt aufnehmen",
       },
@@ -1202,7 +1202,7 @@ export const nl: Content = {
     selectLabel: "Kies je land",
     mostPopular: "Voor clubs",
     pilotNotice:
-      "Club- en competitieabonnementen regelen we voorlopig direct met je. De prijzen gelden voor jouw land; neem contact op om te starten.",
+      "Club- en competitieabonnementen vereisen organisatie-inrichting. Openbare aanvragen zijn tijdelijk gepauzeerd. De prijzen gelden voor jouw regio.",
     free: "Gratis",
     custom: "Op maat",
     plans: [
@@ -1250,7 +1250,7 @@ export const nl: Content = {
           "Seizoensgemiddelden, strike rates, mijlpalen en onderlinge duels",
           "Clubwebsite met co-branding op je eigen domein – of een gratis jouwclub.criclume.com-adres",
           "Advertenties blijven draaien – clubs krijgen 30% van de advertentie-inkomsten van de eigen schermen",
-          "Data-export en voorrangssupport",
+          "Data-export",
         ],
         cta: "Neem contact op",
       },
@@ -1669,7 +1669,7 @@ export const af: Content = {
     selectLabel: "Kies jou land",
     mostPopular: "Vir klubs",
     pilotNotice:
-      "Klub- en liga-intekeninge rig ons voorlopig direk saam met jou op. Die pryse geld vir jou land; kontak ons om te begin.",
+      "Klub- en liga-intekeninge vereis organisasie-opstelling. Openbare navrae is tans onderbreek. Pryse geld vir jou streek.",
     free: "Gratis",
     custom: "Pasgemaak",
     plans: [
@@ -1717,7 +1717,7 @@ export const af: Content = {
           "Seisoengemiddeldes, trefsyfers, mylpale en onderlinge stryde",
           "Mede-gebrandmerkte klubwebwerf op julle eie domein – of 'n gratis julleklub.criclume.com-adres",
           "Advertensies wys steeds – klubs kry 30% van die advertensiegeld van hul eie skerms",
-          "Data-uitvoer en voorkeursteun",
+          "Data-uitvoer",
         ],
         cta: "Praat met ons",
       },
@@ -2137,7 +2137,7 @@ export const fr: Content = {
     selectLabel: "Choisissez votre pays",
     mostPopular: "Pour les clubs",
     pilotNotice:
-      "Les offres Club et Ligue sont mises en place directement avec vous pour l'instant. Les prix affichés sont ceux de votre pays ; contactez-nous pour commencer.",
+      "Les offres Club et Ligue nécessitent la configuration de votre organisation. Les demandes publiques sont temporairement suspendues. Les prix correspondent à votre région.",
     free: "Gratuit",
     custom: "Sur mesure",
     plans: [
@@ -2184,7 +2184,7 @@ export const fr: Content = {
           "Moyennes de saison, strike rates, jalons et face-à-face",
           "Site du club co-marqué sur votre propre domaine – ou une adresse gratuite votreclub.criclume.com",
           "La publicité reste affichée – les clubs reçoivent 30 % des recettes publicitaires de leurs propres écrans",
-          "Export des données et support prioritaire",
+          "Export des données",
         ],
         cta: "Nous contacter",
       },

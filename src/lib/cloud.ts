@@ -1,4 +1,5 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { brandedEmailRedirect } from "./invite-redirect";
 import {
   collectScoringPatches,
   isScoringDuty,
@@ -118,7 +119,7 @@ export async function currentCloudSession(): Promise<Session | null> {
 export async function requestSignInLink(email: string, redirectTo: string): Promise<void> {
   const { error } = await getCloudClient().auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: redirectTo, shouldCreateUser: true },
+    options: { emailRedirectTo: brandedEmailRedirect(redirectTo), shouldCreateUser: true },
   });
   if (error) throw error;
 }

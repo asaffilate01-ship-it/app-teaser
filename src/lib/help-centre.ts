@@ -8,7 +8,6 @@ type HelpCopy = {
   clear: string;
   empty: string;
   emptyHint: string;
-  contact: string;
   count: string;
   items: HelpQuestion[];
 };
@@ -19,8 +18,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
     placeholder: "Try cameras, scoring or privacy",
     clear: "Clear search",
     empty: "No matching questions",
-    emptyHint: "Try a different search or contact our team.",
-    contact: "Contact support",
+    emptyHint: "Try a different search.",
     count: "Questions shown",
     items: [
       {
@@ -53,7 +51,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
       },
       {
         q: "Why are some video, billing or AI features unavailable?",
-        a: "Cloud services require the relevant plan, approved club access and configured integrations. Ask CricLume support to confirm availability for your organisation before relying on them.",
+        a: "Cloud services require the relevant plan, approved club access and configured integrations.",
       },
     ],
   },
@@ -62,8 +60,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
     placeholder: "Zum Beispiel Kameras, Scoring oder Datenschutz",
     clear: "Suche löschen",
     empty: "Keine passenden Fragen",
-    emptyHint: "Suche anders oder kontaktiere unser Team.",
-    contact: "Support kontaktieren",
+    emptyHint: "Versuche einen anderen Suchbegriff.",
     count: "Angezeigte Fragen",
     items: [
       {
@@ -96,7 +93,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
       },
       {
         q: "Warum sind manche Video-, Zahlungs- oder KI-Funktionen nicht verfügbar?",
-        a: "Cloud-Dienste benötigen den passenden Tarif, freigegebenen Vereinszugang und konfigurierte Integrationen. Frage den CricLume-Support nach der Verfügbarkeit für deinen Verein.",
+        a: "Cloud-Dienste benötigen den passenden Tarif, freigegebenen Vereinszugang und konfigurierte Integrationen.",
       },
     ],
   },
@@ -105,8 +102,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
     placeholder: "Probeer camera's, scoren of privacy",
     clear: "Wis zoekopdracht",
     empty: "Geen passende vragen",
-    emptyHint: "Probeer een andere zoekterm of neem contact op.",
-    contact: "Contact met support",
+    emptyHint: "Probeer een andere zoekterm.",
     count: "Getoonde vragen",
     items: [
       {
@@ -139,7 +135,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
       },
       {
         q: "Waarom zijn bepaalde video-, betaal- of AI-functies niet beschikbaar?",
-        a: "Clouddiensten vereisen een passend abonnement, goedgekeurde clubtoegang en geconfigureerde integraties. Vraag CricLume-support naar de beschikbaarheid voor je organisatie.",
+        a: "Clouddiensten vereisen een passend abonnement, goedgekeurde clubtoegang en geconfigureerde integraties.",
       },
     ],
   },
@@ -148,8 +144,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
     placeholder: "Probeer kameras, telling of privaatheid",
     clear: "Vee soektog uit",
     empty: "Geen passende vrae nie",
-    emptyHint: "Probeer 'n ander soekterm of kontak ons span.",
-    contact: "Kontak ondersteuning",
+    emptyHint: "Probeer 'n ander soekterm.",
     count: "Vrae gewys",
     items: [
       {
@@ -182,7 +177,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
       },
       {
         q: "Waarom is sekere video-, betalings- of KI-funksies nie beskikbaar nie?",
-        a: "Wolkdienste vereis die toepaslike plan, goedgekeurde klubtoegang en opgestelde integrasies. Vra CricLume-ondersteuning oor beskikbaarheid vir jou organisasie.",
+        a: "Wolkdienste vereis die toepaslike plan, goedgekeurde klubtoegang en opgestelde integrasies.",
       },
     ],
   },
@@ -191,8 +186,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
     placeholder: "Essayez caméra, score ou confidentialité",
     clear: "Effacer la recherche",
     empty: "Aucune question correspondante",
-    emptyHint: "Essayez une autre recherche ou contactez notre équipe.",
-    contact: "Contacter le support",
+    emptyHint: "Essayez une autre recherche.",
     count: "Questions affichées",
     items: [
       {
@@ -225,7 +219,7 @@ export const helpCopy: Record<Lang, HelpCopy> = {
       },
       {
         q: "Pourquoi certaines fonctions vidéo, paiement ou IA sont-elles indisponibles ?",
-        a: "Les services cloud nécessitent l’offre appropriée, un accès club approuvé et des intégrations configurées. Demandez au support CricLume de confirmer la disponibilité pour votre organisation.",
+        a: "Les services cloud nécessitent l’offre appropriée, un accès club approuvé et des intégrations configurées.",
       },
     ],
   },
