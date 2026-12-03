@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { verifiedOfficeRelatedRows, verifiedOfficeRows } from "./club-office-load";
 import type { Database } from "@/integrations/supabase/types";
 import {
   confirmedFeePayment,
@@ -78,7 +79,8 @@ function must<T>(result: { data: T | null; error: { message: string } | null }):
 
 /** Everything the Club office shows. Row-level security decides what each person gets back. */
 export async function loadClubOffice(organisationId: string): Promise<ClubOfficeData> {
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw new Error("Your club office identity could not be verified.");
   const userId = auth.user?.id;
   if (!userId) throw new Error("Sign in again to open the club office.");
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
@@ -101,15 +103,33 @@ export async function loadClubOffice(organisationId: string): Promise<ClubOffice
     accounts,
     claims,
   ] = await Promise.all([
-    supabase
-      .from("club_events")
-      .select("*")
-      .eq("organisation_id", org)
-      .gte("starts_at", since)
-      .order("starts_at")
-      .limit(200),
-    supabase.from("players").select("id").eq("organisation_id", org).eq("linked_user_id", userId),
-    supabase.from("player_guardians").select("*").eq("organisation_id", org),
+    verifiedOfficeRows<ClubEvent>(org, (from, to) =>
+      supabase
+        .from("club_events")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", org)
+        .gte("starts_at", since)
+        .order("starts_at")
+        .order("id")
+        .range(from, to),
+    ),
+    verifiedOfficeRows(org, (from, to) =>
+      supabase
+        .from("players")
+        .select("id,organisation_id", { count: "exact" })
+        .eq("organisation_id", org)
+        .eq("linked_user_id", userId)
+        .order("id")
+        .range(from, to),
+    ),
+    verifiedOfficeRows<GuardianLink>(org, (from, to) =>
+      supabase
+        .from("player_guardians")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", org)
+        .order("id")
+        .range(from, to),
+    ),
     supabase
       .from("fee_schedules")
       .select("*")
@@ -147,12 +167,15 @@ export async function loadClubOffice(organisationId: string): Promise<ClubOffice
       .eq("organisation_id", org)
       .order("created_at", { ascending: false })
       .limit(300),
-    supabase
-      .from("equipment_loans")
-      .select("*")
-      .eq("organisation_id", org)
-      .order("issued_at", { ascending: false })
-      .limit(300),
+    verifiedOfficeRows<EquipmentLoan>(org, (from, to) =>
+      supabase
+        .from("equipment_loans")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", org)
+        .order("issued_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
     supabase.from("travel_drivers").select("*").eq("organisation_id", org),
     supabase.rpc("approved_driver_ids", { p_org: org }),
     supabase
@@ -167,35 +190,69 @@ export async function loadClubOffice(organisationId: string): Promise<ClubOffice
       .order("created_at", { ascending: false })
       .limit(500),
   ]);
-  const eventRows = must(events) as ClubEvent[];
+  const eventRows = events;
   const eventIds = eventRows.map((event) => event.id);
-  const [availability, selections, rides] = eventIds.length
-    ? await Promise.all([
-        supabase.from("event_availability").select("*").in("event_id", eventIds),
-        supabase.from("event_selections").select("*").in("event_id", eventIds),
-        supabase.from("ride_offers").select("*").in("event_id", eventIds),
-      ])
-    : [
-        { data: [], error: null },
-        { data: [], error: null },
-        { data: [], error: null },
-      ];
-  const rideRows = must(rides) as RideOffer[];
-  const rideBookings = rideRows.length
-    ? (must(
-        await supabase
-          .from("ride_bookings")
-          .select("*")
-          .in(
-            "ride_id",
-            rideRows.map((ride) => ride.id),
-          ),
-      ) as RideBooking[])
-    : [];
-  const guardianRows = must(guardians) as GuardianLink[];
+  const [availability, selections, rideRows] = await Promise.all([
+    verifiedOfficeRelatedRows<AvailabilityRow>(
+      org,
+      eventIds,
+      (row) => row.event_id,
+      (ids, from, to) =>
+        supabase
+          .from("event_availability")
+          .select("*", { count: "exact" })
+          .eq("organisation_id", org)
+          .in("event_id", ids)
+          .order("id")
+          .range(from, to),
+    ),
+    verifiedOfficeRelatedRows<SelectionRow>(
+      org,
+      eventIds,
+      (row) => row.event_id,
+      (ids, from, to) =>
+        supabase
+          .from("event_selections")
+          .select("*", { count: "exact" })
+          .eq("organisation_id", org)
+          .in("event_id", ids)
+          .order("id")
+          .range(from, to),
+    ),
+    verifiedOfficeRelatedRows<RideOffer>(
+      org,
+      eventIds,
+      (row) => row.event_id,
+      (ids, from, to) =>
+        supabase
+          .from("ride_offers")
+          .select("*", { count: "exact" })
+          .eq("organisation_id", org)
+          .in("event_id", ids)
+          .order("id")
+          .range(from, to),
+    ),
+  ]);
+  const rideBookings = await verifiedOfficeRelatedRows<RideBooking>(
+    org,
+    rideRows.map((ride) => ride.id),
+    (row) => row.ride_id,
+    (ids, from, to) =>
+      supabase
+        .from("ride_bookings")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", org)
+        .in("ride_id", ids)
+        .order("id")
+        .range(from, to),
+  );
+  const guardianRows = guardians;
+  const { data: finalAuth, error: finalAuthError } = await supabase.auth.getUser();
+  if (finalAuthError || finalAuth.user?.id !== userId)
+    throw new Error("Your account changed while loading the club office. Refresh and try again.");
   const myPlayerIds = [
     ...new Set([
-      ...(must(myPlayers) as { id: string }[]).map((row) => row.id),
+      ...myPlayers.map((row) => row.id),
       ...guardianRows.filter((row) => row.user_id === userId).map((row) => row.player_id),
     ]),
   ];
@@ -203,8 +260,8 @@ export async function loadClubOffice(organisationId: string): Promise<ClubOffice
     userId,
     myPlayerIds,
     events: eventRows,
-    availability: must(availability) as AvailabilityRow[],
-    selections: must(selections) as SelectionRow[],
+    availability,
+    selections,
     rides: rideRows,
     rideBookings,
     drivers: must(drivers) as DriverRow[],
@@ -221,7 +278,7 @@ export async function loadClubOffice(organisationId: string): Promise<ClubOffice
     ),
     items: must(items) as ClubItem[],
     orders: must(orders) as ItemOrder[],
-    loans: must(loans) as EquipmentLoan[],
+    loans,
     guardians: guardianRows,
   };
 }
