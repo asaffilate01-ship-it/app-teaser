@@ -5,6 +5,7 @@ import {
   confirmedFeeWaiver,
   type FeePaymentRequest,
 } from "./fee-payment-receipt";
+import { confirmedPersonalReply, type PersonalAvailability } from "./personal-cricket";
 
 type Tables = Database["public"]["Tables"];
 export type ClubEvent = Tables["club_events"]["Row"];
@@ -258,6 +259,44 @@ export const office = {
         { onConflict: "event_id,player_id" },
       ),
     );
+  },
+  /** Personal quick replies preserve existing notes and refuse stale record updates. */
+  async answerPersonal(input: {
+    userId: string;
+    organisationId: string;
+    eventId: string;
+    playerId: string;
+    status: PersonalAvailability;
+    previous: Pick<AvailabilityRow, "id" | "updated_at"> | null;
+  }) {
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError || auth.user?.id !== input.userId)
+      throw new Error("Your session has changed. Refresh before replying.");
+    const fields = "organisation_id,event_id,player_id,status";
+    const result = input.previous
+      ? await supabase
+          .from("event_availability")
+          .update({ status: input.status })
+          .eq("id", input.previous.id)
+          .eq("organisation_id", input.organisationId)
+          .eq("event_id", input.eventId)
+          .eq("player_id", input.playerId)
+          .eq("updated_at", input.previous.updated_at)
+          .select(fields)
+          .maybeSingle()
+      : await supabase
+          .from("event_availability")
+          .insert({
+            organisation_id: input.organisationId,
+            event_id: input.eventId,
+            player_id: input.playerId,
+            status: input.status,
+          })
+          .select(fields)
+          .maybeSingle();
+    if (result.error) throw new Error(friendly(result.error.message));
+    if (!confirmedPersonalReply(result.data, input))
+      throw new Error("Reply could not be confirmed. Refresh before trying again.");
   },
   async pick(input: Tables["event_selections"]["Insert"]) {
     check(
