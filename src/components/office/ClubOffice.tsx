@@ -267,7 +267,9 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
               writesDisabled={saving || refreshing || Boolean(error)}
             />
           )}
-          {tab === "events" && <EventsPanel {...props} />}
+          {tab === "events" && (
+            <EventsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+          )}
           {tab === "selection" && (
             <SelectionPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
