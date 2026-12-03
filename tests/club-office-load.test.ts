@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  verifiedOfficeRelatedRows,
-  verifiedOfficeRows,
-} from "../src/lib/club-office-load.ts";
+import { verifiedOfficeRelatedRows, verifiedOfficeRows } from "../src/lib/club-office-load.ts";
 
 const source = Array.from({ length: 1201 }, (_, index) => ({
   id: String(index),
