@@ -41,7 +41,10 @@ test("personal matchday schedule includes only linked and eligible players", () 
   });
   assert.deepEqual(
     result.map(({ event: item, playerIds }) => [item.id, playerIds]),
-    [["match", ["mine"]], ["whole", ["mine"]]],
+    [
+      ["match", ["mine"]],
+      ["whole", ["mine"]],
+    ],
   );
   assert.deepEqual(personalMatchdayEvents({ ...base, events: [event], linkedPlayerIds: [] }), []);
 });
