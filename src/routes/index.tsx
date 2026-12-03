@@ -928,22 +928,14 @@ function PricingTab({ regionState }: { regionState: RegionState }) {
                   </li>
                 ))}
               </ul>
-              <button
-                onClick={() => {
-                  if (i === 0) {
-                    window.location.assign("/app");
-                    return;
-                  }
-                  window.location.assign(
-                    i === 1
-                      ? "mailto:hello@criclume.com?subject=CricLume%20Club%20pilot"
-                      : "mailto:hello@criclume.com?subject=CricLume%20League%20pilot",
-                  );
-                }}
-                className={`mt-auto h-11 w-full rounded-full text-sm font-bold uppercase tracking-wider transition-transform active:scale-[0.98] ${featured ? "brand-gradient glow text-primary-foreground" : "border border-border bg-secondary text-foreground"}`}
-              >
-                {p.cta}
-              </button>
+              {i === 0 && (
+                <Link
+                  to="/app"
+                  className="mt-auto inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-secondary text-sm font-bold uppercase tracking-wider text-foreground"
+                >
+                  {p.cta}
+                </Link>
+              )}
             </div>
           );
         })}
@@ -970,14 +962,6 @@ function PricingTab({ regionState }: { regionState: RegionState }) {
               {region.addonPeriod ?? t.pricing.addon.period}
             </span>
           </div>
-          <button
-            onClick={() =>
-              window.location.assign("mailto:hello@criclume.com?subject=CricLume%20video%20add-on")
-            }
-            className="mt-auto h-11 w-full rounded-full border border-border bg-secondary text-sm font-bold uppercase tracking-wider text-foreground transition-transform active:scale-[0.98] md:w-auto md:px-8"
-          >
-            {t.pricing.addon.cta}
-          </button>
         </div>
         <ul className="grid content-start gap-3 sm:grid-cols-2">
           {t.pricing.addon.perks.map((perk) => (
@@ -1134,7 +1118,7 @@ function SearchableFaq() {
           {copy.count}: {visible.length} / {items.length}
         </p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
+      <div className="grid gap-5">
         <div className="min-w-0 space-y-3">
           {visible.length === 0 && (
             <div className="surface-card p-6 text-center">
@@ -1176,17 +1160,6 @@ function SearchableFaq() {
             );
           })}
         </div>
-        <aside className="surface-card space-y-3 p-5">
-          <HelpCircle className="size-6 text-gold" aria-hidden="true" />
-          <h3 className="font-semibold">{copy.contact}</h3>
-          <a
-            href="mailto:hello@criclume.com"
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-border px-3 text-sm font-semibold hover:border-gold/50"
-          >
-            {copy.contact}
-          </a>
-          <p className="break-words text-xs text-muted-foreground">hello@criclume.com</p>
-        </aside>
       </div>
     </div>
   );
