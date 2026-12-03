@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { can } from "@/lib/platform";
 import { selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
 import { office } from "@/lib/club-office-cloud";
+import { clubMatchReadiness } from "@/lib/club-match-readiness";
 import {
   Empty,
   OfficeCard,
@@ -30,7 +31,7 @@ export function SelectionPanel(props: OfficeProps) {
   const [sideSize, setSideSize] = useState(11);
   const [publishing, setPublishing] = useState(false);
   const publishLock = useRef(false);
-  const event = events.find((item) => item.id === eventId) ?? events[0];
+  const event = eventId ? events.find((item) => item.id === eventId) : events[0];
 
   if (!manager) {
     const published = events.filter((item) => item.selection_published_at);
@@ -49,8 +50,29 @@ export function SelectionPanel(props: OfficeProps) {
       </div>
     );
   }
-  if (!event)
-    return <Empty>Add a match or tournament in Events first, then pick the side here.</Empty>;
+  if (!event) {
+    return (
+      <div className="space-y-3">
+        <Empty>Choose an available match or tournament to manage its team sheet.</Empty>
+        {events.length > 0 && (
+          <OfficeField label="Event">
+            <select
+              className="scorer-input"
+              value=""
+              onChange={(item) => setEventId(item.target.value)}
+            >
+              <option value="">Select event</option>
+              {events.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} · {when(item.starts_at)}
+                </option>
+              ))}
+            </select>
+          </OfficeField>
+        )}
+      </div>
+    );
+  }
 
   const picks = data.selections.filter((row) => row.event_id === event.id);
   const answers = new Map<string, Availability>(
@@ -73,6 +95,17 @@ export function SelectionPanel(props: OfficeProps) {
       ({ available: 0, maybe: 1, waitlist: 1, unavailable: 3 })[answers.get(id) ?? "maybe"] ?? 2;
     return rank(a) - rank(b);
   });
+  const readiness = clubMatchReadiness(event, squad, data, new Date().toISOString().slice(0, 10));
+  const readinessCards = [
+    ["Available", readiness.availability.available],
+    ["Maybe", readiness.availability.maybe],
+    ["Unavailable", readiness.availability.unavailable],
+    ["Waiting list", readiness.availability.waitlist],
+    ["No reply shown", readiness.availability.noReply.length],
+    ["Playing", readiness.playing],
+    ["Outbound lift confirmed", readiness.outbound],
+    ["Return lift confirmed", readiness.inbound],
+  ] as const;
   const outsideSquad = picks.filter((pick) => !squad.includes(pick.player_id));
   const canPublish = squad.length > 0 && picks.some((pick) => pick.slot === "playing");
   const publish = async () => {
@@ -156,6 +189,44 @@ export function SelectionPanel(props: OfficeProps) {
         {!squad.length && (
           <Empty>No eligible players in this squad. Check the assigned team roster.</Empty>
         )}
+        <section className="mb-4 space-y-3 rounded-xl border border-border p-3">
+          <div>
+            <h3 className="font-semibold">Match-day readiness</h3>
+            <p className="office-meta">
+              Loaded club records only. Players may arrange transport independently.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {readinessCards.map(([label, value]) => (
+              <div key={label} className="office-stat">
+                <span className="office-label">{label}</span>
+                <strong className="tabular-nums">{value}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1 text-sm">
+            <p>{event.selection_published_at ? "Team sheet published" : "Draft team sheet"}</p>
+            <p>Meeting point: {event.travel_meet_point || "Not recorded"}</p>
+            <p>Meeting time: {when(event.travel_meet_at) || "Not recorded"}</p>
+            <p>{readiness.overdueLoans} overdue kit loans shown for selected players</p>
+          </div>
+          {readiness.selectedWithoutYes.length > 0 && (
+            <div role="status" className="space-y-1">
+              <Pill tone="warn">Selected without an available reply</Pill>
+              <p className="office-meta">
+                {readiness.selectedWithoutYes.map((id) => nameOfPlayer(club, id)).join(", ")}
+              </p>
+            </div>
+          )}
+          {readiness.conflicting.length > 0 && (
+            <div role="alert" className="space-y-1">
+              <Pill tone="warn">Possible overlapping team selections</Pill>
+              <p className="office-meta">
+                {readiness.conflicting.map((id) => nameOfPlayer(club, id)).join(", ")}
+              </p>
+            </div>
+          )}
+        </section>
         {outsideSquad.length > 0 && (
           <div role="alert" className="mb-3 space-y-2 rounded-xl border border-amber-300/30 p-3">
             <p className="text-sm text-amber-200">
