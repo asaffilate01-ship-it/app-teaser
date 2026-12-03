@@ -229,7 +229,8 @@ function EventTravel({
         <div className="space-y-2">
           {rides.map((ride) => {
             const bookings = data.rideBookings.filter(
-              (booking) => booking.organisation_id === organisationId && booking.ride_id === ride.id,
+              (booking) =>
+                booking.organisation_id === organisationId && booking.ride_id === ride.id,
             );
             const left = seatsLeft(
               ride.seats,
