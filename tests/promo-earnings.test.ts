@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   clubEarningsCsv,
   filterClubEarnings,
+  loadVerifiedClubEarnings,
   periodRange,
   readClubEarnings,
   totalsByCurrency,
@@ -46,8 +47,8 @@ test("earnings in different currencies are never added together", () => {
     },
   ];
   assert.deepEqual(totalsByCurrency(rows), [
-    { currency: "PKR", amount: 2250.5, plays: 150 },
     { currency: "GBP", amount: 12, plays: 10 },
+    { currency: "PKR", amount: 2250.5, plays: 150 },
   ]);
 });
 
@@ -97,4 +98,57 @@ test("club earnings exports include the period and protect formula-like text", (
   const csv = clubEarningsCsv(rows, "2026-11-01", "2026-11-30");
   assert.ok(csv.includes("Estimated earnings"));
   assert.ok(csv.includes(`"' =SUM(1,2)",Winter cup,GBP,42,30,12.345,2026-11-01,2026-11-30`));
+});
+
+test("verified earnings retrieves campaign records beyond the REST row cap", async () => {
+  const source = Array.from({ length: 1201 }, (_, index) => ({
+    ...estimate,
+    campaign_id: String(index),
+  }));
+  const rows = await loadVerifiedClubEarnings(async (from, to) => ({
+    data: source.slice(from, to + 1),
+    count: source.length,
+    error: null,
+  }));
+  assert.deepEqual(rows, source);
+});
+
+test("verified earnings rejects incomplete and unavailable reporting responses", async () => {
+  for (const response of [
+    { data: [estimate], count: 2, error: null },
+    { data: [], count: null, error: null },
+    { data: null, count: 0, error: null },
+    { data: null, count: null, error: { message: "Access denied" } },
+  ]) {
+    await assert.rejects(loadVerifiedClubEarnings(async () => response));
+  }
+  const empty = await loadVerifiedClubEarnings(async () => ({
+    data: [],
+    count: 0,
+    error: null,
+  }));
+  assert.deepEqual(empty, []);
+});
+
+test("verified earnings rejects repeated campaign records and changing counts", async () => {
+  const firstPage = Array.from({ length: 500 }, (_, index) => ({
+    ...estimate,
+    campaign_id: String(index),
+  }));
+  await assert.rejects(
+    loadVerifiedClubEarnings(async (from) => ({
+      data: from === 0 ? firstPage : [firstPage[0]!],
+      count: 501,
+      error: null,
+    })),
+    /Duplicate/,
+  );
+  await assert.rejects(
+    loadVerifiedClubEarnings(async (from) => ({
+      data: from === 0 ? firstPage : [],
+      count: from === 0 ? 501 : 500,
+      error: null,
+    })),
+    /changed during loading/,
+  );
 });
