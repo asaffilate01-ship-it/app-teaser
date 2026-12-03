@@ -313,8 +313,7 @@ function NewEvent({
   const issue =
     (endsAt && !plan.ends_at) || (replyBy && !plan.reply_by)
       ? "Choose valid optional dates."
-      : capacity !== null &&
-          (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 200)
+      : capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 200)
         ? "Choose a capacity between 1 and 200."
         : eventPlanIssue(plan);
   const submit = async (event: FormEvent) => {
