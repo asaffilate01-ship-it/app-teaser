@@ -9,6 +9,7 @@ import {
   Gavel,
   HandHeart,
   History,
+  Home,
   KeyRound,
   LoaderCircle,
   MapPin,
@@ -24,6 +25,7 @@ import type { PlatformDashboardData } from "@/lib/platform-cloud";
 import { friendly, loadClubOffice, type ClubOfficeData } from "@/lib/club-office-cloud";
 import { createRefreshCoordinator } from "@/lib/refresh-coordinator";
 import { EventsPanel } from "./EventsPanel";
+import { MyMatchdayPanel } from "./MyMatchdayPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { FeesPanel } from "./FeesPanel";
 import { BookingsPanel } from "./BookingsPanel";
@@ -41,6 +43,7 @@ import { isTicketGate } from "@/lib/tickets";
 import type { OfficeProps } from "./ui";
 
 const tabs = [
+  ["myday", "My cricket", Home],
   ["events", "Events", ClipboardList],
   ["selection", "Team selection", UsersRound],
   ["fees", "Fees", Banknote],
@@ -83,7 +86,8 @@ export function ClubOffice(props: ClubOfficeProps) {
 }
 
 function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
-  const [tab, setTab] = useState<Tab>("events");
+  const personalHome = role === "player" || role === "viewer";
+  const [tab, setTab] = useState<Tab>(personalHome ? "myday" : "events");
   const [data, setData] = useState<ClubOfficeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -165,6 +169,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
   const props: OfficeProps | null = data ? { organisationId, role, data, club, act } : null;
   const visibleTabs = tabs.filter(
     ([value]) =>
+      (value !== "myday" || personalHome || Boolean(data?.myPlayerIds.length)) &&
       (value !== "umpires" || can(role, "umpires.pay")) &&
       (value !== "reminders" || remindersVisible(role)) &&
       (value !== "tickets" || isTicketGate(role)),
@@ -173,7 +178,9 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
     <div className="space-y-4">
       <div>
         <p className="panel-kicker">Club office</p>
-        <h2 className="text-2xl font-bold tracking-tight">Run the club</h2>
+        <h2 className="text-2xl font-bold tracking-tight">
+          {personalHome ? "My cricket club" : "Run the club"}
+        </h2>
         <p className="office-meta">
           Events, availability, selection, fees, bookings, lifts, kit, tickets, volunteers and
           umpires — each person sees only what their role allows.
@@ -253,6 +260,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
       )}
       {props && (
         <div aria-busy={saving || refreshing}>
+          {tab === "myday" && <MyMatchdayPanel {...props} onNavigate={setTab} />}
           {tab === "events" && <EventsPanel {...props} />}
           {tab === "selection" && <SelectionPanel {...props} />}
           {tab === "fees" && <FeesPanel {...props} />}
