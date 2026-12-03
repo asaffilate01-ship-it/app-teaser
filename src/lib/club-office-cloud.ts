@@ -385,9 +385,7 @@ export const office = {
         : query.eq("batting_order", previous.batting_order);
     const result = await query.select("*").maybeSingle();
     if (result.error) throw new Error(friendly(result.error.message));
-    if (
-      !confirmedTeamPick(result.data, key, { ...previous, batting_order: position }, previous.id)
-    )
+    if (!confirmedTeamPick(result.data, key, { ...previous, batting_order: position }, previous.id))
       throw new Error("Batting order changed or could not be confirmed. Refresh the team sheet.");
   },
   async pick(input: Tables["event_selections"]["Insert"]) {
