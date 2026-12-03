@@ -10,6 +10,10 @@ import {
   type Availability,
 } from "@/lib/club-office";
 import { office, type ClubEvent } from "@/lib/club-office-cloud";
+import { changeClubEventStatus, createClubEvent } from "@/lib/club-event-cloud";
+import { eventPlanIssue } from "@/lib/club-event-plan";
+import { personalReplyOpen } from "@/lib/personal-cricket";
+import { EditClubEvent } from "./EditClubEvent";
 import { remindNow } from "./RemindersPanel";
 import {
   Empty,
@@ -57,11 +61,13 @@ export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] 
   );
 }
 
-export function EventsPanel(props: OfficeProps) {
-  const { data, club, role, organisationId, act } = props;
+export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
+  const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
-  const events = upcoming(data.events);
+  const events = upcoming(data.events).filter((event) => event.organisation_id === organisationId);
   const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const scope = { userId: data.userId, organisationId };
   return (
     <div className="space-y-4">
       {manager && <NewEvent {...props} />}
@@ -72,13 +78,13 @@ export function EventsPanel(props: OfficeProps) {
         const squad = squadFor(event, club);
         const answers = new Map<string, Availability>(
           data.availability
-            .filter((row) => row.event_id === event.id)
+            .filter((row) => row.organisation_id === organisationId && row.event_id === event.id)
             .map((row) => [row.player_id, row.status as Availability]),
         );
         const summary = availabilitySummary(squad, answers);
-        const mine = data.myPlayerIds.filter((id) => squad.includes(id) || !event.team_id);
+        const mine = data.myPlayerIds.filter((id) => squad.includes(id));
         const team = club.teams.find((item) => item.id === event.team_id);
-        const closed = !event.availability_open || (!manager && repliesClosed(event.reply_by));
+        const closed = !personalReplyOpen(event, Date.now());
         return (
           <OfficeCard
             key={event.id}
@@ -89,6 +95,14 @@ export function EventsPanel(props: OfficeProps) {
             action={<Pill>{kinds.find(([value]) => value === event.kind)?.[1] ?? event.kind}</Pill>}
           >
             {event.notes && <p className="office-meta mb-3">{event.notes}</p>}
+            {manager && editing === event.id && !event.match_id && (
+              <EditClubEvent
+                key={event.id}
+                {...props}
+                event={event}
+                onClose={() => setEditing(null)}
+              />
+            )}
             {manager && event.team_id && squad.length === 0 && (
               <p role="status" className="mb-3 text-sm text-amber-200">
                 No eligible players in this team. Check its roster before collecting availability.
@@ -129,15 +143,23 @@ export function EventsPanel(props: OfficeProps) {
                           type="button"
                           className="office-choice"
                           aria-pressed={answers.get(playerId) === status}
-                          disabled={closed}
+                          disabled={closed || writesDisabled}
                           onClick={() =>
                             void act(
                               () =>
-                                office.answer({
+                                office.answerPersonal({
+                                  userId: data.userId,
                                   organisationId,
                                   eventId: event.id,
                                   playerId,
                                   status,
+                                  previous:
+                                    data.availability.find(
+                                      (row) =>
+                                        row.organisation_id === organisationId &&
+                                        row.event_id === event.id &&
+                                        row.player_id === playerId,
+                                    ) ?? null,
                                 }),
                               "Answer saved",
                             )
@@ -160,10 +182,11 @@ export function EventsPanel(props: OfficeProps) {
                   <Pill tone="bad">{summary.unavailable} can't</Pill>
                   {summary.waitlist > 0 && <Pill tone="warn">{summary.waitlist} waiting</Pill>}
                   <Pill>{summary.noReply.length} no reply</Pill>
-                  {event.availability_open && summary.noReply.length > 0 && (
+                  {!closed && summary.noReply.length > 0 && (
                     <button
                       type="button"
                       className="app-chip-button"
+                      disabled={writesDisabled}
                       onClick={() =>
                         void remindNow(organisationId, "availability", event.id).catch(
                           (error: unknown) =>
@@ -188,12 +211,9 @@ export function EventsPanel(props: OfficeProps) {
                   <button
                     type="button"
                     className="app-chip-button"
+                    disabled={writesDisabled}
                     onClick={() =>
-                      void act(() =>
-                        office.updateEvent(event.id, {
-                          availability_open: !event.availability_open,
-                        }),
-                      )
+                      void act(() => changeClubEventStatus(scope, event, "toggle-replies"))
                     }
                   >
                     {event.availability_open ? "Close answers" : "Reopen answers"}
@@ -201,19 +221,31 @@ export function EventsPanel(props: OfficeProps) {
                   <button
                     type="button"
                     className="app-chip-button"
+                    disabled={writesDisabled}
                     onClick={() => {
-                      if (window.confirm(`Cancel "${event.title}"?`))
+                      if (
+                        window.confirm(
+                          `Cancel the club event "${event.title}"? Review any linked fixture and travel arrangements separately.`,
+                        )
+                      )
                         void act(
-                          () =>
-                            office.updateEvent(event.id, {
-                              cancelled_at: new Date().toISOString(),
-                            }),
-                          "Event cancelled",
+                          () => changeClubEventStatus(scope, event, "cancel"),
+                          "Club event cancelled",
                         );
                     }}
                   >
                     Cancel event
                   </button>
+                  {!event.match_id && (
+                    <button
+                      type="button"
+                      className="app-chip-button"
+                      disabled={writesDisabled}
+                      onClick={() => setEditing(editing === event.id ? null : event.id)}
+                    >
+                      {editing === event.id ? "Close editor" : "Edit event"}
+                    </button>
+                  )}
                 </div>
                 {open === event.id && (
                   <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
@@ -251,7 +283,13 @@ export function EventsPanel(props: OfficeProps) {
   );
 }
 
-function NewEvent({ club, organisationId, act }: OfficeProps) {
+function NewEvent({
+  club,
+  organisationId,
+  data,
+  act,
+  writesDisabled,
+}: OfficeProps & { writesDisabled: boolean }) {
   const [kind, setKind] = useState<string>("match");
   const [title, setTitle] = useState("");
   const [teamId, setTeamId] = useState("");
@@ -263,24 +301,31 @@ function NewEvent({ club, organisationId, act }: OfficeProps) {
   const [cap, setCap] = useState("");
   const ownTeams = club.teams.filter((team) => !team.external);
   const validTeam = !teamId || ownTeams.some((team) => team.id === teamId);
+  const plan = {
+    title: title.trim(),
+    starts_at: fromLocal(startsAt) ?? "",
+    ends_at: fromLocal(endsAt),
+    location: location.trim() || null,
+    notes: notes.trim() || null,
+    reply_by: fromLocal(replyBy),
+  };
+  const capacity = cap ? Number(cap) : null;
+  const issue =
+    (endsAt && !plan.ends_at) || (replyBy && !plan.reply_by)
+      ? "Choose valid optional dates."
+      : capacity !== null &&
+          (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 200)
+        ? "Choose a capacity between 1 and 200."
+        : eventPlanIssue(plan);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const start = fromLocal(startsAt);
-    if (!start || !validTeam || !title.trim()) return;
+    if (writesDisabled || !validTeam || issue) return;
     const ok = await act(
       () =>
-        office.createEvent({
-          organisation_id: organisationId,
-          kind,
-          title: title.trim(),
-          team_id: teamId || null,
-          starts_at: start,
-          ends_at: fromLocal(endsAt),
-          location: location.trim() || null,
-          notes: notes.trim() || null,
-          reply_by: fromLocal(replyBy),
-          squad_cap: cap ? Math.min(200, Math.max(1, Number(cap))) : null,
-        }),
+        createClubEvent(
+          { userId: data.userId, organisationId },
+          { ...plan, kind, team_id: teamId || null, squad_cap: capacity },
+        ),
       "Event added — players and parents can now answer",
     );
     if (ok) {
@@ -390,8 +435,16 @@ function NewEvent({ club, organisationId, act }: OfficeProps) {
             Choose an available club team or explicitly select Whole club.
           </p>
         )}
+        {issue && title.trim() && (
+          <p role="alert" className="text-sm text-amber-200 sm:col-span-2">
+            {issue}
+          </p>
+        )}
         <div className="flex items-end">
-          <button disabled={!validTeam || !title.trim()} className="action-primary w-full">
+          <button
+            disabled={writesDisabled || !validTeam || Boolean(issue)}
+            className="action-primary w-full"
+          >
             <CalendarPlus className="size-4" /> Add event
           </button>
         </div>
