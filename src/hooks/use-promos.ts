@@ -8,6 +8,7 @@ import {
   reportViewerBoardPlays,
 } from "@/lib/promo.functions";
 import { currentCloudSession } from "@/lib/cloud";
+import { useCloudSession } from "@/hooks/use-cloud-session";
 import {
   countsTowardShare,
   fillPromoSlots,
@@ -16,7 +17,11 @@ import {
   type PromoSurface,
 } from "@/lib/promo-targeting";
 import { housePromos } from "@/lib/house-promos";
-import { currentScopedValue, promoScopeKey } from "@/lib/promo-attribution";
+import {
+  currentScopedValue,
+  promoScopeKey,
+  promoViewerIdentityMatches,
+} from "@/lib/promo-attribution";
 
 type PromoSet = Record<PromoSlot, PromoItem[]>;
 
@@ -35,44 +40,51 @@ export function usePromos(options: {
   const { surface, slug, member, enabled = true } = options;
   const signedIn = member != null;
   const organisationId = member?.organisationId ?? null;
+  const { session, loading, error } = useCloudSession();
+  const observesViewer = signedIn || (surface === "scoreboard" && Boolean(slug));
+  const viewerId = observesViewer ? (session?.user.id ?? null) : null;
+  const ready =
+    !observesViewer ||
+    (!loading &&
+      !error &&
+      (!signedIn || (viewerId !== null && (!member?.userId || member.userId === viewerId))));
+  const active = enabled && ready;
   const scope = promoScopeKey({
     surface,
     slug,
-    userId: member?.userId,
+    userId: viewerId,
     organisationId,
     signedIn,
-    enabled,
+    enabled: active,
   });
   const [loaded, setLoaded] = useState<{ scope: string; value: PromoSet } | null>(null);
   const promos = useMemo(
     () =>
       fillPromoSlots(
-        (enabled && currentScopedValue(loaded, scope)) || { top: [], side: [] },
+        (active && currentScopedValue(loaded, scope)) || { top: [], side: [] },
         { top: [], side: [] },
         housePromos,
       ),
-    [enabled, loaded, scope],
+    [active, loaded, scope],
   );
   const fetchPublic = useServerFn(getPromos);
   const fetchMember = useServerFn(getMemberPromos);
   const reportPublic = useServerFn(reportPromoPlays);
   const reportMember = useServerFn(reportMemberPromoPlays);
   const reportViewer = useServerFn(reportViewerBoardPlays);
-  // On a public scoreboard, a signed-in viewer's plays can count for their own club.
-  const [viewerSignedIn, setViewerSignedIn] = useState(false);
-  // Each attribution scope has its own pending plays; discard unsent old-scope batches.
-  const queue = useMemo(() => ({ ids: [] as string[] }), [scope, viewerSignedIn]);
+  // Discard unsent plays when the account, organisation or board changes.
+  const queue = useMemo(() => ({ ids: [] as string[] }), [scope]);
 
   useEffect(() => {
-    if (!enabled) return;
-    let active = true;
+    if (!active) return;
+    let mounted = true;
     const load = async () => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       try {
         const next = signedIn
-          ? await fetchMember({ data: { organisationId } })
+          ? await fetchMember({ data: { organisationId, expectedUserId: viewerId! } })
           : await fetchPublic({ data: slug ? { surface, slug } : { surface } });
-        if (active) setLoaded({ scope, value: next });
+        if (mounted) setLoaded({ scope, value: next });
       } catch {
         // No ads is a fine outcome.
       }
@@ -81,65 +93,67 @@ export function usePromos(options: {
     // File links last six hours; refresh well before that and pick up new bookings.
     const timer = window.setInterval(() => void load(), 15 * 60_000);
     return () => {
-      active = false;
+      mounted = false;
       window.clearInterval(timer);
     };
-  }, [surface, slug, signedIn, organisationId, fetchMember, fetchPublic, enabled, scope]);
+  }, [surface, slug, signedIn, organisationId, fetchMember, fetchPublic, active, scope, viewerId]);
 
   useEffect(() => {
-    if (surface !== "scoreboard" || !slug) return;
-    let active = true;
-    void currentCloudSession()
-      .then((session) => {
-        if (active) setViewerSignedIn(Boolean(session));
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [surface, slug]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const flush = () => {
+    if (!active) return;
+    let mounted = true;
+    const flush = async () => {
       const batch = [...new Set(queue.ids)].slice(0, 20);
       queue.ids = [];
       if (batch.length === 0) return;
-      const sent = signedIn
-        ? reportMember({ data: { organisationId, creativeIds: batch } })
-        : viewerSignedIn && slug && surface === "scoreboard"
-          ? reportViewer({ data: { slug, creativeIds: batch } })
-          : reportPublic({
-              data: slug ? { surface, slug, creativeIds: batch } : { surface, creativeIds: batch },
-            });
-      void sent.catch(() => undefined);
+      try {
+        if (observesViewer) {
+          const current = await currentCloudSession();
+          if (!promoViewerIdentityMatches(viewerId, current?.user.id ?? null)) return;
+        }
+        if (!mounted) return;
+        if (signedIn && viewerId) {
+          await reportMember({
+            data: { organisationId, creativeIds: batch, expectedUserId: viewerId },
+          });
+        } else if (viewerId && slug && surface === "scoreboard") {
+          await reportViewer({ data: { slug, creativeIds: batch, expectedUserId: viewerId } });
+        } else if (!signedIn) {
+          await reportPublic({
+            data: slug ? { surface, slug, creativeIds: batch } : { surface, creativeIds: batch },
+          });
+        }
+      } catch {
+        // An unverified or failed batch must not be replayed against another account.
+      }
     };
-    const timer = window.setInterval(flush, 30_000);
+    const timer = window.setInterval(() => void flush(), 30_000);
     return () => {
+      mounted = false;
       window.clearInterval(timer);
     };
   }, [
     surface,
     slug,
     signedIn,
-    viewerSignedIn,
+    viewerId,
+    observesViewer,
     organisationId,
     reportMember,
     reportPublic,
     reportViewer,
-    enabled,
+    active,
     queue,
   ]);
 
   const onPlay = useCallback(
     (creativeId: string) => {
-      if (!enabled) return;
+      if (!active) return;
       const item = [...promos.top, ...promos.side].find((entry) => entry.creativeId === creativeId);
       if (!item || !countsTowardShare(item)) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       queue.ids.push(creativeId);
     },
-    [enabled, promos, queue],
+    [active, promos, queue],
   );
 
   return { promos, onPlay };
