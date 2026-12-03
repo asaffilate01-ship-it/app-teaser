@@ -3,6 +3,7 @@ import { can } from "@/lib/platform";
 import { selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
 import { office } from "@/lib/club-office-cloud";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
+import { battingOrderIssues, freeBattingPositions, orderTeamSheet } from "@/lib/team-sheet";
 import {
   Empty,
   OfficeCard,
@@ -21,11 +22,13 @@ const slots = [
   ["reserve", "Reserve"],
 ] as const;
 
-export function SelectionPanel(props: OfficeProps) {
-  const { data, club, role, organisationId, act } = props;
+export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean }) {
+  const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
   const events = upcoming(data.events).filter(
-    (event) => event.kind === "match" || event.kind === "tournament",
+    (event) =>
+      event.organisation_id === organisationId &&
+      (event.kind === "match" || event.kind === "tournament"),
   );
   const [eventId, setEventId] = useState(events[0]?.id ?? "");
   const [sideSize, setSideSize] = useState(11);
@@ -40,7 +43,9 @@ export function SelectionPanel(props: OfficeProps) {
     ) : (
       <div className="space-y-4">
         {published.map((item) => {
-          const picks = data.selections.filter((row) => row.event_id === item.id);
+          const picks = data.selections.filter(
+            (row) => row.organisation_id === organisationId && row.event_id === item.id,
+          );
           return (
             <OfficeCard key={item.id} title={item.title} description={when(item.starts_at)}>
               <TeamSheet picks={picks} club={club} myPlayerIds={data.myPlayerIds} />
@@ -74,10 +79,12 @@ export function SelectionPanel(props: OfficeProps) {
     );
   }
 
-  const picks = data.selections.filter((row) => row.event_id === event.id);
+  const picks = data.selections.filter(
+    (row) => row.organisation_id === organisationId && row.event_id === event.id,
+  );
   const answers = new Map<string, Availability>(
     data.availability
-      .filter((row) => row.event_id === event.id)
+      .filter((row) => row.organisation_id === organisationId && row.event_id === event.id)
       .map((row) => [row.player_id, row.status as Availability]),
   );
   const warnings = selectionWarnings(
@@ -107,9 +114,17 @@ export function SelectionPanel(props: OfficeProps) {
     ["Return lift confirmed", readiness.inbound],
   ] as const;
   const outsideSquad = picks.filter((pick) => !squad.includes(pick.player_id));
-  const canPublish = squad.length > 0 && picks.some((pick) => pick.slot === "playing");
+  const orderIssues = battingOrderIssues(picks, sideSize);
+  const canPublish =
+    squad.length > 0 && picks.some((pick) => pick.slot === "playing") && !orderIssues.length;
+  const editsDisabled = writesDisabled || publishing || Boolean(event.selection_published_at);
+  const keyFor = (playerId: string) => ({
+    organisation_id: organisationId,
+    event_id: event.id,
+    player_id: playerId,
+  });
   const publish = async () => {
-    if (publishLock.current) return;
+    if (publishLock.current || writesDisabled) return;
     if (!event.selection_published_at) {
       if (!canPublish || outsideSquad.length) return;
       if (
@@ -145,6 +160,7 @@ export function SelectionPanel(props: OfficeProps) {
             type="button"
             className={event.selection_published_at ? "action-secondary" : "action-primary"}
             disabled={
+              writesDisabled ||
               publishing ||
               (!event.selection_published_at && (!canPublish || outsideSquad.length > 0))
             }
@@ -180,6 +196,7 @@ export function SelectionPanel(props: OfficeProps) {
               max={15}
               className="scorer-input"
               value={sideSize}
+              disabled={editsDisabled}
               onChange={(item) =>
                 setSideSize(Math.max(4, Math.min(15, Math.round(Number(item.target.value) || 11))))
               }
@@ -227,6 +244,21 @@ export function SelectionPanel(props: OfficeProps) {
             </div>
           )}
         </section>
+        {event.selection_published_at && (
+          <p className="office-meta mb-3">
+            Unpublish the team sheet before changing selections, roles or the batting order.
+          </p>
+        )}
+        {orderIssues.length > 0 && (
+          <div role="alert" className="mb-3 space-y-1">
+            {orderIssues.map((issue) => (
+              <p key={issue} className="text-sm text-amber-200">
+                {issue}
+              </p>
+            ))}
+            <p className="office-meta">Correct the batting order before publishing.</p>
+          </div>
+        )}
         {outsideSquad.length > 0 && (
           <div role="alert" className="mb-3 space-y-2 rounded-xl border border-amber-300/30 p-3">
             <p className="text-sm text-amber-200">
@@ -238,8 +270,17 @@ export function SelectionPanel(props: OfficeProps) {
                 <button
                   type="button"
                   className="app-chip-button"
-                  disabled={publishing}
-                  onClick={() => void act(() => office.unpick(event.id, pick.player_id))}
+                  disabled={editsDisabled}
+                  onClick={() =>
+                    void act(() =>
+                      office.changeTeamPick({
+                        userId: data.userId,
+                        key: keyFor(pick.player_id),
+                        previous: pick,
+                        slot: null,
+                      }),
+                    )
+                  }
                 >
                   Remove
                 </button>
@@ -260,8 +301,22 @@ export function SelectionPanel(props: OfficeProps) {
           {squad.map((playerId) => {
             const pick = picks.find((row) => row.player_id === playerId);
             const answer = answers.get(playerId);
+            const positions = freeBattingPositions(picks, playerId, sideSize);
+            const setOrder = (position: number | null) => {
+              if (editsDisabled || !pick) return;
+              if (position !== null && !positions.includes(position)) return;
+              void act(() =>
+                office.setTeamBattingOrder({
+                  userId: data.userId,
+                  key: keyFor(playerId),
+                  previous: pick,
+                  position,
+                  sideSize,
+                }),
+              );
+            };
             return (
-              <div key={playerId} className="office-row">
+              <div key={playerId} className="office-row flex-wrap">
                 <span className="min-w-0">
                   <span className="font-bold">{nameOfPlayer(club, playerId)}</span>{" "}
                   {answer && (
@@ -278,18 +333,16 @@ export function SelectionPanel(props: OfficeProps) {
                       key={slot}
                       type="button"
                       className="office-choice"
-                      disabled={publishing}
+                      disabled={editsDisabled}
                       aria-pressed={pick?.slot === slot}
                       onClick={() =>
                         void act(() =>
-                          pick?.slot === slot
-                            ? office.unpick(event.id, playerId)
-                            : office.pick({
-                                organisation_id: organisationId,
-                                event_id: event.id,
-                                player_id: playerId,
-                                slot,
-                              }),
+                          office.changeTeamPick({
+                            userId: data.userId,
+                            key: keyFor(playerId),
+                            previous: pick ?? null,
+                            slot: pick?.slot === slot ? null : slot,
+                          }),
                         )
                       }
                     >
@@ -301,7 +354,7 @@ export function SelectionPanel(props: OfficeProps) {
                       <button
                         type="button"
                         className="office-choice"
-                        disabled={publishing}
+                        disabled={editsDisabled}
                         aria-pressed={pick.captain}
                         onClick={() =>
                           void act(() => office.setRole(event.id, playerId, "captain"))
@@ -312,7 +365,7 @@ export function SelectionPanel(props: OfficeProps) {
                       <button
                         type="button"
                         className="office-choice"
-                        disabled={publishing}
+                        disabled={editsDisabled}
                         aria-pressed={pick.wicketkeeper}
                         onClick={() =>
                           void act(() => office.setRole(event.id, playerId, "wicketkeeper"))
@@ -323,6 +376,42 @@ export function SelectionPanel(props: OfficeProps) {
                     </>
                   )}
                 </span>
+                {pick?.slot === "playing" && (
+                  <label className="flex w-full items-center justify-between gap-2 text-sm">
+                    <span className="office-meta">Batting position</span>
+                    <select
+                      className="scorer-input min-h-11 w-36"
+                      value={pick.batting_order ?? ""}
+                      disabled={editsDisabled}
+                      aria-label={`${nameOfPlayer(club, playerId)} batting position`}
+                      onChange={(item) =>
+                        setOrder(item.target.value === "" ? null : Number(item.target.value))
+                      }
+                    >
+                      <option value="">Unassigned</option>
+                      {pick.batting_order !== null && !positions.includes(pick.batting_order) && (
+                        <option value={pick.batting_order} disabled>
+                          {pick.batting_order} (review)
+                        </option>
+                      )}
+                      {positions.map((position) => (
+                        <option key={position} value={position}>
+                          {position}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {pick && pick.slot !== "playing" && pick.batting_order !== null && (
+                  <button
+                    type="button"
+                    className="app-chip-button"
+                    disabled={editsDisabled}
+                    onClick={() => setOrder(null)}
+                  >
+                    Clear invalid batting position
+                  </button>
+                )}
               </div>
             );
           })}
@@ -344,7 +433,7 @@ function TeamSheet({
   return (
     <div className="space-y-3">
       {slots.map(([slot, label]) => {
-        const rows = picks.filter((pick) => pick.slot === slot);
+        const rows = orderTeamSheet(picks.filter((pick) => pick.slot === slot));
         if (!rows.length) return null;
         return (
           <div key={slot}>
@@ -355,6 +444,9 @@ function TeamSheet({
                   key={pick.id}
                   tone={myPlayerIds.includes(pick.player_id) ? "good" : undefined}
                 >
+                  {slot === "playing" && pick.batting_order !== null
+                    ? `${pick.batting_order}. `
+                    : ""}
                   {nameOfPlayer(club, pick.player_id)}
                   {pick.captain ? " (c)" : ""}
                   {pick.wicketkeeper ? " †" : ""}
