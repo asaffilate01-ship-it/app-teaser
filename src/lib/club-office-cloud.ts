@@ -6,6 +6,14 @@ import {
   type FeePaymentRequest,
 } from "./fee-payment-receipt";
 import { confirmedPersonalReply, type PersonalAvailability } from "./personal-cricket";
+import {
+  confirmedTeamPick,
+  sameTeamPickScope,
+  teamPickSlotFields,
+  validBattingPosition,
+  type TeamPickKey,
+  type TeamPickSlot,
+} from "./team-sheet";
 
 type Tables = Database["public"]["Tables"];
 export type ClubEvent = Tables["club_events"]["Row"];
@@ -297,6 +305,90 @@ export const office = {
     if (result.error) throw new Error(friendly(result.error.message));
     if (!confirmedPersonalReply(result.data, input))
       throw new Error("Reply could not be confirmed. Refresh before trying again.");
+  },
+  /** A staff selection change is confirmed against the exact previously loaded row. */
+  async changeTeamPick(input: {
+    userId: string;
+    key: TeamPickKey;
+    previous: SelectionRow | null;
+    slot: TeamPickSlot | null;
+  }) {
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError || auth.user?.id !== input.userId)
+      throw new Error("Your session has changed. Refresh before editing the team.");
+    const { key, previous, slot } = input;
+    if (previous && !sameTeamPickScope(previous, key))
+      throw new Error("The team selection no longer matches this event.");
+    if (slot === null && !previous) return;
+    if (!previous && slot !== null) {
+      const expected = teamPickSlotFields(slot, null);
+      const result = await supabase
+        .from("event_selections")
+        .insert({ ...key, ...expected })
+        .select("*")
+        .maybeSingle();
+      if (result.error) throw new Error(friendly(result.error.message));
+      if (!confirmedTeamPick(result.data, key, expected))
+        throw new Error("Selection could not be confirmed. Refresh the team sheet.");
+      return;
+    }
+    if (!previous) return;
+    const expected = slot === null ? previous : teamPickSlotFields(slot, previous);
+    const base = supabase.from("event_selections");
+    let query = (slot === null ? base.delete() : base.update(expected))
+      .eq("id", previous.id)
+      .eq("organisation_id", key.organisation_id)
+      .eq("event_id", key.event_id)
+      .eq("player_id", key.player_id)
+      .eq("slot", previous.slot)
+      .eq("captain", previous.captain)
+      .eq("wicketkeeper", previous.wicketkeeper);
+    query =
+      previous.batting_order === null
+        ? query.is("batting_order", null)
+        : query.eq("batting_order", previous.batting_order);
+    const result = await query.select("*").maybeSingle();
+    if (result.error) throw new Error(friendly(result.error.message));
+    if (!confirmedTeamPick(result.data, key, expected, previous.id))
+      throw new Error("Selection changed or could not be confirmed. Refresh the team sheet.");
+  },
+  async setTeamBattingOrder(input: {
+    userId: string;
+    key: TeamPickKey;
+    previous: SelectionRow;
+    position: number | null;
+    sideSize: number;
+  }) {
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError || auth.user?.id !== input.userId)
+      throw new Error("Your session has changed. Refresh before editing the team.");
+    const { key, previous, position, sideSize } = input;
+    if (
+      !sameTeamPickScope(previous, key) ||
+      (previous.slot !== "playing" && position !== null) ||
+      !validBattingPosition(position, sideSize)
+    )
+      throw new Error("Choose a valid batting position for this team sheet.");
+    let query = supabase
+      .from("event_selections")
+      .update({ batting_order: position })
+      .eq("id", previous.id)
+      .eq("organisation_id", key.organisation_id)
+      .eq("event_id", key.event_id)
+      .eq("player_id", key.player_id)
+      .eq("slot", previous.slot)
+      .eq("captain", previous.captain)
+      .eq("wicketkeeper", previous.wicketkeeper);
+    query =
+      previous.batting_order === null
+        ? query.is("batting_order", null)
+        : query.eq("batting_order", previous.batting_order);
+    const result = await query.select("*").maybeSingle();
+    if (result.error) throw new Error(friendly(result.error.message));
+    if (
+      !confirmedTeamPick(result.data, key, { ...previous, batting_order: position }, previous.id)
+    )
+      throw new Error("Batting order changed or could not be confirmed. Refresh the team sheet.");
   },
   async pick(input: Tables["event_selections"]["Insert"]) {
     check(
