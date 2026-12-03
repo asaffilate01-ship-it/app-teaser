@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cameraSignalMatchesPeer, isCameraSignal } from "../src/lib/camera-signals.ts";
+import {
+  cameraSignalMatchesPeer,
+  createLiveShareGate,
+  isCameraSignal,
+} from "../src/lib/camera-signals.ts";
 
 test("only bounded and addressed live camera messages are accepted", () => {
   assert.equal(isCameraSignal({ kind: "ready", from: "camera-device-1" }), true);
@@ -105,4 +109,18 @@ test("camera operators accept only directed camera-side signalling", () => {
     false,
   );
   assert.equal(isCameraSignal({ kind: "ready", from: " " }), false);
+});
+
+test("private sharing cancellation aborts only the current connection request", () => {
+  const gate = createLiveShareGate();
+  const first = gate.begin()!;
+  assert.equal(gate.begin(), null);
+  assert.equal(gate.current(first), true);
+  gate.cancel();
+  assert.equal(first.signal.aborted, true);
+  const next = gate.begin()!;
+  assert.equal(gate.release(first), false);
+  assert.equal(gate.current(next), true);
+  assert.equal(gate.release(next), true);
+  assert.equal(next.signal.aborted, true);
 });

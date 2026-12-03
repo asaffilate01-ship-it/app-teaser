@@ -18,6 +18,7 @@ export interface LiveCameraOptions {
   identity: string;
   mode: "director" | "camera";
   stream?: MediaStream;
+  signal?: AbortSignal;
   onStream?: (deviceId: string, stream: MediaStream | null) => void;
   onStatus?: (deviceId: string, state: LiveConnectionState) => void;
   onReady?: (deviceId: string) => void;
@@ -39,11 +40,14 @@ function getIceServers(): RTCIceServer[] {
 
 export async function connectLiveCamera(options: LiveCameraOptions): Promise<LiveCameraSession> {
   const { roomId, identity, mode, stream, onStream, onStatus, onReady, onError } = options;
+  const signal = options.signal;
+  signal?.throwIfAborted();
   const cameraId = mode === "camera" ? identity : options.cameraId;
   if (!cameraId) throw new Error("Director must select a paired camera.");
   const selectedCameraId = cameraId;
   const client = getCloudClient();
   await client.realtime.setAuth();
+  signal?.throwIfAborted();
   // A separate RLS-protected topic for each device prevents other operators
   // from seeing a camera they do not own.
   const channel: RealtimeChannel = client.channel("camera-live:" + roomId + ":" + cameraId, {
@@ -53,8 +57,10 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   let closed = false;
   let subscribed = false;
   let joined = false;
+  let rejectJoin: ((reason: Error) => void) | null = null;
 
   async function send(message: CameraSignal): Promise<void> {
+    signal?.throwIfAborted();
     if (closed || !subscribed) throw new Error("Live camera signalling is disconnected.");
     const result = await channel.send({ type: "broadcast", event: "rtc", payload: message });
     if (result !== "ok") throw new Error("Live camera signalling is unavailable.");
@@ -73,6 +79,8 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   }
 
   function createPeer(remoteId: string): Peer {
+    signal?.throwIfAborted();
+    if (closed) throw new Error("Private live video is disconnected.");
     release(remoteId);
     const connection = new RTCPeerConnection({ iceServers: getIceServers() });
     const peer: Peer = { connection, candidates: [] };
@@ -120,7 +128,8 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
   }
 
   async function receive(message: CameraSignal): Promise<void> {
-    if (closed || !cameraSignalMatchesPeer(message, identity, selectedCameraId, mode)) return;
+    if (closed || signal?.aborted) return;
+    if (!cameraSignalMatchesPeer(message, identity, selectedCameraId, mode)) return;
     if (message.kind === "ready" && mode === "director") {
       onReady?.(message.from);
     } else if (message.kind === "watch" && mode === "camera" && stream) {
@@ -158,8 +167,28 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
     }
   });
 
+  function close() {
+    if (closed) return;
+    signal?.removeEventListener("abort", abort);
+    for (const remoteId of peers.keys()) {
+      void send({ kind: "leave", from: identity, to: remoteId }).catch(() => {});
+      release(remoteId);
+    }
+    closed = true;
+    subscribed = false;
+    void client.removeChannel(channel);
+  }
+
+  function abort() {
+    rejectJoin?.(new Error("Private live sharing cancelled."));
+    close();
+  }
+
+  signal?.addEventListener("abort", abort, { once: true });
   try {
+    signal?.throwIfAborted();
     await new Promise<void>((resolve, reject) => {
+      rejectJoin = reject;
       channel.subscribe((status, error) => {
         if (closed) return;
         if (status === "SUBSCRIBED") {
@@ -176,23 +205,14 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
         }
       });
     });
+    rejectJoin = null;
+    signal?.throwIfAborted();
+    if (mode === "camera") await send({ kind: "ready", from: identity });
+    signal?.throwIfAborted();
   } catch (error) {
-    closed = true;
-    subscribed = false;
-    void client.removeChannel(channel);
+    rejectJoin = null;
+    close();
     throw error;
-  }
-
-  if (mode === "camera") {
-    try {
-      await send({ kind: "ready", from: identity });
-    } catch (error) {
-      closed = true;
-      subscribed = false;
-      for (const remoteId of peers.keys()) release(remoteId);
-      void client.removeChannel(channel);
-      throw error;
-    }
   }
 
   return {
@@ -204,15 +224,6 @@ export async function connectLiveCamera(options: LiveCameraOptions): Promise<Liv
     announce: async () => {
       if (mode === "camera") await send({ kind: "ready", from: identity });
     },
-    close: () => {
-      if (closed) return;
-      for (const remoteId of peers.keys()) {
-        void send({ kind: "leave", from: identity, to: remoteId }).catch(() => {});
-        release(remoteId);
-      }
-      closed = true;
-      subscribed = false;
-      void client.removeChannel(channel);
-    },
+    close,
   };
 }

@@ -79,3 +79,27 @@ export function cameraSignalMatchesPeer(
     signal.kind === "leave"
   );
 }
+
+/** Own one private sharing request and invalidate it before another may begin. */
+export function createLiveShareGate() {
+  let active: AbortController | null = null;
+  return {
+    begin(): AbortController | null {
+      if (active) return null;
+      active = new AbortController();
+      return active;
+    },
+    current: (request: AbortController) => active === request && !request.signal.aborted,
+    cancel: () => {
+      const request = active;
+      active = null;
+      request?.abort();
+    },
+    release(request: AbortController): boolean {
+      if (active !== request) return false;
+      active = null;
+      request.abort();
+      return true;
+    },
+  };
+}
