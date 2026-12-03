@@ -9,6 +9,7 @@ import {
 import { verifiedBillingRedirect } from "./billing-redirect.ts";
 import { billingReturnUrl } from "./billing-return.ts";
 import { confirmedMemberChange } from "./member-operation.ts";
+import { readPersonalCareer, type PersonalCareer } from "./personal-cricket.ts";
 export { externalTeams } from "./external-teams.ts";
 import { getCloudClient, invokePlatformFunction } from "@/lib/cloud";
 import type { CompetitionRules, PlatformRole, PointAdjustment } from "@/lib/platform";
@@ -59,6 +60,7 @@ export interface PlayerRecord {
     runOuts: number;
   };
   consent: ConsentRecord | null;
+  personalCareer?: PersonalCareer | null;
 }
 
 export interface ConsentRecord {
@@ -454,7 +456,9 @@ export async function loadOrganisationDashboard(
       rows<Record<string, unknown>>(
         client
           .from("player_career_stats")
-          .select("player_id,runs,balls_faced,wickets,balls_bowled,catches,stumpings,run_outs")
+          .select(
+            "player_id,runs,balls_faced,wickets,balls_bowled,catches,stumpings,run_outs,fours,sixes,runs_conceded",
+          )
           .in("player_id", ids)
           .order("player_id")
           .range(from, to),
@@ -670,6 +674,7 @@ export async function loadOrganisationDashboard(
         publicProfile: Boolean(row["public_profile"]),
         teamIds: playerTeams.get(id) ?? [],
         consent: latestConsent.get(id) ?? null,
+        personalCareer: readPersonalCareer(careers.get(id)),
         career: {
           runs: asNumber(career["runs"]),
           ballsFaced: asNumber(career["balls_faced"]),

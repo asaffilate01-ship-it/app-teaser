@@ -1,4 +1,6 @@
 import { personalMatchdayEvents, personalPublishedPick } from "@/lib/player-matchday";
+import { office } from "@/lib/club-office-cloud";
+import { personalCareerRates, personalReplyOpen } from "@/lib/personal-cricket";
 import { Empty, OfficeCard, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
 
 const replyLabels: Record<string, string> = {
@@ -14,13 +16,19 @@ const pickLabels: Record<string, string> = {
 };
 
 type Destination = "events" | "selection" | "travel" | "store" | "fees";
+const replyChoices = ["available", "maybe", "unavailable"] as const;
 
 export function MyMatchdayPanel({
   organisationId,
   data,
   club,
+  act,
   onNavigate,
-}: OfficeProps & { onNavigate: (destination: Destination) => void }) {
+  writesDisabled,
+}: OfficeProps & {
+  onNavigate: (destination: Destination) => void;
+  writesDisabled: boolean;
+}) {
   const linked = new Set(data.myPlayerIds);
   const players = club.players.filter((player) => linked.has(player.id));
   const own = new Set(players.map((player) => player.id));
@@ -104,6 +112,7 @@ export function MyMatchdayPanel({
                   row.event_id === event.id &&
                   row.player_id === id,
               );
+              const replyOpen = personalReplyOpen(event, Date.now());
               const pick = personalPublishedPick(event, id, data.selections);
               const booking = data.rideBookings.filter(
                 (row) =>
@@ -113,27 +122,67 @@ export function MyMatchdayPanel({
                   (row.status === "confirmed" || row.status === "requested"),
               );
               return (
-                <div key={id} className="office-row flex-wrap">
-                  <span className="font-bold">{nameOfPlayer(club, id)}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Pill tone={reply?.status === "available" ? "good" : undefined}>
-                      {replyLabels[reply?.status ?? ""] ?? "No reply shown"}
-                    </Pill>
-                    {(event.kind === "match" || event.kind === "tournament") && (
-                      <Pill tone={pick?.slot === "playing" ? "good" : undefined}>
-                        {event.selection_published_at
-                          ? (pickLabels[pick?.slot ?? ""] ?? "No published pick shown")
-                          : "Selection not published"}
+                <div key={id} className="space-y-2 border-b border-border py-3 last:border-b-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">{nameOfPlayer(club, id)}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Pill tone={reply?.status === "available" ? "good" : undefined}>
+                        {replyLabels[reply?.status ?? ""] ?? "No reply shown"}
                       </Pill>
-                    )}
-                    {booking.length > 0 && (
-                      <Pill>
-                        {booking.some((row) => row.status === "confirmed")
-                          ? "Lift confirmed"
-                          : "Lift requested"}
-                      </Pill>
-                    )}
+                      {(event.kind === "match" || event.kind === "tournament") && (
+                        <Pill tone={pick?.slot === "playing" ? "good" : undefined}>
+                          {event.selection_published_at
+                            ? (pickLabels[pick?.slot ?? ""] ?? "No published pick shown")
+                            : "Selection not published"}
+                        </Pill>
+                      )}
+                      {booking.length > 0 && (
+                        <Pill>
+                          {booking.some((row) => row.status === "confirmed")
+                            ? "Lift confirmed"
+                            : "Lift requested"}
+                        </Pill>
+                      )}
+                    </div>
                   </div>
+                  {replyOpen ? (
+                    <div className="flex flex-wrap gap-2">
+                      {replyChoices.map((status) => {
+                        const selected =
+                          reply?.status === status ||
+                          (status === "available" && reply?.status === "waitlist");
+                        return (
+                          <button
+                            key={status}
+                            type="button"
+                            className="app-chip-button min-h-11"
+                            aria-pressed={selected}
+                            aria-label={`${nameOfPlayer(club, id)}: ${replyLabels[status]}`}
+                            disabled={writesDisabled || selected}
+                            onClick={() => {
+                              if (writesDisabled || !personalReplyOpen(event, Date.now())) return;
+                              void act(
+                                () =>
+                                  office.answerPersonal({
+                                    userId: data.userId,
+                                    organisationId,
+                                    eventId: event.id,
+                                    playerId: id,
+                                    status,
+                                    previous: reply ?? null,
+                                  }),
+                                "Reply recorded. Check your updated availability.",
+                              );
+                            }}
+                          >
+                            {replyLabels[status]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="office-meta">Availability replies are closed.</p>
+                  )}
                 </div>
               );
             })}
@@ -164,6 +213,60 @@ export function MyMatchdayPanel({
         >
           View more events
         </button>
+      )}
+      {players.length > 0 && (
+        <OfficeCard
+          title="My career performance"
+          description="Recorded career totals available in this club workspace. Missing records are not treated as zero."
+        >
+          <div className="space-y-4">
+            {players.map((player) => {
+              const career = player.personalCareer;
+              if (!career) {
+                return (
+                  <div key={player.id} className="space-y-2">
+                    <h3 className="font-bold">{player.name}</h3>
+                    <Empty>Complete career statistics are not available yet.</Empty>
+                  </div>
+                );
+              }
+              const rates = personalCareerRates(career);
+              const rate = (value: number | null) => (value === null ? "—" : value.toFixed(2));
+              const metrics = [
+                ["Runs", career.runs],
+                ["Balls faced", career.ballsFaced],
+                ["Batting strike rate", rate(rates.battingStrikeRate)],
+                ["Fours", career.fours],
+                ["Sixes", career.sixes],
+                ["Wickets", career.wickets],
+                ["Balls bowled", career.ballsBowled],
+                ["Runs conceded", career.runsConceded],
+                ["Bowling average", rate(rates.bowlingAverage)],
+                ["Bowling strike rate", rate(rates.bowlingStrikeRate)],
+                ["Catches", career.catches],
+                ["Stumpings", career.stumpings],
+                ["Run-outs", career.runOuts],
+              ] as const;
+              return (
+                <section key={player.id} className="space-y-3">
+                  <h3 className="font-bold">{player.name}</h3>
+                  <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    {metrics.map(([label, value]) => (
+                      <div key={label} className="office-stat">
+                        <dt className="office-label">{label}</dt>
+                        <dd className="font-bold tabular-nums">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              );
+            })}
+          </div>
+          <p className="office-meta mt-3">
+            A dash means the rate is undefined. Batting average needs recorded dismissals, which
+            this career aggregate does not provide.
+          </p>
+        </OfficeCard>
       )}
       {loans.length > 0 && (
         <OfficeCard title="Borrowed kit" description="Outstanding equipment in the loaded records.">
