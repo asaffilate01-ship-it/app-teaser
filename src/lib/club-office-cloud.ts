@@ -486,17 +486,18 @@ export const office = {
   }) {
     await verifyTravelUser(input.userId);
     const { ride, previous, organisationId, playerId, guardianConsent } = input;
-    if (ride.organisation_id !== organisationId || ride.cancelled_at || !seatRequestAllowed(previous))
+    if (
+      ride.organisation_id !== organisationId ||
+      ride.cancelled_at ||
+      !seatRequestAllowed(previous)
+    )
       throw new Error("This seat is no longer available to request. Refresh the travel plan.");
     const key = {
       organisation_id: organisationId,
       ride_id: ride.id,
       player_id: playerId,
     };
-    if (
-      previous &&
-      !confirmedTravelSeat(previous, key, "cancelled", previous.guardian_consent)
-    )
+    if (previous && !confirmedTravelSeat(previous, key, "cancelled", previous.guardian_consent))
       throw new Error("The previous booking does not match this seat.");
     const player = await supabase
       .from("players")
