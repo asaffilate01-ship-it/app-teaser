@@ -14,11 +14,7 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
         <h2 className="font-semibold">Competition control centre</h2>
         <p className="text-sm text-muted-foreground">No selected competition is available.</p>
         {data.competitions.length > 0 && (
-          <button
-            type="button"
-            className="action-secondary"
-            onClick={() => setSelectedId("")}
-          >
+          <button type="button" className="action-secondary" onClick={() => setSelectedId("")}>
             Choose another competition
           </button>
         )}
