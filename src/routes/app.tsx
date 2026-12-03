@@ -2526,7 +2526,7 @@ function CommentaryPanel({
         <div className="broadcast-panel space-y-3 p-4">
           <h2 className="panel-kicker">AI over summary</h2>
           <p className="text-xs text-muted-foreground">
-            A short write-up of the latest overs, written by Lovable AI. Uses AI credits each time.
+            A short AI-assisted summary of the latest overs. AI usage limits apply.
           </p>
           {cloudSession.session ? (
             <button
