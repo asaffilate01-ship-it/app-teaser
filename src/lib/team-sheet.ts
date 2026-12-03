@@ -78,7 +78,9 @@ export function battingOrderIssues(picks: readonly TeamPickFields[], sideSize: n
   }
   return [
     ...(invalid ? ["Clear or correct invalid batting positions."] : []),
-    ...[...repeated].sort((a, b) => a - b).map((number) => `Batting position ${number} is assigned twice.`),
+    ...[...repeated]
+      .sort((a, b) => a - b)
+      .map((number) => `Batting position ${number} is assigned twice.`),
   ];
 }
 
