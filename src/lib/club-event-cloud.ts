@@ -38,11 +38,7 @@ export async function createClubEvent(
 }
 
 /** Update only the exact event version the organiser opened. */
-export async function reviseClubEvent(
-  scope: EventScope,
-  previous: ClubEvent,
-  plan: ClubEventPlan,
-) {
+export async function reviseClubEvent(scope: EventScope, previous: ClubEvent, plan: ClubEventPlan) {
   await verifyEventUser(scope);
   if (
     previous.organisation_id !== scope.organisationId ||
