@@ -33,7 +33,8 @@ export function MyMatchdayPanel({
     now: Date.now(),
   });
   const loans = data.loans.filter(
-    (loan) => loan.organisation_id === organisationId && own.has(loan.player_id) && !loan.returned_at,
+    (loan) =>
+      loan.organisation_id === organisationId && own.has(loan.player_id) && !loan.returned_at,
   );
   const actions: { tab: Destination; label: string }[] = [
     { tab: "events", label: "Availability & calendar" },
@@ -50,7 +51,9 @@ export function MyMatchdayPanel({
         description="Your personal match-day overview, using the records currently loaded for this club."
       >
         {players.length === 0 ? (
-          <Empty>Ask your club administrator to link your player or guardian profile to this login.</Empty>
+          <Empty>
+            Ask your club administrator to link your player or guardian profile to this login.
+          </Empty>
         ) : (
           <div className="flex flex-wrap gap-2">
             {players.map((player) => (
@@ -124,7 +127,11 @@ export function MyMatchdayPanel({
                       </Pill>
                     )}
                     {booking.length > 0 && (
-                      <Pill>{booking.some((row) => row.status === "confirmed") ? "Lift confirmed" : "Lift requested"}</Pill>
+                      <Pill>
+                        {booking.some((row) => row.status === "confirmed")
+                          ? "Lift confirmed"
+                          : "Lift requested"}
+                      </Pill>
                     )}
                   </div>
                 </div>
@@ -164,7 +171,8 @@ export function MyMatchdayPanel({
             <div key={loan.id} className="office-row">
               <div>
                 <p className="font-bold">
-                  {loan.quantity} × {data.items.find((item) => item.id === loan.item_id)?.name ?? "Item"}
+                  {loan.quantity} ×{" "}
+                  {data.items.find((item) => item.id === loan.item_id)?.name ?? "Item"}
                 </p>
                 <p className="office-meta">{nameOfPlayer(club, loan.player_id)}</p>
               </div>
