@@ -136,6 +136,9 @@ export function MyMatchdayPanel({
                             : "Selection not published"}
                         </Pill>
                       )}
+                      {pick?.slot === "playing" && pick.batting_order !== null && (
+                        <Pill>Batting {pick.batting_order}</Pill>
+                      )}
                       {booking.length > 0 && (
                         <Pill>
                           {booking.some((row) => row.status === "confirmed")
