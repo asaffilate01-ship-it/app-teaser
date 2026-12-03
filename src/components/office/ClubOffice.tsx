@@ -260,7 +260,13 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
       )}
       {props && (
         <div aria-busy={saving || refreshing}>
-          {tab === "myday" && <MyMatchdayPanel {...props} onNavigate={setTab} />}
+          {tab === "myday" && (
+            <MyMatchdayPanel
+              {...props}
+              onNavigate={setTab}
+              writesDisabled={saving || refreshing || Boolean(error)}
+            />
+          )}
           {tab === "events" && <EventsPanel {...props} />}
           {tab === "selection" && <SelectionPanel {...props} />}
           {tab === "fees" && <FeesPanel {...props} />}
