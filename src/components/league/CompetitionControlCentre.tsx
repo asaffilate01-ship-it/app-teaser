@@ -5,9 +5,26 @@ import type { PlatformDashboardData } from "@/lib/platform-cloud";
 
 export function CompetitionControlCentre({ data }: { data: PlatformDashboardData }) {
   const [selectedId, setSelectedId] = useState("");
-  const competition =
-    data.competitions.find((item) => item.id === selectedId) ?? data.competitions[0];
-  if (!competition) return null;
+  const competition = selectedId
+    ? data.competitions.find((item) => item.id === selectedId)
+    : data.competitions[0];
+  if (!competition) {
+    return (
+      <section className="broadcast-panel space-y-3 p-4">
+        <h2 className="font-semibold">Competition control centre</h2>
+        <p className="text-sm text-muted-foreground">No selected competition is available.</p>
+        {data.competitions.length > 0 && (
+          <button
+            type="button"
+            className="action-secondary"
+            onClick={() => setSelectedId("")}
+          >
+            Choose another competition
+          </button>
+        )}
+      </section>
+    );
+  }
   const summary = competitionOverview(competition.id, data.fixtures, data.matches, Date.now());
   const cards = [
     [Trophy, "Fixtures", summary.total],
@@ -18,6 +35,8 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
   const queues = [
     [CalendarDays, "Missing start time", summary.missingSchedule],
     [MapPin, "Missing venue", summary.missingGround],
+    [ClipboardCheck, "Missing rule version", summary.missingRule],
+    [CalendarDays, "Past scheduled starts", summary.pastScheduled],
     [ClipboardCheck, "Results awaiting sign-off", summary.pendingResults],
   ] as const;
   const teamName = (id: string) => data.teams.find((team) => team.id === id)?.name ?? "Team";
@@ -128,8 +147,8 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
         )}
       </section>
       <p className="text-xs text-muted-foreground">
-        Based on loaded workspace records. Results awaiting sign-off are advisory; use the Results
-        desk to confirm outcomes. No fixtures or results are changed here.
+        Based on loaded workspace records. Past scheduled starts need review, not automatic
+        cancellation. Confirm outcomes in the Results desk. No fixtures or results are changed here.
       </p>
     </section>
   );
