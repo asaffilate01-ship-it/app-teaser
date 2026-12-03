@@ -95,7 +95,6 @@ export function confirmedPersonalReply(
     row.organisation_id === request.organisationId &&
     row.event_id === request.eventId &&
     row.player_id === request.playerId &&
-    (row.status === request.status ||
-      (request.status === "available" && row.status === "waitlist"))
+    (row.status === request.status || (request.status === "available" && row.status === "waitlist"))
   );
 }
