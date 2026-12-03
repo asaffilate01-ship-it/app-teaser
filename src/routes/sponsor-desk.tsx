@@ -1753,7 +1753,7 @@ function DomainRequest({
             value={records}
             disabled={disabled}
             onChange={(e) => setRecords(e.target.value)}
-            placeholder={"TXT _lovable lovable_verify=…\nTXT _lovable.www lovable_verify=…"}
+            placeholder="Enter the exact DNS verification records supplied by hosting."
           />
         </label>
         {row.kind === "criclume" &&
