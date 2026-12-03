@@ -6,7 +6,7 @@ import {
   clubEarningsCsv,
   filterClubEarnings,
   formatMoney,
-  readClubEarnings,
+  loadVerifiedClubEarnings,
   periodRange,
   totalsByCurrency,
   type EarningsPeriod,
@@ -44,13 +44,17 @@ export function AdEarningsPanel({
     let active = true;
     const load = async () => {
       try {
-        const { data, error } = await getCloudClient().rpc("club_promo_earnings", {
-          p_organisation_id: organisationId,
-          p_from: from,
-          p_to: to,
-        });
-        if (error) throw error;
-        const rows = readClubEarnings(data);
+        const rows = await loadVerifiedClubEarnings((start, end) =>
+          getCloudClient()
+            .rpc(
+              "club_promo_earnings",
+              { p_organisation_id: organisationId, p_from: from, p_to: to },
+              { count: "exact" },
+            )
+            .order("campaign_id")
+            .order("currency")
+            .range(start, end),
+        );
         if (active) setResult({ scope, rows, error: null });
       } catch {
         if (active)
@@ -190,7 +194,7 @@ export function AdEarningsPanel({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="office-meta" role="status">
-                Showing {filtered.length} of {rows.length} loaded estimates.
+                Showing {filtered.length} of {rows.length} verified estimate records.
               </p>
               <button
                 type="button"
@@ -233,8 +237,8 @@ export function AdEarningsPanel({
             </ul>
             {!filtered.length && <Empty>No loaded estimates match these filters.</Empty>}
             <p className="office-meta">
-              Keep financial exports private. Totals and exports cover filtered, loaded records
-              only.
+              Keep financial exports private. Totals and exports cover the filtered reporting
+              records, not a reconciled payout ledger.
             </p>
           </div>
         )}

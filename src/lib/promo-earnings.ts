@@ -1,4 +1,5 @@
 import { toCsv } from "./stats-export.ts";
+import { collectVerifiedDashboardPages } from "./dashboard-load.ts";
 
 /** Pure helpers for the club's ad earnings view. */
 export interface PromoEarningRow {
@@ -48,7 +49,7 @@ export function totalsByCurrency(
       amount: Math.round(value.amount * 100) / 100,
       plays: value.plays,
     }))
-    .sort((a, b) => b.amount - a.amount);
+    .sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
 export function formatMoney(amount: number, currency: string): string {
@@ -117,6 +118,35 @@ export function readClubEarnings(value: unknown): PromoEarningRow[] {
       estimated_earnings: earnings,
     };
   });
+}
+
+/** Read every campaign estimate using exact counts and unique campaign/currency keys.
+ * Counts and page identity checks prevent incomplete reports, but do not certify settlement.
+ */
+export async function loadVerifiedClubEarnings(
+  load: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
+    data: unknown;
+    error: { message: string } | null;
+    count: number | null;
+  }>,
+): Promise<PromoEarningRow[]> {
+  const records = await collectVerifiedDashboardPages(async (from, to) => {
+    const response = await load(from, to);
+    return {
+      count: response.count,
+      error: response.error,
+      data: response.error
+        ? null
+        : readClubEarnings(response.data).map((row) => ({
+            id: JSON.stringify([row.campaign_id, row.currency]),
+            row,
+          })),
+    };
+  });
+  return records.map(({ row }) => row);
 }
 
 export function filterClubEarnings(
