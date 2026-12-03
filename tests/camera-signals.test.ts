@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cameraSignalMatchesPeer, createLiveShareGate, isCameraSignal } from "../src/lib/camera-signals.ts";
+import {
+  cameraSignalMatchesPeer,
+  createLiveShareGate,
+  isCameraSignal,
+} from "../src/lib/camera-signals.ts";
 
 test("only bounded and addressed live camera messages are accepted", () => {
   assert.equal(isCameraSignal({ kind: "ready", from: "camera-device-1" }), true);
