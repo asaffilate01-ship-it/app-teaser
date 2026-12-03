@@ -15,6 +15,12 @@ import {
   type TeamPickKey,
   type TeamPickSlot,
 } from "./team-sheet";
+import {
+  confirmedTravelSeat,
+  seatRequestAllowed,
+  seatTransitionAllowed,
+  validTravelOffer,
+} from "./club-travel";
 
 type Tables = Database["public"]["Tables"];
 export type ClubEvent = Tables["club_events"]["Row"];
@@ -298,6 +304,12 @@ export function friendly(message: string): string {
   return message.replace(/^.*?ERROR:\s*/i, "");
 }
 
+async function verifyTravelUser(userId: string): Promise<void> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || data.user?.id !== userId)
+    throw new Error("Your session has changed. Refresh before updating travel.");
+}
+
 export const office = {
   async createEvent(input: Tables["club_events"]["Insert"]) {
     check(await supabase.from("club_events").insert(input));
@@ -468,38 +480,161 @@ export const office = {
       }),
     );
   },
-  async offerRide(input: Tables["ride_offers"]["Insert"]) {
-    check(await supabase.from("ride_offers").insert(input));
+  async offerRide(input: {
+    organisation_id: string;
+    event_id: string;
+    driver_user_id: string;
+    seats: number;
+    direction: string;
+    meet_point: string;
+    departs_at: string | null;
+  }) {
+    await verifyTravelUser(input.driver_user_id);
+    if (!validTravelOffer(input)) throw new Error("Enter valid lift details.");
+    const { data, error } = await supabase
+      .from("ride_offers")
+      .insert(input)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(friendly(error.message));
+    if (
+      !data ||
+      data.organisation_id !== input.organisation_id ||
+      data.event_id !== input.event_id ||
+      data.driver_user_id !== input.driver_user_id ||
+      data.seats !== input.seats ||
+      data.direction !== input.direction ||
+      data.meet_point !== input.meet_point ||
+      data.cancelled_at !== null
+    )
+      throw new Error("Lift offer could not be confirmed. Refresh before retrying.");
   },
-  async cancelRide(id: string) {
-    check(
-      await supabase
-        .from("ride_offers")
-        .update({ cancelled_at: new Date().toISOString() })
-        .eq("id", id),
-    );
+  async cancelRide(input: { userId: string; organisationId: string; ride: RideOffer }) {
+    await verifyTravelUser(input.userId);
+    const { ride, organisationId } = input;
+    if (ride.organisation_id !== organisationId || ride.cancelled_at)
+      throw new Error("This lift is no longer active in your club.");
+    const { data, error } = await supabase
+      .from("ride_offers")
+      .update({ cancelled_at: new Date().toISOString() })
+      .eq("id", ride.id)
+      .eq("organisation_id", organisationId)
+      .eq("event_id", ride.event_id)
+      .is("cancelled_at", null)
+      .select("id,organisation_id,event_id,cancelled_at")
+      .maybeSingle();
+    if (error) throw new Error(friendly(error.message));
+    if (
+      !data ||
+      data.id !== ride.id ||
+      data.organisation_id !== organisationId ||
+      data.event_id !== ride.event_id ||
+      !data.cancelled_at
+    )
+      throw new Error("Lift cancellation could not be confirmed. Refresh the travel plan.");
   },
   async requestSeat(input: {
+    userId: string;
     organisationId: string;
-    rideId: string;
+    ride: RideOffer;
     playerId: string;
     guardianConsent: boolean;
+    previous: RideBooking | null;
   }) {
-    check(
-      await supabase.from("ride_bookings").upsert(
-        {
-          organisation_id: input.organisationId,
-          ride_id: input.rideId,
-          player_id: input.playerId,
-          guardian_consent: input.guardianConsent,
-          status: "requested",
-        },
-        { onConflict: "ride_id,player_id" },
-      ),
-    );
+    await verifyTravelUser(input.userId);
+    const { ride, previous, organisationId, playerId, guardianConsent } = input;
+    if (
+      ride.organisation_id !== organisationId ||
+      ride.cancelled_at ||
+      !seatRequestAllowed(previous)
+    )
+      throw new Error("This seat is no longer available to request. Refresh the travel plan.");
+    const key = {
+      organisation_id: organisationId,
+      ride_id: ride.id,
+      player_id: playerId,
+    };
+    if (previous && !confirmedTravelSeat(previous, key, "cancelled", previous.guardian_consent))
+      throw new Error("The previous booking does not match this seat.");
+    const player = await supabase
+      .from("players")
+      .select("id,is_junior")
+      .eq("organisation_id", organisationId)
+      .eq("id", playerId)
+      .maybeSingle();
+    if (player.error || !player.data)
+      throw new Error("The player's travel eligibility could not be verified.");
+    if (player.data.is_junior || guardianConsent) {
+      const guardian = await supabase
+        .from("player_guardians")
+        .select("id")
+        .eq("organisation_id", organisationId)
+        .eq("player_id", playerId)
+        .eq("user_id", input.userId)
+        .limit(1)
+        .maybeSingle();
+      if (guardian.error || !guardian.data || !guardianConsent)
+        throw new Error("A linked parent or guardian must approve this lift.");
+    }
+    const activeRide = await supabase
+      .from("ride_offers")
+      .select("id")
+      .eq("organisation_id", organisationId)
+      .eq("event_id", ride.event_id)
+      .eq("id", ride.id)
+      .is("cancelled_at", null)
+      .maybeSingle();
+    if (activeRide.error || !activeRide.data)
+      throw new Error("This lift is no longer available. Refresh the travel plan.");
+    const fields = { guardian_consent: guardianConsent, status: "requested" };
+    const result = previous
+      ? await supabase
+          .from("ride_bookings")
+          .update(fields)
+          .eq("id", previous.id)
+          .eq("organisation_id", organisationId)
+          .eq("ride_id", ride.id)
+          .eq("player_id", playerId)
+          .eq("status", "cancelled")
+          .eq("updated_at", previous.updated_at)
+          .select("*")
+          .maybeSingle()
+      : await supabase
+          .from("ride_bookings")
+          .insert({ ...key, ...fields })
+          .select("*")
+          .maybeSingle();
+    if (result.error) throw new Error(friendly(result.error.message));
+    if (!confirmedTravelSeat(result.data, key, "requested", guardianConsent, previous?.id))
+      throw new Error("Seat request could not be confirmed. Refresh before retrying.");
   },
-  async setSeat(id: string, status: "confirmed" | "declined" | "cancelled") {
-    check(await supabase.from("ride_bookings").update({ status }).eq("id", id));
+  async setSeat(input: {
+    userId: string;
+    organisationId: string;
+    booking: RideBooking;
+    status: "confirmed" | "declined" | "cancelled";
+  }) {
+    await verifyTravelUser(input.userId);
+    const { booking, organisationId, status } = input;
+    if (
+      booking.organisation_id !== organisationId ||
+      !seatTransitionAllowed(booking.status, status)
+    )
+      throw new Error("This seat status can no longer be changed.");
+    const { data, error } = await supabase
+      .from("ride_bookings")
+      .update({ status })
+      .eq("id", booking.id)
+      .eq("organisation_id", organisationId)
+      .eq("ride_id", booking.ride_id)
+      .eq("player_id", booking.player_id)
+      .eq("status", booking.status)
+      .eq("updated_at", booking.updated_at)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(friendly(error.message));
+    if (!confirmedTravelSeat(data, booking, status, booking.guardian_consent, booking.id))
+      throw new Error("Seat status changed or could not be confirmed. Refresh the travel plan.");
   },
   async approveDriver(input: {
     organisationId: string;
