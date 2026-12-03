@@ -126,23 +126,23 @@ export function MyMatchdayPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold">{nameOfPlayer(club, id)}</span>
                     <div className="flex flex-wrap gap-1.5">
-                    <Pill tone={reply?.status === "available" ? "good" : undefined}>
-                      {replyLabels[reply?.status ?? ""] ?? "No reply shown"}
-                    </Pill>
-                    {(event.kind === "match" || event.kind === "tournament") && (
-                      <Pill tone={pick?.slot === "playing" ? "good" : undefined}>
-                        {event.selection_published_at
-                          ? (pickLabels[pick?.slot ?? ""] ?? "No published pick shown")
-                          : "Selection not published"}
+                      <Pill tone={reply?.status === "available" ? "good" : undefined}>
+                        {replyLabels[reply?.status ?? ""] ?? "No reply shown"}
                       </Pill>
-                    )}
-                    {booking.length > 0 && (
-                      <Pill>
-                        {booking.some((row) => row.status === "confirmed")
-                          ? "Lift confirmed"
-                          : "Lift requested"}
-                      </Pill>
-                    )}
+                      {(event.kind === "match" || event.kind === "tournament") && (
+                        <Pill tone={pick?.slot === "playing" ? "good" : undefined}>
+                          {event.selection_published_at
+                            ? (pickLabels[pick?.slot ?? ""] ?? "No published pick shown")
+                            : "Selection not published"}
+                        </Pill>
+                      )}
+                      {booking.length > 0 && (
+                        <Pill>
+                          {booking.some((row) => row.status === "confirmed")
+                            ? "Lift confirmed"
+                            : "Lift requested"}
+                        </Pill>
+                      )}
                     </div>
                   </div>
                   {replyOpen ? (
