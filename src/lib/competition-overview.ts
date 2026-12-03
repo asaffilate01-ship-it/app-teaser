@@ -18,6 +18,14 @@ export function competitionOverview(
     (fixture) => !fixture.startsAt || !Number.isFinite(Date.parse(fixture.startsAt)),
   );
   const missingGround = open.filter((fixture) => !fixture.groundId);
+  const missingRule = open.filter((fixture) => !fixture.ruleVersionId);
+  const pastScheduled = open.filter(
+    (fixture) =>
+      fixture.status === "scheduled" &&
+      fixture.startsAt !== null &&
+      Number.isFinite(now) &&
+      Date.parse(fixture.startsAt) < now,
+  );
   const upcoming = open
     .filter((fixture) => fixture.startsAt && Date.parse(fixture.startsAt) >= now)
     .sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!) || a.id.localeCompare(b.id));
@@ -35,6 +43,8 @@ export function competitionOverview(
     pendingResults,
     missingSchedule,
     missingGround,
+    missingRule,
+    pastScheduled,
     upcoming,
     liveMatches,
   };

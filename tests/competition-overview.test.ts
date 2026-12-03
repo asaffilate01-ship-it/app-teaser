@@ -76,3 +76,26 @@ test("next fixtures are chronological and live counts stay within the selected c
     ["invalid"],
   );
 });
+
+test("competition readiness identifies missing rule versions and past scheduled starts", () => {
+  const rows = [
+    fixture("missing", { ruleVersionId: null }),
+    fixture("past", { startsAt: "2026-11-28T10:00:00Z", ruleVersionId: "rules" }),
+    fixture("live", {
+      startsAt: "2026-11-28T10:00:00Z",
+      status: "live",
+      ruleVersionId: "rules",
+    }),
+    fixture("done", { status: "completed", ruleVersionId: null }),
+    fixture("other", { competitionId: "other", ruleVersionId: null }),
+  ];
+  const summary = competitionOverview("cup", rows, [], now);
+  assert.deepEqual(
+    summary.missingRule.map((row) => row.id),
+    ["missing"],
+  );
+  assert.deepEqual(
+    summary.pastScheduled.map((row) => row.id),
+    ["past"],
+  );
+});
