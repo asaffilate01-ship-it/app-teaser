@@ -3,12 +3,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PromoItem, PromoSlot } from "./promo-targeting";
 import { creditedClub } from "./promo-credit";
+import { promoViewerIdentityMatches } from "./promo-attribution";
 
 type PromoSet = Record<PromoSlot, PromoItem[]>;
 const empty: PromoSet = { top: [], side: [] };
 const slug = z.string().regex(/^[a-z0-9-]{3,80}$/);
 const surface = z.enum(["ground", "scoreboard", "app"]);
 const ids = z.array(z.string().uuid()).min(1).max(20);
+const expectedUserId = z.string().uuid();
 
 /** Ads for a public screen (ground big screen, public scoreboard) or a signed-out phone. */
 export const getPromos = createServerFn({ method: "POST" })
@@ -46,9 +48,12 @@ export const reportPromoPlays = createServerFn({ method: "POST" })
 export const getMemberPromos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ organisationId: z.string().uuid().nullable().optional() }).parse(data ?? {}),
+    z
+      .object({ organisationId: z.string().uuid().nullable().optional(), expectedUserId })
+      .parse(data ?? {}),
   )
   .handler(async ({ data, context }): Promise<PromoSet> => {
+    if (!promoViewerIdentityMatches(data.expectedUserId, context.userId)) return empty;
     try {
       // Club adverts only for a club the signed-in person really belongs to.
       let organisationId: string | null = null;
@@ -70,9 +75,12 @@ export const getMemberPromos = createServerFn({ method: "POST" })
 export const reportMemberPromoPlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ organisationId: z.string().uuid().nullable(), creativeIds: ids }).parse(data),
+    z
+      .object({ organisationId: z.string().uuid().nullable(), creativeIds: ids, expectedUserId })
+      .parse(data),
   )
   .handler(async ({ data, context }) => {
+    if (!promoViewerIdentityMatches(data.expectedUserId, context.userId)) return { counted: 0 };
     try {
       let organisationId: string | null = null;
       if (data.organisationId) {
@@ -95,8 +103,11 @@ export const reportMemberPromoPlays = createServerFn({ method: "POST" })
  */
 export const reportViewerBoardPlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ slug, creativeIds: ids }).parse(data))
+  .inputValidator((data: unknown) =>
+    z.object({ slug, creativeIds: ids, expectedUserId }).parse(data),
+  )
   .handler(async ({ data, context }) => {
+    if (!promoViewerIdentityMatches(data.expectedUserId, context.userId)) return { counted: 0 };
     try {
       const { clubsForBoard, countPlays } = await import("./promo.server");
       const clubs = await clubsForBoard(data.slug);

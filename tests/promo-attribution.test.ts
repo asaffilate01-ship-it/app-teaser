@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   currentScopedValue,
   promoScopeKey,
+  promoViewerIdentityMatches,
   scorerPromoOrganisation,
 } from "../src/lib/promo-attribution.ts";
 
@@ -52,4 +53,12 @@ test("cached ad creatives never cross user, organisation or board scopes", () =>
   ]) {
     assert.equal(currentScopedValue(snapshot, promoScopeKey({ ...input, ...patch })), null);
   }
+});
+
+test("queued advert plays must not cross sign-in, sign-out or account changes", () => {
+  assert.equal(promoViewerIdentityMatches("user-a", "user-a"), true);
+  assert.equal(promoViewerIdentityMatches(null, null), true);
+  assert.equal(promoViewerIdentityMatches("user-a", "user-b"), false);
+  assert.equal(promoViewerIdentityMatches("user-a", null), false);
+  assert.equal(promoViewerIdentityMatches(null, "user-a"), false);
 });

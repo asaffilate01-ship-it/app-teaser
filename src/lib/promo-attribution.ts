@@ -34,3 +34,11 @@ export function currentScopedValue<T>(
 ): T | null {
   return snapshot?.scope === scope ? snapshot.value : null;
 }
+
+/** A queued play belongs to the exact account present when it was recorded. */
+export function promoViewerIdentityMatches(
+  expected: string | null,
+  actual: string | null,
+): boolean {
+  return expected === actual;
+}
