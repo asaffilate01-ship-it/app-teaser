@@ -49,11 +49,13 @@ export function personalMatchdayEvents<T extends MatchdayEvent>(input: {
 }
 
 /** A draft team sheet must never appear as a selection in the member's dashboard. */
-export function personalPublishedPick<T extends {
-  organisation_id: string;
-  event_id: string;
-  player_id: string;
-}>(event: MatchdayEvent, playerId: string, picks: readonly T[]): T | undefined {
+export function personalPublishedPick<
+  T extends {
+    organisation_id: string;
+    event_id: string;
+    player_id: string;
+  },
+>(event: MatchdayEvent, playerId: string, picks: readonly T[]): T | undefined {
   if (!event.selection_published_at || event.cancelled_at) return undefined;
   return picks.find(
     (pick) =>
