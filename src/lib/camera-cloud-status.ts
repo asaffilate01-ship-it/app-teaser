@@ -50,3 +50,26 @@ export function cameraCloudControls(input: {
       !input.busy && (!verified || (cameraCloudActive(input.state) && input.state !== "stopping")),
   };
 }
+
+/** Only the current publisher may complete or update the camera connection. */
+export function createCameraPublisherGate() {
+  let generation = 0;
+  let active: number | null = null;
+  return {
+    begin(): number | null {
+      if (active !== null) return null;
+      active = ++generation;
+      return active;
+    },
+    current: (id: number) => active === id,
+    busy: () => active !== null,
+    cancel: () => {
+      active = null;
+    },
+    release(id: number): boolean {
+      if (active !== id) return false;
+      active = null;
+      return true;
+    },
+  };
+}
