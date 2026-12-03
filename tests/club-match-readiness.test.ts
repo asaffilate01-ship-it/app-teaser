@@ -27,7 +27,10 @@ const base = {
   rides: [],
   rideBookings: [],
   loans: [],
-} as Pick<ClubOfficeData, "events" | "availability" | "selections" | "rides" | "rideBookings" | "loans">;
+} as Pick<
+  ClubOfficeData,
+  "events" | "availability" | "selections" | "rides" | "rideBookings" | "loans"
+>;
 
 test("readiness counts only eligible and scoped players without duplicating selections", () => {
   const result = clubMatchReadiness(event, ["a", "b"], base, "2027-01-09");
@@ -44,10 +47,7 @@ test("readiness flags a selected player in another overlapping club match", () =
     starts_at: "2027-01-10T14:00:00Z",
     ends_at: "2027-01-10T17:00:00Z",
   };
-  const picks = [
-    ...base.selections,
-    { ...base.selections[0]!, event_id: other.id },
-  ];
+  const picks = [...base.selections, { ...base.selections[0]!, event_id: other.id }];
   const data = { ...base, events: [event, other], selections: picks };
   assert.deepEqual(clubMatchReadiness(event, ["a", "b"], data, "2027-01-09").conflicting, ["a"]);
   const cancelled = { ...other, cancelled_at: event.starts_at };
