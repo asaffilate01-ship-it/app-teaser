@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/theme/BrandLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -170,12 +170,6 @@ export function LegalPage({
         <h1 className="mt-2 font-display text-4xl font-bold md:text-6xl">{title}</h1>
         <p className="mt-2 text-sm text-slate-500">{subtitle}</p>
         <article className="legal-copy mt-10 space-y-5">{children}</article>
-        <a
-          href="mailto:hello@criclume.com"
-          className="mt-10 inline-flex h-11 items-center gap-2 rounded-full border border-white/10 px-5 text-sm font-bold"
-        >
-          <Mail className="size-4 text-amber-300" /> Contact CricLume
-        </a>
       </main>
     </div>
   );
