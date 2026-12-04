@@ -294,7 +294,9 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
               <ClubPromosPanel organisationId={organisationId} role={role} />
             </div>
           )}
-          {tab === "access" && <AccessPanel {...props} />}
+          {tab === "access" && (
+            <AccessPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+          )}
           {tab === "reminders" && remindersVisible(role) && (
             <RemindersPanel key={organisationId} {...props} />
           )}
