@@ -426,11 +426,7 @@ function Loans({
           className="mb-3 grid gap-2 sm:grid-cols-[1.2fr_1.2fr_5rem_1fr_auto]"
           onSubmit={(event) => {
             event.preventDefault();
-            if (
-              writesDisabled ||
-              issue ||
-              !club.players.some((player) => player.id === playerId)
-            )
+            if (writesDisabled || issue || !club.players.some((player) => player.id === playerId))
               return;
             void act(
               () => issueEquipment(scope, { itemId, playerId, quantity, due: due || null }),
@@ -481,7 +477,10 @@ function Loans({
             value={due}
             onChange={(event) => setDue(event.target.value)}
           />
-          <button className="action-primary" disabled={writesDisabled || Boolean(issue) || !playerId}>
+          <button
+            className="action-primary"
+            disabled={writesDisabled || Boolean(issue) || !playerId}
+          >
             Lend
           </button>
         </form>
@@ -531,7 +530,9 @@ function Loans({
                   {status === "returned" ? (
                     <div>
                       <Pill tone="good">Returned {day(loan.returned_at)}</Pill>
-                      <p className="office-meta">{loan.condition_note || "Condition not recorded"}</p>
+                      <p className="office-meta">
+                        {loan.condition_note || "Condition not recorded"}
+                      </p>
                     </div>
                   ) : (
                     <>
@@ -542,7 +543,9 @@ function Loans({
                         disabled={writesDisabled}
                         onClick={() => {
                           const note = returnCondition(
-                            window.prompt("Record return condition (e.g. good, damaged, needs repair)"),
+                            window.prompt(
+                              "Record return condition (e.g. good, damaged, needs repair)",
+                            ),
                           );
                           if (note === null) return;
                           void act(() => returnEquipment(scope, loan, note), "Return recorded");
