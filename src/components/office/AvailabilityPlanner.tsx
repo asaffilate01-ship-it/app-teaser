@@ -11,7 +11,13 @@ const labels = {
   unanswered: "No verified reply",
 } as const;
 
-export function AvailabilityPlanner({ organisationId, role, club, data }: OfficeProps) {
+export function AvailabilityPlanner({
+  organisationId,
+  role,
+  club,
+  data,
+  onSelectEvent,
+}: OfficeProps & { onSelectEvent: (eventId: string) => void }) {
   const [days, setDays] = useState<7 | 28 | 90>(28);
   const [team, setTeam] = useState("");
   const [search, setSearch] = useState("");
@@ -95,6 +101,13 @@ export function AvailabilityPlanner({ organisationId, role, club, data }: Office
                 .filter(Boolean)
                 .join(" · ")}
             >
+              <button
+                type="button"
+                className="app-chip-button mb-3 min-h-11"
+                onClick={() => onSelectEvent(event.id)}
+              >
+                Manage team selection
+              </button>
               {squad.length === 0 ? (
                 <Empty>No eligible squad loaded. Check the team roster.</Empty>
               ) : (
