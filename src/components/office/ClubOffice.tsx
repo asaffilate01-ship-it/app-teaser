@@ -6,6 +6,7 @@ import {
   Car,
   Coins,
   ClipboardList,
+  CalendarRange,
   Gavel,
   HandHeart,
   History,
@@ -24,6 +25,8 @@ import type { PlatformRole } from "@/lib/platform";
 import type { PlatformDashboardData } from "@/lib/platform-cloud";
 import { friendly, loadClubOffice, type ClubOfficeData } from "@/lib/club-office-cloud";
 import { createRefreshCoordinator } from "@/lib/refresh-coordinator";
+import { officeNavigation } from "@/lib/office-navigation";
+import { AvailabilityPlanner } from "./AvailabilityPlanner";
 import { EventsPanel } from "./EventsPanel";
 import { MyMatchdayPanel } from "./MyMatchdayPanel";
 import { SelectionPanel } from "./SelectionPanel";
@@ -44,6 +47,7 @@ import type { OfficeProps } from "./ui";
 
 const tabs = [
   ["myday", "My cricket", Home],
+  ["planning", "Availability planner", CalendarRange],
   ["events", "Events", ClipboardList],
   ["selection", "Team selection", UsersRound],
   ["fees", "Fees", Banknote],
@@ -88,6 +92,7 @@ export function ClubOffice(props: ClubOfficeProps) {
 function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
   const personalHome = role === "player" || role === "viewer";
   const [tab, setTab] = useState<Tab>(personalHome ? "myday" : "events");
+  const [selectionEventId, setSelectionEventId] = useState<string | undefined>();
   const [data, setData] = useState<ClubOfficeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -169,11 +174,16 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
   const props: OfficeProps | null = data ? { organisationId, role, data, club, act } : null;
   const visibleTabs = tabs.filter(
     ([value]) =>
+      (value !== "planning" || can(role, "events.manage")) &&
       (value !== "myday" || personalHome || Boolean(data?.myPlayerIds.length)) &&
       (value !== "umpires" || can(role, "umpires.pay")) &&
       (value !== "reminders" || remindersVisible(role)) &&
       (value !== "tickets" || isTicketGate(role)),
   );
+  const navigation = officeNavigation(visibleTabs, role);
+  const activeTab = visibleTabs.some(([value]) => value === tab)
+    ? tab
+    : (navigation.primary[0]?.[0] ?? "events");
   return (
     <div className="space-y-4">
       <div>
@@ -213,38 +223,48 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
           Refresh failed. Displayed records may be out of date. Refresh before saving changes.
         </p>
       )}
-      <label className="block md:hidden">
-        <span className="office-label">Club office section</span>
-        <select
-          className="scorer-input w-full"
-          value={tab}
-          onChange={(event) => {
-            const selected = visibleTabs.find(([value]) => value === event.target.value);
-            if (selected) setTab(selected[0]);
-          }}
-        >
-          {visibleTabs.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="hidden md:block">
-        <nav className="office-tabs" aria-label="Club office">
-          {visibleTabs.map(([value, label, Icon]) => (
+      <nav className="space-y-3" aria-label="Club office">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {navigation.primary.map(([value, label, Icon]) => (
             <button
               key={value}
               type="button"
-              aria-current={tab === value ? "page" : undefined}
-              className="office-tab"
+              aria-current={activeTab === value ? "page" : undefined}
+              className="office-tab min-h-12 w-full justify-center whitespace-normal text-center"
               onClick={() => setTab(value)}
             >
-              <Icon className="size-4" aria-hidden="true" /> {label}
+              <Icon className="size-4 shrink-0" aria-hidden="true" /> {label}
             </button>
           ))}
-        </nav>
-      </div>
+        </div>
+        {navigation.secondary.length > 0 && (
+          <label className="block">
+            <span className="office-label">More club tools</span>
+            <select
+              className="scorer-input min-h-11 w-full"
+              value={navigation.primary.some(([value]) => value === activeTab) ? "" : activeTab}
+              onChange={(event) => {
+                const selected = visibleTabs.find(([value]) => value === event.target.value);
+                if (selected) setTab(selected[0]);
+              }}
+            >
+              <option value="">Choose another section</option>
+              {navigation.secondary.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.items.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
+      </nav>
+      <h3 className="text-lg font-bold">
+        {visibleTabs.find(([value]) => value === activeTab)?.[1] ?? "Club office"}
+      </h3>
       {error && !data && (
         <div className="office-card">
           <p className="office-meta">{error}</p>
@@ -260,48 +280,61 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
       )}
       {props && (
         <div aria-busy={saving || refreshing}>
-          {tab === "myday" && (
+          {activeTab === "myday" && (
             <MyMatchdayPanel
               {...props}
               onNavigate={setTab}
               writesDisabled={saving || refreshing || Boolean(error)}
             />
           )}
-          {tab === "events" && (
+          {activeTab === "planning" && can(role, "events.manage") && (
+            <AvailabilityPlanner
+              {...props}
+              onSelectEvent={(eventId) => {
+                setSelectionEventId(eventId);
+                setTab("selection");
+              }}
+            />
+          )}
+          {activeTab === "events" && (
             <EventsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
-          {tab === "selection" && (
-            <SelectionPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+          {activeTab === "selection" && (
+            <SelectionPanel
+              {...props}
+              initialEventId={selectionEventId}
+              writesDisabled={saving || refreshing || Boolean(error)}
+            />
           )}
-          {tab === "fees" && <FeesPanel {...props} />}
-          {tab === "bookings" && <BookingsPanel {...props} />}
-          {tab === "travel" && (
+          {activeTab === "fees" && <FeesPanel {...props} />}
+          {activeTab === "bookings" && <BookingsPanel {...props} />}
+          {activeTab === "travel" && (
             <TravelPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
-          {tab === "store" && (
+          {activeTab === "store" && (
             <StorePanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
-          {tab === "tickets" && isTicketGate(role) && (
+          {activeTab === "tickets" && isTicketGate(role) && (
             <TicketsPanel key={organisationId} {...props} />
           )}
-          {tab === "volunteers" && <VolunteersPanel key={organisationId} {...props} />}
-          {tab === "umpires" && can(role, "umpires.pay") && (
+          {activeTab === "volunteers" && <VolunteersPanel key={organisationId} {...props} />}
+          {activeTab === "umpires" && can(role, "umpires.pay") && (
             <UmpiresPanel key={organisationId} {...props} />
           )}
-          {tab === "ads" && (
+          {activeTab === "ads" && (
             <div className="space-y-4">
               <AdEarningsPanel organisationId={organisationId} role={role} />
               <ClubPromosPanel organisationId={organisationId} role={role} />
             </div>
           )}
-          {tab === "access" && (
+          {activeTab === "access" && (
             <AccessPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
-          {tab === "reminders" && remindersVisible(role) && (
+          {activeTab === "reminders" && remindersVisible(role) && (
             <RemindersPanel key={organisationId} {...props} />
           )}
-          {tab === "people" && <PeoplePanel key={organisationId} {...props} />}
-          {tab === "activity" && <ActivityPanel key={organisationId} {...props} />}
+          {activeTab === "people" && <PeoplePanel key={organisationId} {...props} />}
+          {activeTab === "activity" && <ActivityPanel key={organisationId} {...props} />}
         </div>
       )}
     </div>
