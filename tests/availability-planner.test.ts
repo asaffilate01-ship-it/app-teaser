@@ -33,7 +33,10 @@ test("planning excludes cancelled, past, unrelated and out-of-range events", () 
       { ...event, id: "social", kind: "social" },
     ],
   });
-  assert.deepEqual(rows.map((row) => row.event.id), ["match"]);
+  assert.deepEqual(
+    rows.map((row) => row.event.id),
+    ["match"],
+  );
 });
 
 test("planning does not widen an absent or external team to the whole club", () => {
