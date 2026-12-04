@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { can, platformRoles, roleLabels } from "@/lib/platform";
 import { officeAccess, officeAreas, type AccessLevel } from "@/lib/club-office";
-import { office } from "@/lib/club-office-cloud";
+import { createGuardianLink, removeGuardianLink } from "@/lib/guardian-links-cloud";
+import { guardianLinkIssue } from "@/lib/guardian-links";
 import { Empty, OfficeCard, Pill, nameOfMember, nameOfPlayer, type OfficeProps } from "./ui";
 
 const levelText: Record<AccessLevel, string> = {
@@ -15,7 +16,7 @@ const levelTone: Record<AccessLevel, "good" | "warn" | undefined> = {
   own: undefined,
 };
 
-export function AccessPanel(props: OfficeProps) {
+export function AccessPanel(props: OfficeProps & { writesDisabled: boolean }) {
   const { role } = props;
   const mine = officeAccess(role);
   return (
@@ -76,26 +77,56 @@ export function AccessPanel(props: OfficeProps) {
   );
 }
 
-function Family({ data, club, organisationId, act }: OfficeProps) {
+function Family({
+  data,
+  club,
+  organisationId,
+  act,
+  writesDisabled,
+}: OfficeProps & { writesDisabled: boolean }) {
   const [playerId, setPlayerId] = useState("");
   const [userId, setUserId] = useState("");
   const [relationship, setRelationship] = useState("parent");
+  const [search, setSearch] = useState("");
   const players = [...club.players].sort(
     (a, b) => Number(b.isJunior) - Number(a.isJunior) || a.name.localeCompare(b.name),
+  );
+  const scope = { userId: data.userId, organisationId };
+  const members = club.members.filter((member) => member.status === "active");
+  const links = data.guardians.filter((link) => link.organisation_id === organisationId);
+  const issue = guardianLinkIssue({
+    playerId: players.some((player) => player.id === playerId) ? playerId : "",
+    memberId: userId,
+    memberStatus: members.find((member) => member.userId === userId)?.status,
+    relationship,
+    existing: links.some((link) => link.player_id === playerId && link.user_id === userId),
+  });
+  const query = search.trim().toLowerCase();
+  const visible = links.filter((link) =>
+    [
+      nameOfMember(club, link.user_id),
+      nameOfPlayer(club, link.player_id),
+      link.relationship,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(query),
   );
   return (
     <OfficeCard
       title="Parents and guardians"
-      description="Link a parent's login to their child so they can answer availability, see fees and book lifts. Invite the parent as a Member / parent first."
+      description="Link a parent's login to their child so they can answer availability, see fees and book lifts. Invite the parent as a Member / parent first and wait for their membership to become active. Verify their relationship independently before granting access."
     >
       <form
         className="mb-3 grid gap-2 sm:grid-cols-[1.2fr_1.2fr_9rem_auto]"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!playerId || !userId) return;
+          if (writesDisabled || issue) return;
+          if (!window.confirm("Confirm you have verified this guardian's relationship and access."))
+            return;
           void act(
-            () => office.linkGuardian({ organisationId, playerId, userId, relationship }),
-            "Parent linked",
+            () => createGuardianLink(scope, { playerId, memberId: userId, relationship }),
+            "Guardian linked",
           ).then((ok) => ok && setUserId(""));
         }}
       >
@@ -122,7 +153,7 @@ function Family({ data, club, organisationId, act }: OfficeProps) {
           onChange={(event) => setUserId(event.target.value)}
         >
           <option value="">Choose member</option>
-          {club.members.map((member) => (
+          {members.map((member) => (
             <option key={member.userId} value={member.userId}>
               {member.displayName}
             </option>
@@ -138,13 +169,26 @@ function Family({ data, club, organisationId, act }: OfficeProps) {
           <option value="guardian">Guardian</option>
           <option value="carer">Carer</option>
         </select>
-        <button className="action-primary">Link</button>
+        <button className="action-primary" disabled={writesDisabled || Boolean(issue)}>
+          Link
+        </button>
       </form>
-      {data.guardians.length === 0 ? (
-        <Empty>No parents linked yet.</Empty>
+      {issue && playerId && userId && <p className="office-meta mb-3">{issue}</p>}
+      <label className="mb-3 block">
+        <span className="office-label">Search family links</span>
+        <input
+          type="search"
+          className="scorer-input w-full"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Player or guardian"
+        />
+      </label>
+      {visible.length === 0 ? (
+        <Empty>No family links match this view.</Empty>
       ) : (
         <div className="space-y-2">
-          {data.guardians.map((link) => (
+          {visible.map((link) => (
             <div key={link.id} className="office-row">
               <span>
                 <span className="font-bold">{nameOfMember(club, link.user_id)}</span>
@@ -155,7 +199,11 @@ function Family({ data, club, organisationId, act }: OfficeProps) {
               <button
                 type="button"
                 className="app-chip-button"
-                onClick={() => void act(() => office.unlinkGuardian(link.id), "Link removed")}
+                disabled={writesDisabled}
+                onClick={() => {
+                  if (!window.confirm("Remove this guardian's link to the player?")) return;
+                  void act(() => removeGuardianLink(scope, link), "Link removed");
+                }}
               >
                 Remove
               </button>
