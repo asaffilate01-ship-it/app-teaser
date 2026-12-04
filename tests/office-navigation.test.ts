@@ -29,7 +29,10 @@ test("manager navigation prioritises club planning but never creates unavailable
     result.primary.map(([id]) => id),
     ["planning", "selection", "events", "travel"],
   );
-  const limited = officeNavigation(items.filter(([id]) => id === "fees"), "team_manager");
+  const limited = officeNavigation(
+    items.filter(([id]) => id === "fees"),
+    "team_manager",
+  );
   assert.deepEqual(limited.primary, [["fees", "Fees"]]);
   assert.deepEqual(limited.secondary, []);
 });
