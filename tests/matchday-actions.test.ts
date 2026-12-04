@@ -95,5 +95,8 @@ test("pending lifts and overdue equipment are scoped and returned equipment is e
     rideBookings: [booking, { ...booking, player_id: "other" }],
     loans: [loan, { ...loan, id: "returned", returned_at: event.starts_at }],
   });
-  assert.deepEqual(rows.map((row) => row.kind), ["overdue-kit", "reply", "lift-request"]);
+  assert.deepEqual(
+    rows.map((row) => row.kind),
+    ["overdue-kit", "reply", "lift-request"],
+  );
 });
