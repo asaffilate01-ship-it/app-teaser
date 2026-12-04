@@ -278,7 +278,9 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
           {tab === "travel" && (
             <TravelPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
-          {tab === "store" && <StorePanel {...props} />}
+          {tab === "store" && (
+            <StorePanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+          )}
           {tab === "tickets" && isTicketGate(role) && (
             <TicketsPanel key={organisationId} {...props} />
           )}
