@@ -64,7 +64,8 @@ export function buildMatchdayActions(input: {
           destination: "events",
           kind: "reply",
           title: event.title,
-          detail: status === "maybe" ? "Review your tentative reply." : "Send an availability reply.",
+          detail:
+            status === "maybe" ? "Review your tentative reply." : "Send an availability reply.",
           due: Math.min(deadline, start),
           urgent: Math.min(deadline, start) - now <= 86_400_000,
         });
