@@ -1,6 +1,9 @@
 import { personalMatchdayEvents, personalPublishedPick } from "@/lib/player-matchday";
 import { office } from "@/lib/club-office-cloud";
 import { personalCareerRates, personalReplyOpen } from "@/lib/personal-cricket";
+import { localPaymentDay } from "@/lib/club-office";
+import { buildMatchdayActions } from "@/lib/matchday-actions";
+import { PersonalActionBrief } from "./PersonalActionBrief";
 import { Empty, OfficeCard, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
 
 const replyLabels: Record<string, string> = {
@@ -44,6 +47,14 @@ export function MyMatchdayPanel({
     (loan) =>
       loan.organisation_id === organisationId && own.has(loan.player_id) && !loan.returned_at,
   );
+  const brief = buildMatchdayActions({
+    organisationId,
+    playerIds: club.players.map((player) => player.id),
+    teams: club.teams,
+    data,
+    now: Date.now(),
+    today: localPaymentDay(),
+  });
   const actions: { tab: Destination; label: string }[] = [
     { tab: "events", label: "Availability & calendar" },
     { tab: "selection", label: "Team sheets" },
@@ -82,6 +93,14 @@ export function MyMatchdayPanel({
           ))}
         </div>
       </OfficeCard>
+      {players.length > 0 && (
+        <PersonalActionBrief
+          actions={brief}
+          club={club}
+          recordsBusy={writesDisabled}
+          onNavigate={onNavigate}
+        />
+      )}
       {schedule.length === 0 && (
         <Empty>No upcoming events for linked players in the loaded schedule.</Empty>
       )}
