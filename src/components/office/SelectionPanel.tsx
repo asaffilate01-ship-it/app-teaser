@@ -23,7 +23,7 @@ const slots = [
 ] as const;
 
 export function SelectionPanel(
-  props: OfficeProps & { writesDisabled: boolean; initialEventId?: string },
+  props: OfficeProps & { writesDisabled: boolean; initialEventId?: string | undefined },
 ) {
   const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
