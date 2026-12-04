@@ -103,11 +103,7 @@ function Family({
   });
   const query = search.trim().toLowerCase();
   const visible = links.filter((link) =>
-    [
-      nameOfMember(club, link.user_id),
-      nameOfPlayer(club, link.player_id),
-      link.relationship,
-    ]
+    [nameOfMember(club, link.user_id), nameOfPlayer(club, link.player_id), link.relationship]
       .join(" ")
       .toLowerCase()
       .includes(query),
