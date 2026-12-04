@@ -62,7 +62,11 @@ export function PersonalActionBrief({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="break-words font-bold">{item.title}</h3>
-                        {item.urgent && <Pill tone="warn">Due soon</Pill>}
+                        {item.urgent && (
+                          <Pill tone="warn">
+                            {item.kind === "overdue-kit" ? "Overdue" : "Due soon"}
+                          </Pill>
+                        )}
                       </div>
                       <p className="office-meta">{nameOfPlayer(club, item.playerId)}</p>
                       <p className="mt-2 text-sm">{item.detail}</p>
