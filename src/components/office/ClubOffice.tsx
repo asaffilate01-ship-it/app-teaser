@@ -92,6 +92,7 @@ export function ClubOffice(props: ClubOfficeProps) {
 function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
   const personalHome = role === "player" || role === "viewer";
   const [tab, setTab] = useState<Tab>(personalHome ? "myday" : "events");
+  const [selectionEventId, setSelectionEventId] = useState<string | undefined>();
   const [data, setData] = useState<ClubOfficeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -287,13 +288,23 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
             />
           )}
           {activeTab === "planning" && can(role, "events.manage") && (
-            <AvailabilityPlanner {...props} />
+            <AvailabilityPlanner
+              {...props}
+              onSelectEvent={(eventId) => {
+                setSelectionEventId(eventId);
+                setTab("selection");
+              }}
+            />
           )}
           {activeTab === "events" && (
             <EventsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
           {activeTab === "selection" && (
-            <SelectionPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+            <SelectionPanel
+              {...props}
+              initialEventId={selectionEventId}
+              writesDisabled={saving || refreshing || Boolean(error)}
+            />
           )}
           {activeTab === "fees" && <FeesPanel {...props} />}
           {activeTab === "bookings" && <BookingsPanel {...props} />}
