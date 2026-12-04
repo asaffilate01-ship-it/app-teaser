@@ -14,10 +14,7 @@ test("loan preflight rejects inactive items, invalid quantities and insufficient
   assert.equal(equipmentIssue(item, [], 2, today, today), null);
   assert.notEqual(equipmentIssue({ ...item, active: false }, [], 1, null, today), null);
   assert.notEqual(equipmentIssue(item, [], 1.5, null, today), null);
-  assert.notEqual(
-    equipmentIssue(item, [{ quantity: 4, returnedAt: null }], 2, null, today),
-    null,
-  );
+  assert.notEqual(equipmentIssue(item, [{ quantity: 4, returnedAt: null }], 2, null, today), null);
 });
 
 test("return deadlines must be real dates and cannot be in the past", () => {
@@ -50,6 +47,9 @@ test("return confirmation requires the exact club, player, item and condition", 
   const row = { ...previous, returned_at: "2026-12-04T12:00:00Z", condition_note: "Good" };
   assert.equal(confirmedEquipmentReturn(row, previous, "Good"), true);
   assert.equal(confirmedEquipmentReturn(null, previous, "Good"), false);
-  assert.equal(confirmedEquipmentReturn({ ...row, organisation_id: "other" }, previous, "Good"), false);
+  assert.equal(
+    confirmedEquipmentReturn({ ...row, organisation_id: "other" }, previous, "Good"),
+    false,
+  );
   assert.equal(confirmedEquipmentReturn({ ...row, condition_note: null }, previous, "Good"), false);
 });
