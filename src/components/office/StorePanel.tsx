@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { PackagePlus, ShoppingBag } from "lucide-react";
 import { can } from "@/lib/platform";
-import { availableToLend, formatMoney, toMinor } from "@/lib/club-office";
+import { availableToLend, formatMoney, localPaymentDay, toMinor } from "@/lib/club-office";
 import { office, type ClubItem, type ItemOrder } from "@/lib/club-office-cloud";
+import { issueEquipment, returnEquipment } from "@/lib/equipment-cloud";
+import { equipmentIssue, loanStatus, returnCondition } from "@/lib/equipment-loans";
 import {
   Empty,
   OfficeCard,
@@ -30,7 +32,7 @@ const statusLabel: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-export function StorePanel(props: OfficeProps) {
+export function StorePanel(props: OfficeProps & { writesDisabled: boolean }) {
   const { data, role } = props;
   const manager = can(role, "store.manage");
   const items = data.items.filter((item) => item.active || manager);
@@ -376,30 +378,62 @@ function Orders({ data, club, role, act }: OfficeProps) {
   );
 }
 
-function Loans({ data, club, organisationId, act }: OfficeProps) {
-  const loanable = data.items.filter((item) => item.loanable);
+function Loans({
+  data,
+  club,
+  organisationId,
+  act,
+  writesDisabled,
+}: OfficeProps & { writesDisabled: boolean }) {
+  const loanable = data.items.filter(
+    (item) => item.organisation_id === organisationId && item.active && item.loanable,
+  );
   const [itemId, setItemId] = useState(loanable[0]?.id ?? "");
   const [playerId, setPlayerId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [due, setDue] = useState("");
-  const out = data.loans.filter((loan) => !loan.returned_at);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("active");
+  const today = localPaymentDay();
+  const scope = { userId: data.userId, organisationId };
+  const loans = data.loans.filter((loan) => loan.organisation_id === organisationId);
+  const selected = loanable.find((item) => item.id === itemId);
+  const issue = selected
+    ? equipmentIssue(
+        selected,
+        loans
+          .filter((loan) => loan.item_id === itemId)
+          .map((loan) => ({ quantity: loan.quantity, returnedAt: loan.returned_at })),
+        quantity,
+        due || null,
+        today,
+      )
+    : "Choose equipment.";
+  const query = search.trim().toLowerCase();
+  const out = loans.filter((loan) => {
+    const status = loanStatus(loan, today);
+    const label = data.items.find((item) => item.id === loan.item_id)?.name ?? "Item";
+    const matches = `${label} ${nameOfPlayer(club, loan.player_id)}`.toLowerCase();
+    return (
+      (filter === "all" || (filter === "active" ? status !== "returned" : status === filter)) &&
+      matches.includes(query)
+    );
+  });
   return (
-    <OfficeCard title="Equipment on loan" description="You can't lend more than you have.">
+    <OfficeCard title="Equipment register" description="You can't lend more than you have.">
       {loanable.length > 0 && (
         <form
           className="mb-3 grid gap-2 sm:grid-cols-[1.2fr_1.2fr_5rem_1fr_auto]"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!itemId || !playerId) return;
+            if (
+              writesDisabled ||
+              issue ||
+              !club.players.some((player) => player.id === playerId)
+            )
+              return;
             void act(
-              () =>
-                office.lend({
-                  organisation_id: organisationId,
-                  item_id: itemId,
-                  player_id: playerId,
-                  quantity,
-                  due_back_on: due || null,
-                }),
+              () => issueEquipment(scope, { itemId, playerId, quantity, due: due || null }),
               "Loan recorded",
             );
           }}
@@ -443,19 +477,44 @@ function Loans({ data, club, organisationId, act }: OfficeProps) {
             aria-label="Due back"
             type="date"
             className="scorer-input"
+            min={today}
             value={due}
             onChange={(event) => setDue(event.target.value)}
           />
-          <button className="action-primary">Lend</button>
+          <button className="action-primary" disabled={writesDisabled || Boolean(issue) || !playerId}>
+            Lend
+          </button>
         </form>
       )}
+      {issue && selected && <p className="office-meta mb-3">{issue}</p>}
+      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <OfficeField label="Search equipment or player">
+          <input
+            type="search"
+            className="scorer-input"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </OfficeField>
+        <OfficeField label="Loan status">
+          <select
+            className="scorer-input"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          >
+            <option value="active">Outstanding loans</option>
+            <option value="overdue">Overdue</option>
+            <option value="returned">Returned</option>
+            <option value="all">All loan records</option>
+          </select>
+        </OfficeField>
+      </div>
       {out.length === 0 ? (
-        <Empty>Nothing out on loan.</Empty>
+        <Empty>No equipment records match this view.</Empty>
       ) : (
         <div className="space-y-2">
           {out.map((loan) => {
-            const late =
-              loan.due_back_on && loan.due_back_on < new Date().toISOString().slice(0, 10);
+            const status = loanStatus(loan, today);
             return (
               <div key={loan.id} className="office-row">
                 <span>
@@ -469,17 +528,30 @@ function Loans({ data, club, organisationId, act }: OfficeProps) {
                   </span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  {late && <Pill tone="bad">Overdue</Pill>}
-                  <button
-                    type="button"
-                    className="app-chip-button"
-                    onClick={() => {
-                      const note = window.prompt("Condition when returned (optional)") ?? "";
-                      void act(() => office.returned(loan.id, note), "Marked returned");
-                    }}
-                  >
-                    Returned
-                  </button>
+                  {status === "returned" ? (
+                    <div>
+                      <Pill tone="good">Returned {day(loan.returned_at)}</Pill>
+                      <p className="office-meta">{loan.condition_note || "Condition not recorded"}</p>
+                    </div>
+                  ) : (
+                    <>
+                      {status === "overdue" && <Pill tone="bad">Overdue</Pill>}
+                      <button
+                        type="button"
+                        className="app-chip-button"
+                        disabled={writesDisabled}
+                        onClick={() => {
+                          const note = returnCondition(
+                            window.prompt("Record return condition (e.g. good, damaged, needs repair)"),
+                          );
+                          if (note === null) return;
+                          void act(() => returnEquipment(scope, loan, note), "Return recorded");
+                        }}
+                      >
+                        Record return
+                      </button>
+                    </>
+                  )}
                 </span>
               </div>
             );
@@ -490,8 +562,13 @@ function Loans({ data, club, organisationId, act }: OfficeProps) {
   );
 }
 
-function MyLoans({ data, club }: OfficeProps) {
-  const out = data.loans.filter((loan) => !loan.returned_at);
+function MyLoans({ data, club, organisationId }: OfficeProps) {
+  const out = data.loans.filter(
+    (loan) =>
+      loan.organisation_id === organisationId &&
+      data.myPlayerIds.includes(loan.player_id) &&
+      !loan.returned_at,
+  );
   if (!out.length) return null;
   return (
     <OfficeCard title="Borrowed club kit">
