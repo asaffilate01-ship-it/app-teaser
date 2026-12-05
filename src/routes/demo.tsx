@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Building2,
@@ -21,6 +21,8 @@ import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
 import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
+import { DemoBookingsDesk } from "@/components/demo/DemoBookingsDesk";
+import { canViewDemoBookings, projectDemoBookings } from "@/lib/demo-bookings";
 import { DemoTrainingEvidence } from "@/components/demo/DemoTrainingEvidence";
 import { demoAssessments } from "@/lib/demo-assessments";
 import { localPaymentDay } from "@/lib/club-office";
@@ -64,6 +66,7 @@ const destinations = [
   ["suppliers", Package, "Suppliers"],
   ["store", Package, "Club shop & kit"],
   ["travel", CalendarDays, "Travel & lifts"],
+  ["bookings", CalendarDays, "Ground bookings"],
   ["fees", CircleDollarSign, "Fees"],
 ] as const;
 type Destination = (typeof destinations)[number][0];
@@ -85,6 +88,7 @@ const panel = "space-y-3 rounded-xl border border-border bg-card p-4";
 
 function DemoRoute() {
   const [state, setState] = useState<DemoState | null>(null);
+  const currentState = useRef<DemoState | null>(null);
   const [ready, setReady] = useState(false);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
@@ -95,8 +99,10 @@ function DemoRoute() {
       const raw = sessionStorage.getItem(demoStorageKey);
       if (raw) {
         const restored = restoreDemo(raw);
-        if (restored) setState(restored);
-        else setMessage("The previous practice session could not be restored. Start a new one.");
+        if (restored) {
+          currentState.current = restored;
+          setState(restored);
+        } else setMessage("The previous practice session could not be restored. Start a new one.");
       }
     } catch {
       setStorageFailed(true);
@@ -105,6 +111,7 @@ function DemoRoute() {
   }, []);
 
   function save(next: DemoState | null) {
+    currentState.current = next;
     setState(next);
     try {
       if (next) sessionStorage.setItem(demoStorageKey, JSON.stringify(next.journal));
@@ -148,7 +155,7 @@ function DemoRoute() {
           Loading training centre…
         </main>
       ) : state ? (
-        <DemoWorkspaceView state={state} save={save} storageFailed={storageFailed} />
+        <DemoWorkspaceView state={state} save={save} readCurrent={() => currentState.current} storageFailed={storageFailed} />
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
@@ -197,10 +204,12 @@ function DemoRoute() {
 function DemoWorkspaceView({
   state,
   save,
+  readCurrent,
   storageFailed,
 }: {
   state: DemoState;
   save: (state: DemoState) => void;
+  readCurrent: () => DemoState | null;
   storageFailed: boolean;
 }) {
   const [role, setRole] = useState<DemoRole>("owner");
@@ -208,6 +217,9 @@ function DemoWorkspaceView({
   const [workspaceId, setWorkspaceId] = useState(state.workspaces[0]!.id);
   const [tab, setTab] = useState<Destination>("overview");
   const [feedback, setFeedback] = useState("");
+  const scopeVersion = useRef(0);
+  const renderVersion = scopeVersion.current;
+  const currentScope = () => readCurrent() === state && scopeVersion.current === renderVersion;
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
   const activity = demoActivity(state, workspace.id).filter(
@@ -221,8 +233,13 @@ function DemoWorkspaceView({
     state.journal,
     localPaymentDay(),
     activeSupplier,
+    projectDemoBookings(state.workspaces, workspace, role).bookings,
   );
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
+    if (!currentScope()) {
+      setFeedback("The practice session or role changed. Reopen the current workspace before retrying.");
+      return false;
+    }
     const command: DemoCommand = {
       workspaceId: workspace.id,
       role,
@@ -245,6 +262,7 @@ function DemoWorkspaceView({
     return true;
   };
   const createPracticeFixtures = async ({ competition, fixtures }: FixtureBatchInput) => {
+    if (!currentScope()) throw new Error("The practice workspace changed. Preview the fixtures again.");
     const next = applyDemoFixtureBatch(state, workspace.id, role, competition.id, fixtures);
     if (!next)
       throw new Error("The practice fixture batch was rejected. Check dates, teams and capacity.");
@@ -254,6 +272,7 @@ function DemoWorkspaceView({
   };
   const reset = () => {
     if (!window.confirm("Reset all five practice organisations and remove added records?")) return;
+    scopeVersion.current += 1;
     save(createDemoState());
     setWorkspaceId("demo-1");
     setRole("owner");
@@ -285,6 +304,7 @@ function DemoWorkspaceView({
             className="scorer-input"
             value={workspace.id}
             onChange={(event) => {
+              scopeVersion.current += 1;
               setWorkspaceId(event.target.value);
               setSupplierId("supplier-1");
               setFeedback("");
@@ -305,6 +325,7 @@ function DemoWorkspaceView({
             onChange={(event) => {
               const next = demoRoles.find((item) => item === event.target.value);
               if (!next) return;
+              scopeVersion.current += 1;
               setRole(next);
               setTab(
                 next === "supplier"
@@ -363,11 +384,12 @@ function DemoWorkspaceView({
             items={destinations.filter(
               ([id]) =>
                 (id !== "fees" || canViewDemoFinance(role)) &&
-                (id !== "matchday" || demoMatchdayEnabled(role)),
+                (id !== "matchday" || demoMatchdayEnabled(role)) &&
+                (id !== "bookings" || canViewDemoBookings(role)),
             )}
             layout="rail"
             groups={[
-              { label: "Club operations", sections: ["suppliers", "fees", "store", "travel"] },
+              { label: "Club operations", sections: ["suppliers", "fees", "store", "travel", "bookings"] },
             ]}
           />
           <div className="min-w-0 space-y-4">
@@ -518,6 +540,9 @@ function DemoWorkspaceView({
                 onStore={() => setTab("store")}
                 onTravel={() => setTab("travel")}
               />
+            )}
+            {tab === "bookings" && canViewDemoBookings(role) && (
+              <DemoBookingsDesk key={workspace.id + role} workspaces={state.workspaces} workspace={workspace} role={role} dispatch={dispatch} />
             )}
             {tab === "travel" && (
               <DemoTravelDesk

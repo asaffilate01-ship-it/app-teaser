@@ -38,7 +38,7 @@ export type BookingProps = OfficeProps & {
 };
 
 export function BookingsWorkspace(props: BookingProps) {
-  const { data, role, organisationId, act, operations, writesDisabled, groundLabels } = props;
+  const { data, role, organisationId, act, operations, writesDisabled, groundLabels, practice } = props;
   const [history, setHistory] = useState(false);
   const manager = can(role, "bookings.manage");
   const requester = can(role, "bookings.request");
@@ -127,7 +127,7 @@ export function BookingsWorkspace(props: BookingProps) {
                       </button>
                     </>
                   )}
-                  {(manager || booking.requested_by === data.userId) && ["requested", "approved"].includes(booking.status) && (
+                  {(manager || ((!practice || !booking.requester_organisation_id) && booking.requested_by === data.userId)) && ["requested", "approved"].includes(booking.status) && (
                     <button
                       type="button"
                       className="app-chip-button min-h-11"
@@ -163,10 +163,11 @@ export function BookingsWorkspace(props: BookingProps) {
                     onClick={() => {
                       const note = ground.bookable
                         ? ground.booking_note
-                        : (window.prompt(
-                            "Note for other clubs (price, nets, contact)",
+                        : window.prompt(
+                            practice ? "Fictional note for other practice clubs" : "Note for other clubs (price, nets, contact)",
                             ground.booking_note ?? "",
-                          ) ?? null);
+                          );
+                      if (!ground.bookable && note === null) return;
                       void act(() =>
                         operations.setGroundBookable(
                           ground.id,
@@ -199,7 +200,7 @@ export function BookingsWorkspace(props: BookingProps) {
                 </span>
                 <span className="flex items-center gap-1.5">
                   {statusPill(booking)}
-                  {booking.status !== "cancelled" && booking.status !== "declined" && (
+                  {booking.status !== "cancelled" && booking.status !== "declined" && (!practice || manager || booking.requested_by === data.userId) && (
                     <button
                       type="button"
                       className="app-chip-button min-h-11"
@@ -365,7 +366,7 @@ function BookOwn({ data, role, organisationId, act, operations, writesDisabled }
           <select
             className="scorer-input"
             value={groundId}
-            disabled={submitting || writesDisabled}
+            disabled={submitting || Boolean(writesDisabled)}
             onChange={(event) => setGroundId(event.target.value)}
           >
             {data.grounds.map((ground) => (
@@ -376,7 +377,7 @@ function BookOwn({ data, role, organisationId, act, operations, writesDisabled }
           </select>
         </OfficeField>
         <BookingFields
-          disabled={submitting || writesDisabled}
+          disabled={submitting || Boolean(writesDisabled)}
           {...{ purpose, setPurpose, title, setTitle, startsAt, setStartsAt, endsAt, setEndsAt }}
         />
         {startsAt && endsAt && !validWindow && (
@@ -513,7 +514,7 @@ function RequestOther({ data, organisationId, act, operations, writesDisabled }:
             required
             className="scorer-input"
             value={groundId}
-            disabled={submitting || writesDisabled}
+            disabled={submitting || Boolean(writesDisabled)}
             onChange={(event) => {
               setAvailability(null);
               setGroundId(event.target.value);
@@ -532,13 +533,13 @@ function RequestOther({ data, organisationId, act, operations, writesDisabled }:
           <p className="office-meta self-end sm:col-span-2">{ground.booking_note}</p>
         )}
         <BookingFields
-          disabled={submitting || writesDisabled}
+          disabled={submitting || Boolean(writesDisabled)}
           {...{ purpose, setPurpose, title, setTitle, startsAt, setStartsAt, endsAt, setEndsAt }}
         />
         <OfficeField label="Message" className="sm:col-span-2 xl:col-span-3">
           <input
             maxLength={500}
-            disabled={submitting || writesDisabled}
+            disabled={submitting || Boolean(writesDisabled)}
             className="scorer-input"
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -576,7 +577,7 @@ function RequestOther({ data, organisationId, act, operations, writesDisabled }:
         {busy && (
           <button
             type="button"
-            disabled={submitting || writesDisabled}
+            disabled={submitting || Boolean(writesDisabled)}
             className="action-secondary sm:col-span-2"
             onClick={() => {
               setAvailability(null);
