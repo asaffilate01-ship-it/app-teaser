@@ -63,8 +63,8 @@ the training UI but their journal entries remain replayable.
 The shared screens have required mutation adapters: production uses its existing authenticated
 cloud services, while training uses the scoped local journal only. No mock is installed over
 the real network or service worker. The training projection contains no real club IDs,
-members or credentials. Travel and equipment data are still absent from this shared scenario;
-other unported operations remain walkthroughs.
+members or credentials. Travel and equipment now use the shared screens and local records described below;
+other unported operations are not practical training modules.
 
 ### Practice fees and claims
 
@@ -72,7 +72,7 @@ Open Fees as a player or parent and submit a fictional payment claim. Switch to 
 review the claim, approve or reject it, add new charges to any practice roster player and record
 partial manual receipts. Pending claims reserve the available balance without counting as paid.
 Only the linked fictional member sees their own charges and receipts. No payment provider is used.
-The older guided fee exercise is a separate walkthrough and does not create ledger entries.
+Old guided fee entries replay for compatibility but do not create ledger entries or training credit.
 
 ### Actual fixture-builder interface
 
@@ -122,3 +122,42 @@ Next: a backend-isolated synthetic tenant with per-session test fixtures, reusab
 the actual production screens, mocked external services, training assessments and authenticated
 end-to-end tests. Production Supabase tenant provisioning or external integration activation
 requires separate verified deployment work. Do not use production clubs as training data.
+
+## Shared equipment and travel training
+
+Open Club shop & kit. The actual production StoreWorkspace is shared by the live wrapper
+and the training adapter. Add another item, change stock, order as a member, progress the
+order through approved, practice payment, ready and collected, or cancel before payment.
+The practice ledger reserves requested units, accounts for loans, and reduces physical stock
+only on collection. Equipment issue and return reuse production validation; borrowed and
+overdue kit appears in My Cricket. The live shop retains its existing database operations;
+local reservation and simulated payment logic are not claims of production inventory parity.
+
+Open Travel & lifts. The actual production TravelWorkspace is shared. As safeguarding
+officer, approve the fictional team manager, then switch to parent and request a seat for
+the sample junior on fixture 2 with consent. As team manager, confirm it, change the meeting
+plan or offer another lift. Cancellation frees seats; revoking a practice approval cancels
+active junior bookings attached to that driver. Only fictional checks and public meeting
+points may be entered. Aggregate seat counts do not expose other members' bookings.
+
+## Practical assessment evidence
+
+The Training page derives role-specific task completion from actual journal actions and
+current records. New teams/players, dated fixtures, reviewed results, published lineups,
+member responses, settled supplier orders, approved fee claims, collected kit orders,
+returned loans and consented confirmed junior travel are examples. Legacy walkthrough
+buttons are removed from the visible interface; historical entries still replay but never
+earn practical credit. Supplier progress is scoped to the selected fictional supplier.
+Reset clears the evidence. This is a local practice record, not a qualification or live audit.
+
+Teamo's kit guidance (https://teamo.chat/blog/helpCentre/kitAndMerch) is a useful reference
+for size-level stock and collection workflows. The next inventory phase should support
+per-size quantities and real provider reconciliation, not pretend that local simulated
+settlement moves funds. The MCP TypeScript SDK (https://github.com/modelcontextprotocol/typescript-sdk)
+provides a future tool/resource interface for read-only, synthetic assessment evidence;
+no model calls or MCP service are enabled in this release.
+
+Remaining: full academy, safeguarding evidence, actual booking/calendar, competition
+administration, umpire payment, media/broadcast, notifications, public-site editing,
+production payment and AI provider integration. Verify the actual deployed browser/PWA
+and physical device layouts independently. All operations remain in the local demo journal.
