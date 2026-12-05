@@ -1,10 +1,20 @@
-import { personalMatchdayEvents, personalPublishedPick } from "@/lib/player-matchday";
+import { useState } from "react";
+import { CalendarDays, Download } from "lucide-react";
+import { toast } from "sonner";
+import {
+  personalMatchdayEvents,
+  personalPublishedPick,
+  personalScheduleIcs,
+  personalScheduleView,
+  type PersonalSchedulePeriod,
+} from "@/lib/player-matchday";
+import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { office } from "@/lib/club-office-cloud";
 import { personalCareerRates, personalReplyOpen } from "@/lib/personal-cricket";
 import { localPaymentDay } from "@/lib/club-office";
 import { buildMatchdayActions } from "@/lib/matchday-actions";
 import { PersonalActionBrief } from "./PersonalActionBrief";
-import { Empty, OfficeCard, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
 
 const replyLabels: Record<string, string> = {
   available: "Available",
@@ -32,17 +42,52 @@ export function MyMatchdayPanel({
   onNavigate: (destination: Destination) => void;
   writesDisabled: boolean;
 }) {
+  const [playerFilter, setPlayerFilter] = useState("");
+  const [period, setPeriod] = useState<PersonalSchedulePeriod>(30);
+  const [limit, setLimit] = useState(8);
   const linked = new Set(data.myPlayerIds);
   const players = club.players.filter((player) => linked.has(player.id));
   const own = new Set(players.map((player) => player.id));
-  const schedule = personalMatchdayEvents({
+  const now = Date.now();
+  const scheduleInput = {
     organisationId,
     events: data.events,
     teams: club.teams,
     clubPlayerIds: club.players.map((player) => player.id),
     linkedPlayerIds: [...own],
-    now: Date.now(),
-  });
+    now,
+  };
+  const schedule = personalScheduleView(
+    personalMatchdayEvents(scheduleInput),
+    playerFilter,
+    now,
+    period,
+  );
+  const verifiedReplies = verifiedClubAvailability(organisationId, data.availability);
+  const exportSchedule = () => {
+    if (writesDisabled || !schedule.length) return;
+    try {
+      const result = personalScheduleIcs({
+        ...scheduleInput,
+        playerId: playerFilter,
+        days: period,
+        now: Date.now(),
+      });
+      if (!result.included) {
+        toast.error("No events have a valid calendar start time.");
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([result.contents], { type: "text/calendar" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "criclume-my-schedule.ics";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (result.skipped) toast.info(`${result.skipped} duplicate or invalid events were omitted.`);
+    } catch {
+      toast.error("The schedule could not be exported. Refresh the club office and try again.");
+    }
+  };
   const loans = data.loans.filter(
     (loan) =>
       loan.organisation_id === organisationId && own.has(loan.player_id) && !loan.returned_at,
@@ -101,10 +146,72 @@ export function MyMatchdayPanel({
           onNavigate={onNavigate}
         />
       )}
-      {schedule.length === 0 && (
-        <Empty>No upcoming events for linked players in the loaded schedule.</Empty>
+      {players.length > 0 && (
+        <OfficeCard
+          title="My schedule"
+          description="Filter upcoming fixtures and training by linked player and date range."
+          action={
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              disabled={writesDisabled || !schedule.length}
+              onClick={exportSchedule}
+            >
+              <Download className="size-4" aria-hidden="true" /> Export calendar
+            </button>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <OfficeField label="Player">
+              <select
+                className="scorer-input"
+                value={playerFilter}
+                onChange={(event) => {
+                  setPlayerFilter(event.target.value);
+                  setLimit(8);
+                }}
+              >
+                <option value="">All linked players</option>
+                {players.map((player) => (
+                  <option key={player.id} value={player.id}>
+                    {player.name}
+                  </option>
+                ))}
+                {playerFilter && !own.has(playerFilter) && (
+                  <option value={playerFilter}>Profile no longer available</option>
+                )}
+              </select>
+            </OfficeField>
+            <OfficeField label="Date range">
+              <select
+                className="scorer-input"
+                value={period}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (value === 7 || value === 30 || value === 90) setPeriod(value);
+                  setLimit(8);
+                }}
+              >
+                <option value={7}>Next 7 days</option>
+                <option value={30}>Next 30 days</option>
+                <option value={90}>Next 90 days</option>
+              </select>
+            </OfficeField>
+          </div>
+          <p className="office-meta mt-3 flex items-center gap-2" role="status">
+            <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+            Showing {Math.min(limit, schedule.length)} of {schedule.length} loaded events
+          </p>
+          <p className="office-meta mt-2">
+            Calendar export includes event titles, times and venues only. It is a one-time snapshot,
+            not a live subscription. Your calendar provider may sync imported events.
+          </p>
+        </OfficeCard>
       )}
-      {schedule.slice(0, 8).map(({ event, playerIds }) => {
+      {schedule.length === 0 && (
+        <Empty>No upcoming events match this player and date range.</Empty>
+      )}
+      {schedule.slice(0, limit).map(({ event, playerIds }) => {
         const rides = data.rides.filter(
           (ride) =>
             ride.organisation_id === organisationId &&
@@ -125,13 +232,16 @@ export function MyMatchdayPanel({
               </p>
             )}
             {playerIds.map((id) => {
-              const reply = data.availability.find(
+              const replyRows = data.availability.filter(
                 (row) =>
                   row.organisation_id === organisationId &&
                   row.event_id === event.id &&
                   row.player_id === id,
               );
+              const reply = replyRows.length === 1 ? replyRows[0] : undefined;
+              const replyStatus = verifiedReplies.get(event.id)?.get(id);
               const replyOpen = personalReplyOpen(event, Date.now());
+              const ambiguous = replyRows.length > 1;
               const pick = personalPublishedPick(event, id, data.selections);
               const booking = data.rideBookings.filter(
                 (row) =>
@@ -145,8 +255,8 @@ export function MyMatchdayPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold">{nameOfPlayer(club, id)}</span>
                     <div className="flex flex-wrap gap-1.5">
-                      <Pill tone={reply?.status === "available" ? "good" : undefined}>
-                        {replyLabels[reply?.status ?? ""] ?? "No reply shown"}
+                      <Pill tone={replyStatus === "available" ? "good" : undefined}>
+                        {replyLabels[replyStatus ?? ""] ?? "No verified reply"}
                       </Pill>
                       {(event.kind === "match" || event.kind === "tournament") && (
                         <Pill tone={pick?.slot === "playing" ? "good" : undefined}>
@@ -167,12 +277,17 @@ export function MyMatchdayPanel({
                       )}
                     </div>
                   </div>
+                  {ambiguous && (
+                    <p className="office-meta" role="status">
+                      Multiple reply records were loaded. Refresh before changing this reply.
+                    </p>
+                  )}
                   {replyOpen ? (
                     <div className="flex flex-wrap gap-2">
                       {replyChoices.map((status) => {
                         const selected =
-                          reply?.status === status ||
-                          (status === "available" && reply?.status === "waitlist");
+                          replyStatus === status ||
+                          (status === "available" && replyStatus === "waitlist");
                         return (
                           <button
                             key={status}
@@ -180,9 +295,10 @@ export function MyMatchdayPanel({
                             className="app-chip-button min-h-11"
                             aria-pressed={selected}
                             aria-label={`${nameOfPlayer(club, id)}: ${replyLabels[status]}`}
-                            disabled={writesDisabled || selected}
+                            disabled={writesDisabled || ambiguous || selected}
                             onClick={() => {
-                              if (writesDisabled || !personalReplyOpen(event, Date.now())) return;
+                              if (writesDisabled || ambiguous || !personalReplyOpen(event, Date.now()))
+                                return;
                               void act(
                                 () =>
                                   office.answerPersonal({
@@ -227,13 +343,13 @@ export function MyMatchdayPanel({
           </OfficeCard>
         );
       })}
-      {schedule.length > 8 && (
+      {schedule.length > limit && (
         <button
           type="button"
           className="action-secondary w-full"
-          onClick={() => onNavigate("events")}
+          onClick={() => setLimit((value) => value + 8)}
         >
-          View more events
+          Show more events
         </button>
       )}
       {players.length > 0 && (

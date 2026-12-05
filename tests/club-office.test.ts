@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   availableToLend,
   clashes,
+  clubEventsIcs,
   eventIcs,
   feeScheduleTargets,
   feeTotals,
@@ -286,4 +287,20 @@ test("travel and equipment capacity fail closed on invalid counts", () => {
   }
   assert.equal(availableToLend(5, [{ quantity: 2, returnedAt: null }]), 3);
   assert.equal(seatsLeft(4, [{ status: "confirmed" }, { status: "cancelled" }]), 3);
+});
+
+test("calendar preserves recorded end times and omits unknown or invalid durations", () => {
+  const event = { id: "event", title: "Fixture", starts_at: "2027-01-01T12:00:00+05:00" };
+  const result = clubEventsIcs([
+    event,
+    { ...event, id: "with-end", ends_at: "2027-01-01T15:00:00+05:00" },
+    { ...event, id: "invalid-end", ends_at: "2027-01-01T09:00:00+05:00" },
+    { ...event, id: "invalid-start", starts_at: "2027-01-01T12:00" },
+  ]);
+  assert.equal(result.included, 3);
+  assert.equal(result.skipped, 1);
+  assert.match(result.contents, /DTSTART:20270101T070000Z/);
+  assert.match(result.contents, /DTEND:20270101T100000Z/);
+  assert.equal(result.contents.split("DTEND:").length, 2);
+  assert.match(eventIcs(event), /UID:event@criclume.com/);
 });

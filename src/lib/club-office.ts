@@ -290,62 +290,93 @@ export const transferMethods = [
   ["other", "Other"],
 ] as const;
 
-/** A calendar file (.ics) for one event, so players can add it to their phone's calendar. */
-export function eventIcs(
-  event: {
-    id: string;
-    title: string;
-    starts_at: string;
-    ends_at?: string | null;
-    location?: string | null;
-    notes?: string | null;
-  },
-  now = new Date(),
-): string {
-  const stamp = (iso: string) =>
-    new Date(iso)
-      .toISOString()
-      .replace(/[-:]/g, "")
-      .replace(/\.\d{3}/, "");
-  const escape = (text: string) =>
-    text
-      .replace(/\\/g, "\\\\")
-      .replace(/;/g, "\\;")
-      .replace(/,/g, "\\,")
-      .replace(/\r\n|\r|\n/g, "\\n");
-  const end =
-    event.ends_at ?? new Date(new Date(event.starts_at).getTime() + 3 * 3_600_000).toISOString();
+type ClubCalendarEvent = {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at?: string | null;
+  location?: string | null;
+  notes?: string | null;
+};
+
+function calendarStamp(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value))
+    return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf())) return null;
+  return date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+}
+
+function calendarText(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ");
+}
+
+function foldCalendarLine(line: string): string {
+  const encoder = new TextEncoder();
+  let folded = "";
+  let bytes = 0;
+  for (const character of line) {
+    const length = encoder.encode(character).length;
+    if (bytes + length > 75) {
+      folded += "\r\n ";
+      bytes = 1;
+    }
+    folded += character;
+    bytes += length;
+  }
+  return folded;
+}
+
+/** Snapshot export: never invent an end time or timezone. Duplicate IDs are exported once. */
+export function clubEventsIcs(events: readonly ClubCalendarEvent[], now = new Date()) {
+  const stamp = calendarStamp(now.toISOString());
+  if (!stamp) throw new Error("A valid calendar generation time is required.");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//CricLume//Club events//EN",
-    "BEGIN:VEVENT",
-    `UID:${encodeURIComponent(event.id)}@criclume.com`,
-    `DTSTAMP:${stamp(now.toISOString())}`,
-    `DTSTART:${stamp(event.starts_at)}`,
-    `DTEND:${stamp(end)}`,
-    `SUMMARY:${escape(event.title)}`,
-    ...(event.location ? [`LOCATION:${escape(event.location)}`] : []),
-    ...(event.notes ? [`DESCRIPTION:${escape(event.notes)}`] : []),
-    "END:VEVENT",
-    "END:VCALENDAR",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
   ];
-  const foldedLines = lines.map((line) => {
-    const encoder = new TextEncoder();
-    let folded = "";
-    let bytes = 0;
-    for (const character of line) {
-      const length = encoder.encode(character).length;
-      if (bytes + length > 75) {
-        folded += "\r\n ";
-        bytes = 1;
-      }
-      folded += character;
-      bytes += length;
-    }
-    return folded;
-  });
-  return foldedLines.join("\r\n") + "\r\n";
+  const seen = new Set<string>();
+  for (const event of events.slice(0, 5000)) {
+    const start = calendarStamp(event.starts_at);
+    if (!event.id || !start || seen.has(event.id)) continue;
+    seen.add(event.id);
+    const end = event.ends_at ? calendarStamp(event.ends_at) : null;
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${encodeURIComponent(event.id)}@criclume.com`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${start}`,
+      ...(end && end > start ? [`DTEND:${end}`] : []),
+      `SUMMARY:${calendarText(event.title)}`,
+      ...(event.location ? [`LOCATION:${calendarText(event.location)}`] : []),
+      ...(event.notes ? [`DESCRIPTION:${calendarText(event.notes)}`] : []),
+      "END:VEVENT",
+    );
+  }
+  lines.push("END:VCALENDAR");
+  return {
+    contents: lines.map(foldCalendarLine).join("\r\n") + "\r\n",
+    included: seen.size,
+    skipped: events.length - seen.size,
+  };
+}
+
+/** Existing single-event export retains its UID and uses the shared calendar serializer. */
+export function eventIcs(event: ClubCalendarEvent, now = new Date()): string {
+  const result = clubEventsIcs([event], now);
+  if (!result.included) throw new Error("The event needs a valid start time before export.");
+  return result.contents;
 }
 
 /** Replies close at the deadline (managers can still change them). */
