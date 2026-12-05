@@ -300,8 +300,11 @@ type ClubCalendarEvent = {
 };
 
 function calendarStamp(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value))
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
+  ) {
     return null;
+  }
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return null;
   return date
@@ -316,7 +319,12 @@ function calendarText(value: string): string {
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\r\n|\r|\n/g, "\\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ");
+    .split("")
+    .map((character) => {
+      const code = character.charCodeAt(0);
+      return (code < 32 && code !== 9) || code === 127 ? " " : character;
+    })
+    .join("");
 }
 
 function foldCalendarLine(line: string): string {
