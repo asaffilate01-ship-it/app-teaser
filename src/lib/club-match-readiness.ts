@@ -1,4 +1,5 @@
-import { availabilitySummary, overlaps } from "./club-office.ts";
+import { availabilitySummary } from "./club-office.ts";
+import { selectionCommitments } from "./squad-cover.ts";
 import { verifiedClubAvailability } from "./availability-planner.ts";
 import type { ClubOfficeData, ClubEvent } from "./club-office-cloud.ts";
 
@@ -49,39 +50,9 @@ export function clubMatchReadiness(
     if (ride.direction === "to" || ride.direction === "both") outbound.add(booking.player_id);
     if (ride.direction === "from" || ride.direction === "both") inbound.add(booking.player_id);
   }
-  const start = Date.parse(event.starts_at);
-  const otherEvents = new Map(
-    data.events
-      .filter((other) => {
-        if (
-          !sameClub(other) ||
-          other.id === event.id ||
-          other.cancelled_at ||
-          !["match", "tournament"].includes(other.kind)
-        )
-          return false;
-        const otherStart = Date.parse(other.starts_at);
-        return (
-          (Number.isFinite(start) && start === otherStart) ||
-          overlaps(
-            { startsAt: event.starts_at, endsAt: event.ends_at ?? "" },
-            { startsAt: other.starts_at, endsAt: other.ends_at ?? "" },
-          )
-        );
-      })
-      .map((other) => [other.id, other]),
-  );
-  const conflicting = new Set(
-    data.selections
-      .filter(
-        (row) =>
-          sameClub(row) &&
-          row.slot === "playing" &&
-          playing.has(row.player_id) &&
-          otherEvents.has(row.event_id),
-      )
-      .map((row) => row.player_id),
-  );
+  const commitments = selectionCommitments(event, data.events, data.selections);
+  const conflicting = [...playing].filter((id) => commitments.get(id)?.clashes.length);
+  const timingUnverified = [...playing].filter((id) => commitments.get(id)?.uncertain.length);
   const overdueLoans = data.loans.filter(
     (loan) =>
       sameClub(loan) &&
@@ -95,7 +66,8 @@ export function clubMatchReadiness(
     availability: availabilitySummary([...eligible], answers),
     playing: playing.size,
     selectedWithoutYes: [...playing].filter((id) => answers.get(id) !== "available"),
-    conflicting: [...conflicting],
+    conflicting,
+    timingUnverified,
     outbound: outbound.size,
     inbound: inbound.size,
     overdueLoans: overdueLoans.length,
