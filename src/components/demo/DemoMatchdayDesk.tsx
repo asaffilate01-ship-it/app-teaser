@@ -143,6 +143,7 @@ export function DemoMatchdayDesk({
             key={eventId ?? "all"}
             initialEventId={eventId}
             initialSideSize={6}
+            onEventChange={setEventId}
             writesDisabled={false}
             operations={operations}
           />

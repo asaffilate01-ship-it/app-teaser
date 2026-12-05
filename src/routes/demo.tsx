@@ -357,7 +357,7 @@ function DemoWorkspaceView({
                         "Players",
                         workspace.teams.reduce((sum, team) => sum + team.players.length, 0),
                       ],
-                      ["Exercises completed", workspace.steps.length],
+                      ["Walkthroughs completed", workspace.steps.length],
                     ].map(([label, value]) => (
                       <div className="office-stat" key={label}>
                         <span className="office-label">{label}</span>
@@ -395,30 +395,24 @@ function DemoWorkspaceView({
                     </button>
                   </div>
                 </section>
-                <section className={panel}>
-                  <h2 className="font-semibold">Shared training handover</h2>
-                  <p className="text-sm">
-                    Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}
-                  </p>
-                  <p className="text-sm">
-                    Player: {workspace.replies.player} · {workspace.responses.player}
-                  </p>
-                  <p className="text-sm">
-                    Parent: {workspace.replies.viewer} · {workspace.responses.viewer}
-                  </p>
-                  <p className="text-sm">
-                    Ground:{" "}
-                    {workspace.steps.includes("booking-review")
-                      ? "Confirmed"
-                      : workspace.steps.includes("booking")
-                        ? "Requested"
-                        : "Not requested"}
-                  </p>
-                  <p className="text-sm">
-                    Guided fee exercise:{" "}
-                    {workspace.steps.includes("fee") ? "Completed" : "Not completed"}
-                  </p>
-                </section>
+                {demoMatchdayEnabled(role) && (
+                  <section className={panel}>
+                    <h2 className="font-semibold">Connected match-day practice</h2>
+                    {can(role, "events.manage") && (
+                      <p className="text-sm">
+                        {Object.keys(workspace.matchday.published).length} published practice team
+                        sheets.
+                      </p>
+                    )}
+                    <p className="office-meta">
+                      Manage the actual fixture records or respond as a linked member. The shared
+                      match-day screens display the current lineup, not walkthrough completion.
+                    </p>
+                    <button type="button" className={button} onClick={() => setTab("matchday")}>
+                      Open match-day office
+                    </button>
+                  </section>
+                )}
                 <section className={panel}>
                   <h2 className="font-semibold">Activity history</h2>
                   <p className="office-meta">

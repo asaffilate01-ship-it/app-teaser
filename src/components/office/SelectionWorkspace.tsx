@@ -29,6 +29,7 @@ export type SelectionPanelProps = OfficeProps & {
   writesDisabled: boolean;
   initialEventId?: string | undefined;
   initialSideSize?: number;
+  onEventChange?: (id: string) => void;
 };
 
 export type SelectionOperations = Pick<
@@ -73,7 +74,10 @@ export function SelectionWorkspace(
             <select
               className="scorer-input"
               value={memberEventId}
-              onChange={(item) => setMemberEventId(item.target.value)}
+              onChange={(item) => {
+                setMemberEventId(item.target.value);
+                props.onEventChange?.(item.target.value);
+              }}
             >
               <option value="">All published fixtures</option>
               {published.map((item) => (
@@ -121,7 +125,10 @@ export function SelectionWorkspace(
             <select
               className="scorer-input"
               value=""
-              onChange={(item) => setEventId(item.target.value)}
+              onChange={(item) => {
+                setEventId(item.target.value);
+                props.onEventChange?.(item.target.value);
+              }}
             >
               <option value="">Select event</option>
               {events.map((item) => (
@@ -265,6 +272,7 @@ export function SelectionWorkspace(
               disabled={publishing}
               onChange={(item) => {
                 setEventId(item.target.value);
+                props.onEventChange?.(item.target.value);
                 setFocusedPlayerId(null);
                 setPlayerSearch("");
                 setResponseFilter("all");
