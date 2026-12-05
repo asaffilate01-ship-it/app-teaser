@@ -32,6 +32,7 @@ import {
   seedDemoMatchday,
   type DemoMatchday,
 } from "./demo-matchday.ts";
+import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -225,6 +226,7 @@ export type DemoWorkspace = {
   commerce: DemoCommerce;
   finance: DemoFinance;
   matchday: DemoMatchday;
+  store: DemoStore;
   fixtures: DemoFixture[];
   grounds: DemoGround[];
   matches: Record<string, CricketMatch>;
@@ -285,6 +287,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     ],
     fixtures,
     matchday: seedDemoMatchday(id, teams, fixtures),
+    store: seedDemoStore(id),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -381,7 +384,7 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role)) return state;
+  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role) || !parseCommand(command)) return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
   const role = command.role;
@@ -402,6 +405,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("matchday:")) {
     const matchday = applyDemoMatchday(workspace, command, id);
     return matchday ? commit({ ...workspace, matchday }) : state;
+  }
+  if (command.action.startsWith("store:")) {
+    const store = applyDemoStore(workspace, command, id);
+    return store ? commit({ ...workspace, store }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
@@ -552,8 +559,12 @@ function parseCommand(value: unknown): DemoCommand | null {
   if (typeof value !== "object" || value === null) return null;
   const row = value as Record<string, unknown>;
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
-  if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160))
-    return null;
+  if (!fields.every((key) => {
+    const field = row[key];
+    const limit = row["action"] === "store:add" && key === "value" ? 1600 :
+      row["action"] === "store:return" && key === "value" ? 1000 : 160;
+    return typeof field === "string" && field.length <= limit;
+  })) return null;
   if (!demoRoles.includes(row["role"] as DemoRole)) return null;
   const supplierId = row["supplierId"];
   if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))
@@ -571,7 +582,7 @@ function parseCommand(value: unknown): DemoCommand | null {
 
 /** Replay bounded local commands rather than trust serialized match state. */
 export function restoreDemo(raw: string | null): DemoState | null {
-  if (!raw || raw.length > 150_000) return null;
+  if (!raw || raw.length > 1_000_000) return null;
   try {
     const stored: unknown = JSON.parse(raw);
     if (!Array.isArray(stored) || stored.length > demoCommandLimit) return null;

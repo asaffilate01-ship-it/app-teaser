@@ -14,6 +14,7 @@ import {
   validBattingPosition,
 } from "./team-sheet.ts";
 import { demoFeePlayer } from "./demo-finance.ts";
+import { visibleDemoStore } from "./demo-store.ts";
 import type { DemoCommand, DemoFixture, DemoTeam, DemoWorkspace } from "./demo-training.ts";
 
 type Response = "accepted" | "declined" | "withdrawn";
@@ -295,6 +296,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     audit: [],
     loadedAt: new Date(now).toISOString(),
   };
+  const store = visibleDemoStore(workspace.store, role, workspace.id);
   const data: ClubOfficeData = {
     userId: "practice-" + role,
     myPlayerIds: linked ? [linked] : [],
@@ -319,9 +321,9 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     grounds: [],
     bookings: [],
     bookableGrounds: [],
-    items: [],
-    orders: [],
-    loans: [],
+    items: store.items,
+    orders: store.orders,
+    loans: store.loans,
     guardians: [],
   };
   return { club, data };
