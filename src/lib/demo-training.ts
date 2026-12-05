@@ -36,6 +36,7 @@ import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
 import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.ts";
 import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./demo-bookings.ts";
 import { applyDemoCoaching, seedDemoCoaching, type DemoCoaching } from "./demo-coaching.ts";
+import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -235,6 +236,7 @@ export type DemoWorkspace = {
   grounds: DemoGround[];
   groundBookings: DemoGroundBookings;
   coaching: DemoCoaching;
+  consents: DemoConsent[];
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -297,6 +299,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     travel: seedDemoTravel(id),
     groundBookings: seedDemoBookings(),
     coaching: seedDemoCoaching(),
+    consents: [],
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -435,6 +438,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("coaching:")) {
     const coaching = applyDemoCoaching(workspace, command, id);
     return coaching ? commit({ ...workspace, coaching }) : state;
+  }
+  if (command.action.startsWith("consent:")) {
+    const consents = applyDemoConsent(workspace, command, id);
+    return consents ? commit({ ...workspace, consents }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {

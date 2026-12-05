@@ -14,6 +14,7 @@ import {
   validBattingPosition,
 } from "./team-sheet.ts";
 import { demoFeePlayer } from "./demo-finance.ts";
+import { demoConsentFor } from "./demo-consent.ts";
 import { visibleDemoStore } from "./demo-store.ts";
 import { demoMembers, visibleDemoTravel } from "./demo-travel.ts";
 import { localPaymentDay } from "./club-office.ts";
@@ -293,7 +294,7 @@ export function projectDemoOffice(
           stumpings: 0,
           runOuts: 0,
         },
-        consent: null,
+        consent: demoConsentFor(workspace, player.id),
       })),
     ),
     grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),

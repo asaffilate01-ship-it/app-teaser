@@ -1,3 +1,4 @@
+import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace";
 import { LiveListingPanel } from "@/components/club/LiveListingPanel";
 import { LeaguePanel } from "@/components/club/LeaguePanel";
 import { LocationPicker } from "@/components/club/LocationPicker";
@@ -135,7 +136,6 @@ import {
   recordPlayerConsent,
   setPublicScoreboard,
   type CompetitionRecord,
-  type ConsentState,
   type MatchRecord,
   type PlatformDashboardData,
 } from "@/lib/platform-cloud";
@@ -2490,159 +2490,8 @@ function PlayerForm({ data, run }: { data: PlatformDashboardData; run: RunAction
   );
 }
 
-function Safeguarding({
-  data,
-  role,
-  run,
-}: {
-  data: PlatformDashboardData;
-  role: PlatformRole;
-  run: RunAction;
-}) {
-  const [playerId, setPlayerId] = useState(data.players[0]?.id ?? "");
-  const selected = data.players.find((player) => player.id === playerId);
-  const [recording, setRecording] = useState<ConsentState>(
-    selected?.consent?.recording ?? "pending",
-  );
-  const [coaching, setCoaching] = useState<ConsentState>(
-    selected?.consent?.coachingAnalysis ?? "pending",
-  );
-  const [highlights, setHighlights] = useState<ConsentState>(
-    selected?.consent?.publicHighlights ?? "pending",
-  );
-  const [biometric, setBiometric] = useState<ConsentState>(
-    selected?.isJunior ? "denied" : (selected?.consent?.biometricAnalysis ?? "denied"),
-  );
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const player = data.players.find((item) => item.id === playerId);
-    setRecording(player?.consent?.recording ?? "pending");
-    setCoaching(player?.consent?.coachingAnalysis ?? "pending");
-    setHighlights(player?.consent?.publicHighlights ?? "pending");
-    setBiometric(player?.isJunior ? "denied" : (player?.consent?.biometricAnalysis ?? "denied"));
-  }, [data.players, playerId]);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!selected) return;
-    setBusy(true);
-    try {
-      await run(() =>
-        recordPlayerConsent({
-          organisationId: data.organisationId,
-          playerId,
-          recording,
-          coachingAnalysis: coaching,
-          publicHighlights: highlights,
-          biometricAnalysis: selected.isJunior ? "denied" : biometric,
-          notes: "Updated in CricLume control centre",
-        }),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-  const pending = data.players.filter(
-    (player) => !player.consent || player.consent.recording === "pending",
-  ).length;
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard
-          icon={Users}
-          label="Junior players"
-          value={String(data.players.filter((player) => player.isJunior).length)}
-          detail="Restricted media defaults"
-        />
-        <MetricCard
-          icon={FileCheck2}
-          label="Recording pending"
-          value={String(pending)}
-          detail="Consent action required"
-        />
-        <MetricCard
-          icon={ShieldCheck}
-          label="Retention due"
-          value={String(data.videoCounts.retentionDue)}
-          detail="Assets due within 7 days"
-        />
-      </div>
-      {can(role, "safeguarding.manage") ? (
-        <Panel
-          title="Record consent decision"
-          description="Each save creates a dated consent record; junior biometric identification remains denied."
-        >
-          {data.players.length === 0 ? (
-            <EmptyState title="No players" detail="Register players before recording consent." />
-          ) : (
-            <form onSubmit={(event) => void submit(event)} className="grid gap-3 md:grid-cols-5">
-              <SelectField
-                label="Player"
-                value={playerId}
-                setValue={setPlayerId}
-                options={data.players.map((player) => [
-                  player.id,
-                  `${player.name}${player.isJunior ? " · junior" : ""}`,
-                ])}
-              />
-              <ConsentSelect label="Recording" value={recording} setValue={setRecording} />
-              <ConsentSelect label="Coaching AI" value={coaching} setValue={setCoaching} />
-              <ConsentSelect
-                label="Public highlights"
-                value={highlights}
-                setValue={setHighlights}
-              />
-              <ConsentSelect
-                label="Biometric"
-                value={biometric}
-                setValue={setBiometric}
-                disabled={Boolean(selected?.isJunior)}
-              />
-              <button disabled={busy} className="action-primary md:col-span-5 md:justify-self-end">
-                Save consent decision
-              </button>
-            </form>
-          )}
-        </Panel>
-      ) : (
-        <Panel title="Consent register">
-          <p className="text-sm text-slate-400">
-            Your role can view consent status but cannot change safeguarding decisions.
-          </p>
-        </Panel>
-      )}
-      <Panel title="Consent register" description="Current effective state for each player.">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-xs">
-            <thead>
-              <tr className="text-slate-500">
-                {["Player", "Junior", "Recording", "Coaching", "Highlights", "Biometric"].map(
-                  (heading) => (
-                    <th key={heading} className="border-b border-white/10 px-2 py-2">
-                      {heading}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {data.players.map((player) => (
-                <tr key={player.id} className="border-b border-white/5">
-                  <td className="px-2 py-3 font-bold">{player.name}</td>
-                  <td className="px-2">{player.isJunior ? "Yes" : "No"}</td>
-                  <td className="px-2">{player.consent?.recording ?? "pending"}</td>
-                  <td className="px-2">{player.consent?.coachingAnalysis ?? "pending"}</td>
-                  <td className="px-2">{player.consent?.publicHighlights ?? "pending"}</td>
-                  <td className="px-2">
-                    {player.isJunior ? "denied" : (player.consent?.biometricAnalysis ?? "denied")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-    </div>
-  );
+function Safeguarding({ data, role, run }: { data: PlatformDashboardData; role: PlatformRole; run: RunAction }) {
+  return <SafeguardingWorkspace data={data} role={role} onSave={(decision) => run(() => recordPlayerConsent(decision))} />;
 }
 
 function BillingReturnNotice({
@@ -3117,32 +2966,7 @@ function SelectField({
     </Field>
   );
 }
-function ConsentSelect({
-  label,
-  value,
-  setValue,
-  disabled,
-}: {
-  label: string;
-  value: ConsentState;
-  setValue: (value: ConsentState) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <SelectField
-      label={label}
-      value={value}
-      setValue={(next) => setValue(next as ConsentState)}
-      options={[
-        ["pending", "Pending"],
-        ["granted", "Granted"],
-        ["denied", "Denied"],
-        ["withdrawn", "Withdrawn"],
-      ]}
-      disabled={Boolean(disabled)}
-    />
-  );
-}
+
 function CheckField({
   label,
   checked,
