@@ -131,7 +131,9 @@ export function visibleDemoTravel(
     ),
     drivers: can(role, "drivers.approve") ? travel.drivers : [],
     approvedDriverIds: [...approved],
-    guardians: travel.guardians.filter((link) => can(role, "guardians.manage") || link.user_id === user(role)),
+    guardians: travel.guardians.filter(
+      (link) => can(role, "guardians.manage") || link.user_id === user(role),
+    ),
   };
 }
 
@@ -206,7 +208,8 @@ export function applyDemoTravel(
     const fixture = workspace.fixtures.find((item) => item.id === target);
     const team = workspace.teams.find((item) => item.id === fixture?.home);
     if (!fixture || !team) return null;
-    if (isFamilyPersona(role) && !team.players.some((player) => linked.includes(player.id))) return null;
+    if (isFamilyPersona(role) && !team.players.some((player) => linked.includes(player.id)))
+      return null;
     if (action === "travel:plan") {
       if (!manager) return null;
       const input = decode(value, 3);
@@ -327,7 +330,14 @@ export function applyDemoTravel(
     if (
       value === "confirmed" &&
       demoIsJunior(workspace, booking.player_id) &&
-      (!booking.guardian_consent || !booking.booked_by || !linkedTravelGuardian(travel.guardians, workspace.id, booking.player_id, booking.booked_by) ||
+      (!booking.guardian_consent ||
+        !booking.booked_by ||
+        !linkedTravelGuardian(
+          travel.guardians,
+          workspace.id,
+          booking.player_id,
+          booking.booked_by,
+        ) ||
         !approvedDemoDrivers(travel, other).includes(ride.driver_user_id))
     )
       return null;

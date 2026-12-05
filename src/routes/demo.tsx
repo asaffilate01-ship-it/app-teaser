@@ -541,7 +541,8 @@ function DemoWorkspaceView({
                             : ""}
                         </strong>
                         <span className="break-words text-sm">
-                          {item.action} {can(role, "audit.review") ? item.target + " " + item.value : ""}
+                          {item.action}{" "}
+                          {can(role, "audit.review") ? item.target + " " + item.value : ""}
                         </span>
                       </div>
                     ))}
@@ -595,7 +596,12 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "access" && (
-              <DemoFamilyDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
+              <DemoFamilyDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
             )}
             {tab === "academy" && academyClub && can(role, "player.manage") && (
               <AcademyDashboard
@@ -679,10 +685,10 @@ function DemoWorkspaceView({
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
-                    Guardian account invitations, full safeguarding evidence, live cameras, notifications,
-                    website publishing, umpire payments and AI/MCP integrations are not practical
-                    training modules yet. The old walkthrough buttons have been removed rather than
-                    counting them as completed workflows.
+                    Guardian account invitations, full safeguarding evidence, live cameras,
+                    notifications, website publishing, umpire payments and AI/MCP integrations are
+                    not practical training modules yet. The old walkthrough buttons have been
+                    removed rather than counting them as completed workflows.
                   </p>
                 </section>
               </>
@@ -774,7 +780,8 @@ function TeamsDesk({
               key={player.id}
               className="break-words rounded-lg border border-border p-3 text-sm"
             >
-              {player.name}{player.isJunior ? " (junior)" : ""}
+              {player.name}
+              {player.isJunior ? " (junior)" : ""}
             </div>
           ))}
         </div>
@@ -800,7 +807,12 @@ function TeamsDesk({
               />
             </label>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" checked={junior} onChange={(event) => setJunior(event.target.checked)} /> Fictional junior player
+              <input
+                type="checkbox"
+                checked={junior}
+                onChange={(event) => setJunior(event.target.checked)}
+              />{" "}
+              Fictional junior player
             </label>
             <button type="submit" className="action-primary min-h-11">
               Add player

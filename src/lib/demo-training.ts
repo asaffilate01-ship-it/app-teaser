@@ -418,7 +418,13 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     return commerce ? commit({ ...workspace, commerce }) : state;
   }
   if (command.action.startsWith("finance:")) {
-    const finance = applyDemoFinance(workspace.finance, workspace.teams, command, id, demoLinkedPlayers(workspace, role));
+    const finance = applyDemoFinance(
+      workspace.finance,
+      workspace.teams,
+      command,
+      id,
+      demoLinkedPlayers(workspace, role),
+    );
     return finance ? commit({ ...workspace, finance }) : state;
   }
   if (command.action.startsWith("matchday:")) {
@@ -470,13 +476,26 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       });
     case "player": {
       const team = workspace.teams.find((item) => item.id === command.target);
-      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30 || !["", "junior"].includes(command.other)) return state;
+      if (
+        !can(role, "player.manage") ||
+        !team ||
+        !value ||
+        team.players.length >= 30 ||
+        !["", "junior"].includes(command.other)
+      )
+        return state;
       if (team.players.some((item) => sameName(item.name, value))) return state;
       return commit({
         ...workspace,
         teams: workspace.teams.map((item) =>
           item.id === team.id
-            ? { ...item, players: [...item.players, { id: "player-new-" + id, name: value, isJunior: command.other === "junior" }] }
+            ? {
+                ...item,
+                players: [
+                  ...item.players,
+                  { id: "player-new-" + id, name: value, isJunior: command.other === "junior" },
+                ],
+              }
             : item,
         ),
       });

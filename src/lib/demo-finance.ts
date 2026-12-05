@@ -78,7 +78,11 @@ export function demoFeeBalance(finance: DemoFinance, fee: DemoFee) {
   };
 }
 
-export function visibleDemoFinance(finance: DemoFinance, role: DemoRole, linked: readonly string[]): DemoFinance {
+export function visibleDemoFinance(
+  finance: DemoFinance,
+  role: DemoRole,
+  linked: readonly string[],
+): DemoFinance {
   if (managesDemoFinance(role)) return finance;
   const fees = finance.fees.filter((fee) => linked.includes(fee.playerId));
   const ids = new Set(fees.map((fee) => fee.id));

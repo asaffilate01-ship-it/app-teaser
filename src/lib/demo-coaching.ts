@@ -92,8 +92,7 @@ export function visibleDemoCoaching(workspace: DemoWorkspace, role: DemoRole): D
   const linked = demoLinkedPlayers(workspace, role);
   const sessions = data.sessions.filter(
     (session) =>
-      coach ||
-      eligible(workspace, session.team_id)?.some((player) => linked.includes(player.id)),
+      coach || eligible(workspace, session.team_id)?.some((player) => linked.includes(player.id)),
   );
   const ids = new Set(sessions.map((session) => session.id));
   const canSee = (row: { player_id: string }) => coach || linked.includes(row.player_id);

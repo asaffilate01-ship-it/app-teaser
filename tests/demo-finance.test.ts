@@ -26,7 +26,11 @@ test("member fees stay scoped and claims reserve only the remaining balance", ()
   const initial = createDemoState();
   const finance = initial.workspaces[0]!.finance;
   assert.deepEqual(
-    visibleDemoFinance(finance, "viewer", demoLinkedPlayers(initial.workspaces[0]!, "viewer")).fees.map((fee) => fee.id),
+    visibleDemoFinance(
+      finance,
+      "viewer",
+      demoLinkedPlayers(initial.workspaces[0]!, "viewer"),
+    ).fees.map((fee) => fee.id),
     ["fee-2"],
   );
   assert.equal(visibleDemoFinance(finance, "supplier", []).fees.length, 0);

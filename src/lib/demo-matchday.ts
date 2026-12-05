@@ -244,7 +244,9 @@ export function projectDemoOffice(
     if (
       !home ||
       !away ||
-      (!manager && !(travelView && !isFamilyPersona(role)) && !home.playerIds.some((id) => linked.includes(id)))
+      (!manager &&
+        !(travelView && !isFamilyPersona(role)) &&
+        !home.playerIds.some((id) => linked.includes(id)))
     )
       return [];
     if (!fixture.startsAt && !["fixture-1", "fixture-2"].includes(fixture.id)) return [];
@@ -296,7 +298,10 @@ export function projectDemoOffice(
           stumpings: 0,
           runOuts: 0,
         },
-        consent: !isFamilyPersona(role) || linked.includes(player.id) ? demoConsentFor(workspace, player.id) : null,
+        consent:
+          !isFamilyPersona(role) || linked.includes(player.id)
+            ? demoConsentFor(workspace, player.id)
+            : null,
       })),
     ),
     grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),

@@ -186,7 +186,8 @@ export function demoAssessments(
       "Create a goal, record progress, and add feedback and a fictional fitness result for the same player.",
       workspace.coaching.goals.some(
         (goal) =>
-          (!member || linked.includes(goal.player_id)) && goal.progress > 0 &&
+          (!member || linked.includes(goal.player_id)) &&
+          goal.progress > 0 &&
           created("coaching:goal", "coaching-goal-", goal.id) &&
           did("coaching:progress", goal.id, String(goal.progress)) &&
           workspace.coaching.feedback.some(
@@ -283,14 +284,28 @@ export function demoAssessments(
       "Respond to a published lineup",
       "matchday",
       "Review the published team sheet and accept the selection for your linked player.",
-      Object.keys(workspace.matchday.published).some(
-        (id) =>
-          linked.some((playerId) => workspace.matchday.responses[id + ":" + playerId] === "accepted" && did("matchday:response", id, playerId)),
+      Object.keys(workspace.matchday.published).some((id) =>
+        linked.some(
+          (playerId) =>
+            workspace.matchday.responses[id + ":" + playerId] === "accepted" &&
+            did("matchday:response", id, playerId),
+        ),
       ),
     );
   }
   if (allowed("guardians.manage")) {
-    add("family-access", "Link another dependant", "access", "Add a fictional junior in Clubs & teams, then link their existing Parent persona in Family access. Switch to the parent and inspect the linked records.", workspace.travel.guardians.some((link) => link.user_id === "practice-viewer" && demoIsJunior(workspace, link.player_id) && created("family:link", "family-link-", link.id)));
+    add(
+      "family-access",
+      "Link another dependant",
+      "access",
+      "Add a fictional junior in Clubs & teams, then link their existing Parent persona in Family access. Switch to the parent and inspect the linked records.",
+      workspace.travel.guardians.some(
+        (link) =>
+          link.user_id === "practice-viewer" &&
+          demoIsJunior(workspace, link.player_id) &&
+          created("family:link", "family-link-", link.id),
+      ),
+    );
   }
   if (allowed("drivers.approve"))
     add(
@@ -338,7 +353,9 @@ export function demoAssessments(
               (demoSeatCounts(workspace.travel)[ride.id] ?? -1) >= 0,
           ) &&
           (role === "viewer"
-            ? linked.includes(booking.player_id) && booking.booked_by === "practice-viewer" && did("travel:request", booking.ride_id, booking.player_id)
+            ? linked.includes(booking.player_id) &&
+              booking.booked_by === "practice-viewer" &&
+              did("travel:request", booking.ride_id, booking.player_id)
             : did("travel:seat", booking.id, "confirmed")),
       ),
     );
@@ -391,7 +408,12 @@ export function demoAssessments(
       workspace.finance.claims.some(
         (claim) =>
           claim.status === "approved" &&
-          (member ? claim.submittedBy === role && workspace.finance.fees.some((fee) => fee.id === claim.feeId && linked.includes(fee.playerId)) : did("finance:review", claim.id, "approve")) &&
+          (member
+            ? claim.submittedBy === role &&
+              workspace.finance.fees.some(
+                (fee) => fee.id === claim.feeId && linked.includes(fee.playerId),
+              )
+            : did("finance:review", claim.id, "approve")) &&
           workspace.finance.receipts.some((receipt) => receipt.claimId === claim.id),
       ),
     );

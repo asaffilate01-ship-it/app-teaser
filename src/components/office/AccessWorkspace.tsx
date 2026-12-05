@@ -33,7 +33,11 @@ export function AccessWorkspace(props: AccessProps) {
     <div className="space-y-4">
       <OfficeCard
         title="Your access"
-        description={practice ? `Practising as ${roleLabels[role]}. These roles affect fictional records only; no production access is granted.` : `You're signed in as ${roleLabels[role]}. Every rule below is enforced by the club's database, not just hidden on screen.`}
+        description={
+          practice
+            ? `Practising as ${roleLabels[role]}. These roles affect fictional records only; no production access is granted.`
+            : `You're signed in as ${roleLabels[role]}. Every rule below is enforced by the club's database, not just hidden on screen.`
+        }
       >
         <div className="flex flex-wrap gap-1.5">
           {officeAreas.map(([area, label]) => (
@@ -45,9 +49,18 @@ export function AccessWorkspace(props: AccessProps) {
       </OfficeCard>
       <OfficeCard
         title="Who can do what"
-        description={practice ? "Review the production access model. Switch training personas using the practice selector; it is not account impersonation." : "Change someone's role from Operations → Members. Admins can only manage roles below their own, and nobody can change their own role."}
+        description={
+          practice
+            ? "Review the production access model. Switch training personas using the practice selector; it is not account impersonation."
+            : "Change someone's role from Operations → Members. Admins can only manage roles below their own, and nobody can change their own role."
+        }
       >
-        <div className="overflow-x-auto" role="region" aria-label="Role permissions matrix" tabIndex={0}>
+        <div
+          className="overflow-x-auto"
+          role="region"
+          aria-label="Role permissions matrix"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[640px] text-left text-xs">
             <thead>
               <tr>
@@ -104,7 +117,11 @@ function Family({
     (a, b) => Number(b.isJunior) - Number(a.isJunior) || a.name.localeCompare(b.name),
   );
   const scope = { userId: data.userId, organisationId };
-  const members = club.members.filter((member) => member.status === "active" && (!practice || ["practice-viewer", "practice-player"].includes(member.userId)));
+  const members = club.members.filter(
+    (member) =>
+      member.status === "active" &&
+      (!practice || ["practice-viewer", "practice-player"].includes(member.userId)),
+  );
   const links = data.guardians.filter((link) => link.organisation_id === organisationId);
   const issue = guardianLinkIssue({
     playerId: players.some((player) => player.id === playerId) ? playerId : "",
@@ -123,14 +140,24 @@ function Family({
   return (
     <OfficeCard
       title="Parents and guardians"
-      description={practice ? "Link an existing fictional Parent or Player persona to a fictional dependant. Switch personas to see the changed schedule, coaching, fees, kit and travel. Never enter real identity documents." : "Link a parent's login to their child so they can answer availability, see fees and book lifts. Invite the parent as a Member / parent first and wait for their membership to become active. Verify their relationship independently before granting access."}
+      description={
+        practice
+          ? "Link an existing fictional Parent or Player persona to a fictional dependant. Switch personas to see the changed schedule, coaching, fees, kit and travel. Never enter real identity documents."
+          : "Link a parent's login to their child so they can answer availability, see fees and book lifts. Invite the parent as a Member / parent first and wait for their membership to become active. Verify their relationship independently before granting access."
+      }
     >
       <form
         className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_9rem_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           if (writesDisabled || issue) return;
-          if (!window.confirm(practice ? "Create this fictional family link for practice?" : "Confirm you have verified this guardian's relationship and access."))
+          if (
+            !window.confirm(
+              practice
+                ? "Create this fictional family link for practice?"
+                : "Confirm you have verified this guardian's relationship and access.",
+            )
+          )
             return;
           void act(
             () => operations.create(scope, { playerId, memberId: userId, relationship }),
