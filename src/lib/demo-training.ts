@@ -35,6 +35,7 @@ import {
 import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
 import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.ts";
 import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./demo-bookings.ts";
+import { applyDemoCoaching, seedDemoCoaching, type DemoCoaching } from "./demo-coaching.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -233,6 +234,7 @@ export type DemoWorkspace = {
   fixtures: DemoFixture[];
   grounds: DemoGround[];
   groundBookings: DemoGroundBookings;
+  coaching: DemoCoaching;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -294,6 +296,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     store: seedDemoStore(id),
     travel: seedDemoTravel(id),
     groundBookings: seedDemoBookings(),
+    coaching: seedDemoCoaching(),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -428,6 +431,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("booking:")) {
     const workspaces = applyDemoBooking(state, command, id);
     return workspaces ? { workspaces, journal: [...state.journal, command] } : state;
+  }
+  if (command.action.startsWith("coaching:")) {
+    const coaching = applyDemoCoaching(workspace, command, id);
+    return coaching ? commit({ ...workspace, coaching }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
@@ -582,7 +589,9 @@ function parseCommand(value: unknown): DemoCommand | null {
     !fields.every((key) => {
       const field = row[key];
       const limit =
-        (row["action"] === "store:add" ||
+        row["action"] === "coaching:feedback" && key === "value" ? 2000 :
+        row["action"] === "coaching:session" && key === "value" ? 1600 :
+                (row["action"] === "store:add" ||
           [
             "travel:plan",
             "travel:offer",
