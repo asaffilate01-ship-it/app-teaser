@@ -289,6 +289,7 @@ function EventTravel({
                       >
                         <span>
                           {nameOfPlayer(club, booking.player_id)}{" "}
+                          {!approved && club.players.find((player) => player.id === booking.player_id)?.isJunior && (booking.status === "confirmed" || booking.status === "requested") && <Pill tone="warn">Driver approval requires review</Pill>}
                           <Pill
                             tone={
                               booking.status === "confirmed"

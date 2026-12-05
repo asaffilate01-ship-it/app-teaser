@@ -26,6 +26,11 @@ export function demoAssessments(
   const did = (action: string, target?: string, value?: string) =>
     activity.some((item) => item.action === action && (target === undefined || item.target === target) &&
       (value === undefined || item.value === value));
+  const created = (action: string, prefix: string, id: string) =>
+    journal.some((item, index) =>
+      item.workspaceId === workspace.id && item.role === role && item.action === action &&
+      (role !== "supplier" || item.supplierId === supplierId) &&
+      id === prefix + (index + 1));
   const rows: Assessment[] = [];
   const add = (id: string, title: string, destination: TrainingDestination, instruction: string, complete: boolean) =>
     rows.push({ id, title, destination, instruction, complete });
@@ -34,15 +39,15 @@ export function demoAssessments(
   const staff = role !== "supplier";
   if (allowed("team.manage")) add(
     "new-team", "Create a team", "teams", "Add another fictional team to this organisation.",
-    did("team") && workspace.teams.some((team) => team.id.startsWith("team-new-")),
+    workspace.teams.some((team) => created("team", "team-new-", team.id)),
   );
   if (allowed("player.manage")) add(
     "new-player", "Expand a squad", "teams", "Add a player to a team; use the roster in a new match.",
-    did("player") && workspace.teams.some((team) => team.players.some((player) => player.id.startsWith("player-new-"))),
+    workspace.teams.some((team) => team.players.some((player) => created("player", "player-new-", player.id))),
   );
   if (allowed("fixtures.manage")) {
     add("new-fixture", "Schedule a fixture", "matches", "Save a dated fixture using the production fixture builder.",
-      workspace.fixtures.some((item) => item.id.startsWith("fixture-new-") && Boolean(item.startsAt)) && did("fixture"));
+      workspace.fixtures.some((item) => Boolean(item.startsAt) && created("fixture", "fixture-new-", item.id)));
     add("approve-result", "Approve a scored result", "matches", "Switch to the scorer to finish a match, then approve its result and inspect the points table.",
       workspace.reviewedResults.some((id) => workspace.matches[id]?.status === "completed" && did("result:review", id)));
   }
@@ -57,7 +62,7 @@ export function demoAssessments(
     "publish", "Publish an edited team sheet", "matchday",
     "Review availability, edit the lineup or duties, publish it, then ask the linked member to respond.",
     Object.keys(workspace.matchday.published).some((id) =>
-      did("matchday:publish", id) &&
+      activity.some((item) => item.action === "matchday:publish" && item.target === id && item.other === workspace.matchday.published[id]) &&
       ["matchday:slot", "matchday:role", "matchday:order"].some((action) => did(action, id)) &&
       workspace.matchday.picks.some((pick) => pick.event_id === id &&
         workspace.matchday.responses[id + ":" + pick.player_id] === "accepted")),
@@ -96,7 +101,7 @@ export function demoAssessments(
   );
   if (allowed("store.manage")) {
     add("new-kit", "Add club stock", "store", "Add a new merchandise or loanable equipment item in the actual club shop.",
-      did("store:add") && workspace.store.items.some((item) => item.id.startsWith("kit-new-")));
+      workspace.store.items.some((item) => created("store:add", "kit-new-", item.id)));
     add("loan", "Issue and return equipment", "store", "Lend equipment to a player, then record a return with a condition note.",
       workspace.store.loans.some((loan) => loan.id.startsWith("kit-loan-") && loan.issued_by === "practice-" + role &&
         Boolean(loan.returned_at && loan.condition_note) && did("store:return", loan.id)));
@@ -111,7 +116,7 @@ export function demoAssessments(
   );
   if (role === "supplier") add("catalogue", "Add a supplier offering", "suppliers",
     "Add a new fictional product or service to your selected supplier's catalogue.",
-    did("commerce:offer", supplierId) && workspace.commerce.offers.some((offer) => offer.supplierId === supplierId && offer.id.startsWith("offer-new-")),
+    workspace.commerce.offers.some((offer) => offer.supplierId === supplierId && created("commerce:offer", "offer-new-", offer.id)),
   );
   if (role === "supplier" || allowed("store.manage") || allowed("fees.manage")) add(
     "procurement", "Complete supplier procurement", "suppliers",

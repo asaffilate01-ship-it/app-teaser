@@ -105,12 +105,13 @@ export function visibleDemoTravel(
   const rideIds = new Set(rides.map((ride) => ride.id));
   const mine = new Set(rides.filter((ride) => ride.driver_user_id === user(role)).map((ride) => ride.id));
   const linked = demoFeePlayer(role);
+  const approved = new Set(approvedDemoDrivers(travel, today));
   return {
     rides,
     rideBookings: travel.bookings.filter((booking) =>
       rideIds.has(booking.ride_id) && (manager || mine.has(booking.ride_id) || booking.player_id === linked)),
     drivers: can(role, "drivers.approve") ? travel.drivers : [],
-    approvedDriverIds: approvedDemoDrivers(travel, today),
+    approvedDriverIds: [...approved],
     guardians: travel.guardians.filter((link) => link.user_id === user(role)),
   };
 }
