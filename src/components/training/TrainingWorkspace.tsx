@@ -497,6 +497,13 @@ function SessionCard({
           ))}
         </ol>
       )}
+      {!coach && attendance.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-2">
+          {attendance.map((mark) => (
+            <Pill key={mark.player_id}>{club.players.find((player) => player.id === mark.player_id)?.name ?? "Linked player"}: {mark.status}</Pill>
+          ))}
+        </div>
+      )}
       {coach && !session.cancelled_at && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -526,7 +533,7 @@ function SessionCard({
           </button>
         </div>
       )}
-      {open && squad && !session.cancelled_at && (
+      {coach && open && squad && !session.cancelled_at && (
         <ul className="mt-3 space-y-1.5">
           {squad.map((player) => {
             const mark = attendance.find((a) => a.player_id === player.id)?.status;

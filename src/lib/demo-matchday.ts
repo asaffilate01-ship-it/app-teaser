@@ -15,6 +15,7 @@ import {
 } from "./team-sheet.ts";
 import { demoFeePlayer } from "./demo-finance.ts";
 import { demoConsentFor } from "./demo-consent.ts";
+import { demoFixtureBuilderData } from "./demo-fixtures.ts";
 import { visibleDemoStore } from "./demo-store.ts";
 import { demoMembers, visibleDemoTravel } from "./demo-travel.ts";
 import { localPaymentDay } from "./club-office.ts";
@@ -234,7 +235,7 @@ export function projectDemoOffice(
     id: team.id,
     name: team.name,
     shortName: team.name,
-    ageGroup: null,
+    ageGroup: team.id === "team-2" ? "Mixed youth" : "Open",
     playerIds: team.players.map((player) => player.id),
   }));
   const events: ClubEvent[] = workspace.fixtures.flatMap((fixture, index) => {
@@ -298,8 +299,8 @@ export function projectDemoOffice(
       })),
     ),
     grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),
-    competitions: [],
-    fixtures: [],
+    competitions: demoFixtureBuilderData(workspace).competitions,
+    fixtures: demoFixtureBuilderData(workspace).fixtures,
     matches: [],
     members: demoMembers(),
     videoCounts: { total: 0, processing: 0, ready: 0, retentionDue: 0 },

@@ -22,6 +22,12 @@ import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
 import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
 import { DemoBookingsDesk } from "@/components/demo/DemoBookingsDesk";
+import { DemoCoachingDesk } from "@/components/demo/DemoCoachingDesk";
+import { AcademyDashboard } from "@/components/AcademyDashboard";
+import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace";
+import { canViewDemoCoaching } from "@/lib/demo-coaching";
+import { canViewDemoSafety } from "@/lib/demo-consent";
+import { projectDemoOffice } from "@/lib/demo-matchday";
 import { canViewDemoBookings, projectDemoBookings } from "@/lib/demo-bookings";
 import { DemoTrainingEvidence } from "@/components/demo/DemoTrainingEvidence";
 import { demoAssessments } from "@/lib/demo-assessments";
@@ -62,7 +68,10 @@ const destinations = [
   ["teams", Building2, "Clubs & teams"],
   ["matches", CalendarDays, "Matches"],
   ["matchday", ClipboardCheck, "Match-day office"],
-  ["training", ClipboardCheck, "Training"],
+  ["training", ClipboardCheck, "Practical training"],
+  ["academy", Building2, "Academy"],
+  ["coaching", ClipboardCheck, "Coaching & sessions"],
+  ["safety", ClipboardCheck, "Safeguarding"],
   ["suppliers", Package, "Suppliers"],
   ["store", Package, "Club shop & kit"],
   ["travel", CalendarDays, "Travel & lifts"],
@@ -75,11 +84,11 @@ const objectives: Record<PlatformRole, string> = {
   owner: "Add a practice organisation, review the roster and coordinate the full handover.",
   league_admin: "Create a fixture, review the competition and allocate an official.",
   club_admin: "Add a team, review member records and prepare the club announcement.",
-  safeguarding_officer: "Review the sample guardian consent and fictional media release.",
+  safeguarding_officer: "Record and revise a fictional consent decision, then practise junior travel approval.",
   treasurer: "Record a practice match fee and review the equipment request.",
   team_manager: "Request a ground and publish a sample team sheet for members.",
   scorer: "Start a two-over practice match, record extras and undo a delivery.",
-  coach: "Record a nets session and review the calculated practice scorecard.",
+  coach: "Plan a drill session, mark attendance and review a player’s development records.",
   player: "Reply to availability and respond to the published practice selection.",
   viewer: "Practise availability and selection responses for your linked fictional child.",
 };
@@ -232,6 +241,7 @@ function DemoWorkspaceView({
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
+  const academyClub = role !== "supplier" ? projectDemoOffice(workspace, role, Date.now()).club : null;
   const assessments = demoAssessments(
     workspace,
     role,
@@ -396,10 +406,14 @@ function DemoWorkspaceView({
               ([id]) =>
                 (id !== "fees" || canViewDemoFinance(role)) &&
                 (id !== "matchday" || demoMatchdayEnabled(role)) &&
-                (id !== "bookings" || canViewDemoBookings(role)),
+                (id !== "bookings" || canViewDemoBookings(role)) &&
+                (id !== "academy" || can(role, "player.manage")) &&
+                (id !== "coaching" || canViewDemoCoaching(role)) &&
+                (id !== "safety" || canViewDemoSafety(role)),
             )}
             layout="rail"
             groups={[
+              { label: "People & coaching", sections: ["academy", "coaching", "safety", "training"] },
               {
                 label: "Club operations",
                 sections: ["suppliers", "fees", "store", "travel", "bookings"],
@@ -446,6 +460,16 @@ function DemoWorkspaceView({
                     >
                       Start role exercise
                     </button>
+                    {canViewDemoCoaching(role) && (
+                      <button type="button" className={button} onClick={() => setTab("coaching")}>
+                        Coaching &amp; player development
+                      </button>
+                    )}
+                    {canViewDemoSafety(role) && (
+                      <button type="button" className={button} onClick={() => setTab("safety")}>
+                        Consent register
+                      </button>
+                    )}
                     {canViewDemoBookings(role) && (
                       <button type="button" className={button} onClick={() => setTab("bookings")}>
                         Ground calendar &amp; bookings
@@ -560,6 +584,33 @@ function DemoWorkspaceView({
                 onTravel={() => setTab("travel")}
               />
             )}
+            {tab === "academy" && academyClub && can(role, "player.manage") && (
+              <AcademyDashboard
+                data={academyClub}
+                role={role}
+                onOpenPlayers={() => setTab("teams")}
+                onOpenCompetitions={() => setTab("matches")}
+                onOpenTraining={() => setTab("coaching")}
+                onOpenSafeguarding={() => setTab("safety")}
+              />
+            )}
+            {tab === "coaching" && canViewDemoCoaching(role) && (
+              <DemoCoachingDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} readCurrent={readCurrent} />
+            )}
+            {tab === "safety" && academyClub && canViewDemoSafety(role) && (
+              <SafeguardingWorkspace
+                key={workspace.id + role}
+                data={academyClub}
+                role={role}
+                practice
+                onSave={async (decision) => {
+                  if (!dispatch("consent:record", decision.playerId, JSON.stringify([
+                    decision.recording, decision.coachingAnalysis, decision.publicHighlights,
+                    decision.biometricAnalysis,
+                  ]), new Date().toISOString())) throw new Error("Practice consent decision rejected.");
+                }}
+              />
+            )}
             {tab === "bookings" && canViewDemoBookings(role) && (
               <DemoBookingsDesk
                 key={workspace.id + role}
@@ -599,7 +650,7 @@ function DemoWorkspaceView({
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
-                    Academy management, full consent and evidence records, live cameras,
+                    Guardian-link changes, full safeguarding evidence, live cameras,
                     notifications, website publishing, umpire payments and AI/MCP integrations are
                     not practical training modules yet. The old walkthrough buttons have been
                     removed rather than counting them as completed workflows.

@@ -6,7 +6,7 @@ import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 import type { GroundBooking } from "./club-office-cloud.ts";
 
 export type TrainingDestination =
-  "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel" | "bookings";
+  "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel" | "bookings" | "coaching" | "safety";
 export type Assessment = {
   id: string;
   title: string;
@@ -123,6 +123,34 @@ export function demoAssessments(
           did("booking:decision", booking.id, "approved"),
       ),
     );
+  }
+  if (allowed("events.manage")) {
+    add("coaching-session", "Plan and register a coaching session", "coaching",
+      "Create a past or started practice session with drills. Record attendance for its eligible players.",
+      workspace.coaching.sessions.some((session) =>
+        !session.cancelled_at && session.starts_at.slice(0, 10) <= today && session.plan.length > 0 &&
+        created("coaching:session", "coaching-session-", session.id) &&
+        workspace.coaching.attendance.some((mark) => mark.session_id === session.id &&
+          activity.some((item) => item.action === "coaching:mark" && item.target === session.id &&
+            item.value === mark.player_id && item.other === mark.status))));
+  }
+  if (allowed("events.manage") || linked) {
+    add("development", "Record player development", "coaching",
+      "Create a goal, record progress, and add feedback and a fictional fitness result for the same player.",
+      workspace.coaching.goals.some((goal) => goal.progress > 0 &&
+        created("coaching:goal", "coaching-goal-", goal.id) &&
+        did("coaching:progress", goal.id, String(goal.progress)) &&
+        workspace.coaching.feedback.some((row) => row.player_id === goal.player_id && created("coaching:feedback", "coaching-feedback-", row.id)) &&
+        workspace.coaching.fitness.some((row) => row.player_id === goal.player_id && created("coaching:fitness", "coaching-fitness-", row.id))));
+  }
+  if (allowed("safeguarding.manage")) {
+    add("consent-decision", "Review and revise consent", "safety",
+      "Record a fictional consent decision for the junior, then withdraw recording consent. Verify biometrics remain denied.",
+      workspace.consents.some((row) => row.playerId === "team-2-player-1" && row.validUntil === null &&
+        row.recording === "withdrawn" && row.biometricAnalysis === "denied" &&
+        created("consent:record", "practice-consent-", row.id) &&
+        workspace.consents.some((prior) => prior.playerId === row.playerId && prior.validUntil !== null &&
+          prior.recording === "granted" && prior.biometricAnalysis === "denied")));
   }
   if (allowed("match.score"))
     add(
