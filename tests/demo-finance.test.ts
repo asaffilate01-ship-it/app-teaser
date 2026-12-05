@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { demoFeeBalance, visibleDemoFinance } from "../src/lib/demo-finance.ts";
+import { demoLinkedPlayers } from "../src/lib/demo-family.ts";
 import {
   applyDemoCommand,
   createDemoState,
@@ -25,10 +26,14 @@ test("member fees stay scoped and claims reserve only the remaining balance", ()
   const initial = createDemoState();
   const finance = initial.workspaces[0]!.finance;
   assert.deepEqual(
-    visibleDemoFinance(finance, "viewer").fees.map((fee) => fee.id),
+    visibleDemoFinance(
+      finance,
+      "viewer",
+      demoLinkedPlayers(initial.workspaces[0]!, "viewer"),
+    ).fees.map((fee) => fee.id),
     ["fee-2"],
   );
-  assert.equal(visibleDemoFinance(finance, "supplier").fees.length, 0);
+  assert.equal(visibleDemoFinance(finance, "supplier", []).fees.length, 0);
   assert.equal(
     act(initial, { role: "viewer", action: "finance:claim", target: "fee-1", value: "5" }),
     initial,

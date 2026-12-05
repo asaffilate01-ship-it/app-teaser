@@ -1,5 +1,5 @@
 import { can, type Permission } from "./platform.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
+import { demoIsJunior, demoLinkedPlayers, isFamilyPersona } from "./demo-family.ts";
 import { demoSeatCounts, approvedDemoDrivers } from "./demo-travel.ts";
 import type { DemoRole } from "./demo-commerce.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
@@ -16,7 +16,8 @@ export type TrainingDestination =
   | "travel"
   | "bookings"
   | "coaching"
-  | "safety";
+  | "safety"
+  | "access";
 export type Assessment = {
   id: string;
   title: string;
@@ -65,7 +66,8 @@ export function demoAssessments(
     complete: boolean,
   ) => rows.push({ id, title, destination, instruction, complete });
   const allowed = (permission: Permission) => role !== "supplier" && can(role, permission);
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
+  const member = isFamilyPersona(role);
   const staff = role !== "supplier";
   if (allowed("team.manage"))
     add(
@@ -176,7 +178,7 @@ export function demoAssessments(
       ),
     );
   }
-  if (allowed("events.manage") || linked) {
+  if (allowed("events.manage") || member) {
     add(
       "development",
       "Record player development",
@@ -184,6 +186,7 @@ export function demoAssessments(
       "Create a goal, record progress, and add feedback and a fictional fitness result for the same player.",
       workspace.coaching.goals.some(
         (goal) =>
+          (!member || linked.includes(goal.player_id)) &&
           goal.progress > 0 &&
           created("coaching:goal", "coaching-goal-", goal.id) &&
           did("coaching:progress", goal.id, String(goal.progress)) &&
@@ -208,7 +211,7 @@ export function demoAssessments(
       "Record a fictional consent decision for the junior, then withdraw recording consent. Verify biometrics remain denied.",
       workspace.consents.some(
         (row) =>
-          row.playerId === "team-2-player-1" &&
+          demoIsJunior(workspace, row.playerId) &&
           row.validUntil === null &&
           row.recording === "withdrawn" &&
           row.biometricAnalysis === "denied" &&
@@ -258,7 +261,7 @@ export function demoAssessments(
           ),
       ),
     );
-  if (linked) {
+  if (member) {
     add(
       "reply",
       "Respond to a fixture",
@@ -267,11 +270,11 @@ export function demoAssessments(
       activity.some(
         (item) =>
           item.action === "matchday:reply" &&
-          item.value === linked &&
+          linked.includes(item.value) &&
           workspace.matchday.availability.some(
             (reply) =>
               reply.event_id === item.target &&
-              reply.player_id === linked &&
+              reply.player_id === item.value &&
               reply.status === item.other,
           ),
       ),
@@ -281,10 +284,26 @@ export function demoAssessments(
       "Respond to a published lineup",
       "matchday",
       "Review the published team sheet and accept the selection for your linked player.",
-      Object.keys(workspace.matchday.published).some(
-        (id) =>
-          workspace.matchday.responses[id + ":" + linked] === "accepted" &&
-          did("matchday:response", id),
+      Object.keys(workspace.matchday.published).some((id) =>
+        linked.some(
+          (playerId) =>
+            workspace.matchday.responses[id + ":" + playerId] === "accepted" &&
+            did("matchday:response", id, playerId),
+        ),
+      ),
+    );
+  }
+  if (allowed("guardians.manage")) {
+    add(
+      "family-access",
+      "Link another dependant",
+      "access",
+      "Add a fictional junior in Clubs & teams, then link their existing Parent persona in Family access. Switch to the parent and inspect the linked records.",
+      workspace.travel.guardians.some(
+        (link) =>
+          link.user_id === "practice-viewer" &&
+          demoIsJunior(workspace, link.player_id) &&
+          created("family:link", "family-link-", link.id),
       ),
     );
   }
@@ -301,7 +320,7 @@ export function demoAssessments(
           did("travel:approve", driver.user_id),
       ),
     );
-  if (staff)
+  if (staff && (!member || linked.length > 0))
     add(
       "offer-lift",
       "Offer a practice lift",
@@ -323,7 +342,7 @@ export function demoAssessments(
       "Safeguarding approves a driver; a parent consents and requests a seat; an authorised driver or manager confirms it.",
       workspace.travel.bookings.some(
         (booking) =>
-          booking.player_id === "team-2-player-1" &&
+          demoIsJunior(workspace, booking.player_id) &&
           booking.guardian_consent &&
           booking.status === "confirmed" &&
           workspace.travel.rides.some(
@@ -334,7 +353,9 @@ export function demoAssessments(
               (demoSeatCounts(workspace.travel)[ride.id] ?? -1) >= 0,
           ) &&
           (role === "viewer"
-            ? did("travel:request", booking.ride_id)
+            ? linked.includes(booking.player_id) &&
+              booking.booked_by === "practice-viewer" &&
+              did("travel:request", booking.ride_id, booking.player_id)
             : did("travel:seat", booking.id, "confirmed")),
       ),
     );
@@ -376,18 +397,23 @@ export function demoAssessments(
       ),
     );
   }
-  if (allowed("fees.manage") || linked)
+  if (allowed("fees.manage") || member)
     add(
       "fee-claim",
       "Reconcile a practice fee claim",
       "fees",
-      linked
+      member
         ? "Submit a claim against your linked player's fee, then ask a treasurer to approve it."
         : "Switch to a member to submit a fee claim, then review it and verify the receipt.",
       workspace.finance.claims.some(
         (claim) =>
           claim.status === "approved" &&
-          (linked ? claim.submittedBy === role : did("finance:review", claim.id, "approve")) &&
+          (member
+            ? claim.submittedBy === role &&
+              workspace.finance.fees.some(
+                (fee) => fee.id === claim.feeId && linked.includes(fee.playerId),
+              )
+            : did("finance:review", claim.id, "approve")) &&
           workspace.finance.receipts.some((receipt) => receipt.claimId === claim.id),
       ),
     );

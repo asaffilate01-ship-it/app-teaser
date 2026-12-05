@@ -1,4 +1,5 @@
 import { can } from "./platform.ts";
+import { demoIsJunior } from "./demo-family.ts";
 import type { ConsentRecord, ConsentState } from "./platform-cloud.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 import type { DemoRole } from "./demo-commerce.ts";
@@ -49,7 +50,7 @@ export function applyDemoConsent(
     new Date(stamp).toISOString() !== stamp
   )
     return null;
-  if (command.target === "team-2-player-1" && biometricAnalysis !== "denied") return null;
+  if (demoIsJunior(workspace, command.target) && biometricAnalysis !== "denied") return null;
   if (!recording || !coachingAnalysis || !publicHighlights || !biometricAnalysis) return null;
   const previous = demoConsentFor(workspace, command.target);
   if (previous && stamp < previous.validFrom) return null;

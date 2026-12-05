@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { demoStoreFree, visibleDemoStore } from "../src/lib/demo-store.ts";
+import { demoLinkedPlayers } from "../src/lib/demo-family.ts";
 import { demoSeatCounts, visibleDemoTravel } from "../src/lib/demo-travel.ts";
 import { demoAssessments } from "../src/lib/demo-assessments.ts";
 import { demoRoles } from "../src/lib/demo-commerce.ts";
@@ -67,7 +68,15 @@ test("club kit reservations and equipment loans share stock and replay after col
   assert.equal(state.workspaces[0]!.store.orders[0]?.status, "collected");
   assert.equal(state.workspaces[0]!.store.items.find((item) => item.id === "kit-helmet")?.stock, 2);
   assert.equal(free(), 1);
-  assert.equal(visibleDemoStore(state.workspaces[0]!.store, "player", "demo-1").orders.length, 0);
+  assert.equal(
+    visibleDemoStore(
+      state.workspaces[0]!.store,
+      "player",
+      "demo-1",
+      demoLinkedPlayers(state.workspaces[0]!, "player"),
+    ).orders.length,
+    0,
+  );
   assert.equal(state.workspaces[1]!.store.orders.length, 0);
   assert.deepEqual(
     restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.store,
@@ -165,8 +174,13 @@ test("safe junior travel requires approval and linked guardian consent; revocati
   const projection = projectDemoOffice(state.workspaces[0]!, "viewer", Date.parse(today));
   assert.equal(projection.data.rideBookings[0]?.guardian_consent, true);
   assert.equal(
-    visibleDemoTravel(state.workspaces[0]!.travel, "player", new Set(["fixture-2"]), today)
-      .rideBookings.length,
+    visibleDemoTravel(
+      state.workspaces[0]!.travel,
+      "player",
+      new Set(["fixture-2"]),
+      today,
+      demoLinkedPlayers(state.workspaces[0]!, "player"),
+    ).rideBookings.length,
     0,
   );
   assert.ok(

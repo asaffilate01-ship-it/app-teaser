@@ -37,6 +37,7 @@ import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.
 import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./demo-bookings.ts";
 import { applyDemoCoaching, seedDemoCoaching, type DemoCoaching } from "./demo-coaching.ts";
 import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
+import { applyDemoFamily, demoLinkedPlayers } from "./demo-family.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -63,7 +64,7 @@ export const supplierCategories = [
 
 type DemoKind = (typeof demoKinds)[number];
 type SupplierCategory = (typeof supplierCategories)[number];
-export type DemoPlayer = { id: string; name: string };
+export type DemoPlayer = { id: string; name: string; isJunior?: boolean };
 export type DemoTeam = { id: string; name: string; players: DemoPlayer[] };
 export type DemoSupplier = { id: string; name: string; category: SupplierCategory };
 export type DemoReply = "unanswered" | "available" | "maybe" | "unavailable";
@@ -262,6 +263,7 @@ function seedTeam(id: string, name: string): DemoTeam {
     players: Array.from({ length: 6 }, (_, index) => ({
       id: id + "-player-" + (index + 1),
       name: "Practice player " + (index + 1),
+      isJunior: id === "team-2" && index === 0,
     })),
   };
 }
@@ -416,7 +418,13 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     return commerce ? commit({ ...workspace, commerce }) : state;
   }
   if (command.action.startsWith("finance:")) {
-    const finance = applyDemoFinance(workspace.finance, workspace.teams, command, id);
+    const finance = applyDemoFinance(
+      workspace.finance,
+      workspace.teams,
+      command,
+      id,
+      demoLinkedPlayers(workspace, role),
+    );
     return finance ? commit({ ...workspace, finance }) : state;
   }
   if (command.action.startsWith("matchday:")) {
@@ -443,6 +451,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     const consents = applyDemoConsent(workspace, command, id);
     return consents ? commit({ ...workspace, consents }) : state;
   }
+  if (command.action.startsWith("family:")) {
+    const travel = applyDemoFamily(workspace, command, id);
+    return travel ? commit({ ...workspace, travel }) : state;
+  }
   if (role === "supplier") return state;
   switch (command.action) {
     case "workspace": {
@@ -464,13 +476,26 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       });
     case "player": {
       const team = workspace.teams.find((item) => item.id === command.target);
-      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30) return state;
+      if (
+        !can(role, "player.manage") ||
+        !team ||
+        !value ||
+        team.players.length >= 30 ||
+        !["", "junior"].includes(command.other)
+      )
+        return state;
       if (team.players.some((item) => sameName(item.name, value))) return state;
       return commit({
         ...workspace,
         teams: workspace.teams.map((item) =>
           item.id === team.id
-            ? { ...item, players: [...item.players, { id: "player-new-" + id, name: value }] }
+            ? {
+                ...item,
+                players: [
+                  ...item.players,
+                  { id: "player-new-" + id, name: value, isJunior: command.other === "junior" },
+                ],
+              }
             : item,
         ),
       });

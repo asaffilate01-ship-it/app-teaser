@@ -13,7 +13,7 @@ import {
   teamSheetPublicationIssues,
   validBattingPosition,
 } from "./team-sheet.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
+import { demoLinkedPlayers, isFamilyPersona } from "./demo-family.ts";
 import { demoConsentFor } from "./demo-consent.ts";
 import { demoFixtureBuilderData } from "./demo-fixtures.ts";
 import { visibleDemoStore } from "./demo-store.ts";
@@ -37,7 +37,7 @@ export function demoSelectionResponse(data: DemoMatchday, eventId: string, playe
 }
 
 export function demoMatchdayEnabled(role: PlatformRole) {
-  return can(role, "events.manage") || demoFeePlayer(role) !== null;
+  return can(role, "events.manage") || isFamilyPersona(role);
 }
 
 export function seedDemoMatchday(
@@ -114,9 +114,9 @@ export function applyDemoMatchday(
   const scopedPicks = data.picks.filter((pick) => pick.event_id === target);
   const published = data.published[target];
   const manager = can(role, "events.manage");
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   if (action === "matchday:reply") {
-    if (!linked || value !== linked || !eligible.includes(value)) return null;
+    if (!linked.includes(value) || !eligible.includes(value)) return null;
     if (!["available", "maybe", "unavailable"].includes(other)) return null;
     const previous = data.availability.find(
       (reply) => reply.event_id === target && reply.player_id === value,
@@ -139,7 +139,7 @@ export function applyDemoMatchday(
     };
   }
   if (action === "matchday:response") {
-    if (!linked || linked !== value || !published || !eligible.includes(value)) return null;
+    if (!linked.includes(value) || !published || !eligible.includes(value)) return null;
     if (!scopedPicks.some((pick) => pick.player_id === value)) return null;
     if (other !== "accepted" && other !== "declined" && other !== "withdrawn") return null;
     const key = responseKey(target, value);
@@ -229,7 +229,7 @@ export function projectDemoOffice(
   now: number,
   travelView = false,
 ) {
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const manager = can(role, "events.manage");
   const teams = workspace.teams.map((team) => ({
     id: team.id,
@@ -244,7 +244,9 @@ export function projectDemoOffice(
     if (
       !home ||
       !away ||
-      (!manager && !(travelView && !linked) && (!linked || !home.playerIds.includes(linked)))
+      (!manager &&
+        !(travelView && !isFamilyPersona(role)) &&
+        !home.playerIds.some((id) => linked.includes(id)))
     )
       return [];
     if (!fixture.startsAt && !["fixture-1", "fixture-2"].includes(fixture.id)) return [];
@@ -284,7 +286,7 @@ export function projectDemoOffice(
       team.players.map((player) => ({
         id: player.id,
         name: player.name,
-        isJunior: player.id === "team-2-player-1",
+        isJunior: player.isJunior === true,
         publicProfile: false,
         teamIds: [team.id],
         career: {
@@ -296,7 +298,10 @@ export function projectDemoOffice(
           stumpings: 0,
           runOuts: 0,
         },
-        consent: demoConsentFor(workspace, player.id),
+        consent:
+          !isFamilyPersona(role) || linked.includes(player.id)
+            ? demoConsentFor(workspace, player.id)
+            : null,
       })),
     ),
     grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),
@@ -311,19 +316,20 @@ export function projectDemoOffice(
     audit: [],
     loadedAt: new Date(now).toISOString(),
   };
-  const store = visibleDemoStore(workspace.store, role, workspace.id);
+  const store = visibleDemoStore(workspace.store, role, workspace.id, linked);
   const travel = visibleDemoTravel(
     workspace.travel,
     role,
     visibleIds,
     localPaymentDay(new Date(now)),
+    linked,
   );
   const data: ClubOfficeData = {
     userId: "practice-" + role,
-    myPlayerIds: linked ? [linked] : [],
+    myPlayerIds: linked,
     events,
     availability: workspace.matchday.availability.filter(
-      (reply) => visibleIds.has(reply.event_id) && (manager || reply.player_id === linked),
+      (reply) => visibleIds.has(reply.event_id) && (manager || linked.includes(reply.player_id)),
     ),
     selections: workspace.matchday.picks.filter(
       (pick) =>

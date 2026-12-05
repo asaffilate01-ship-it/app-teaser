@@ -6,7 +6,7 @@ import {
   seatTransitionAllowed,
   validTravelOffer,
 } from "./club-travel.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
+import { demoLinkedPlayers, demoIsJunior, isFamilyPersona } from "./demo-family.ts";
 import { can, platformRoles, roleLabels, type PlatformRole } from "./platform.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 
@@ -113,6 +113,7 @@ export function visibleDemoTravel(
   role: PlatformRole,
   eventIds: ReadonlySet<string>,
   today: string,
+  linked: readonly string[],
 ) {
   const manager = can(role, "travel.manage");
   const rides = travel.rides.filter((ride) => eventIds.has(ride.event_id));
@@ -120,18 +121,19 @@ export function visibleDemoTravel(
   const mine = new Set(
     rides.filter((ride) => ride.driver_user_id === user(role)).map((ride) => ride.id),
   );
-  const linked = demoFeePlayer(role);
   const approved = new Set(approvedDemoDrivers(travel, today));
   return {
     rides,
     rideBookings: travel.bookings.filter(
       (booking) =>
         rideIds.has(booking.ride_id) &&
-        (manager || mine.has(booking.ride_id) || booking.player_id === linked),
+        (manager || mine.has(booking.ride_id) || linked.includes(booking.player_id)),
     ),
     drivers: can(role, "drivers.approve") ? travel.drivers : [],
     approvedDriverIds: [...approved],
-    guardians: travel.guardians.filter((link) => link.user_id === user(role)),
+    guardians: travel.guardians.filter(
+      (link) => can(role, "guardians.manage") || link.user_id === user(role),
+    ),
   };
 }
 
@@ -145,7 +147,7 @@ export function applyDemoTravel(
   const { action, target, value, other, role } = command;
   const travel = workspace.travel;
   const manager = can(role, "travel.manage");
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const actor = user(role);
 
   if (action === "travel:approve") {
@@ -195,7 +197,7 @@ export function applyDemoTravel(
       ),
       bookings: travel.bookings.map((item) =>
         rides.has(item.ride_id) &&
-        item.player_id === juniorId &&
+        demoIsJunior(workspace, item.player_id) &&
         ["requested", "confirmed"].includes(item.status)
           ? { ...item, status: "cancelled" }
           : item,
@@ -206,7 +208,8 @@ export function applyDemoTravel(
     const fixture = workspace.fixtures.find((item) => item.id === target);
     const team = workspace.teams.find((item) => item.id === fixture?.home);
     if (!fixture || !team) return null;
-    if (linked && !team.players.some((player) => player.id === linked)) return null;
+    if (isFamilyPersona(role) && !team.players.some((player) => linked.includes(player.id)))
+      return null;
     if (action === "travel:plan") {
       if (!manager) return null;
       const input = decode(value, 3);
@@ -270,16 +273,15 @@ export function applyDemoTravel(
     const eligible = workspace.teams.find((team) => team.id === fixture?.home)?.players;
     if (
       !request ||
-      !linked ||
-      linked !== value ||
+      !linked.includes(value) ||
       ride.driver_user_id === actor ||
       !eligible?.some((player) => player.id === value)
     )
       return null;
     const [consent, today] = request;
     if (typeof consent !== "boolean" || !realDay(today)) return null;
-    const junior = linked === juniorId;
-    const guardian = linkedTravelGuardian(travel.guardians, workspace.id, linked, actor);
+    const junior = demoIsJunior(workspace, value);
+    const guardian = linkedTravelGuardian(travel.guardians, workspace.id, value, actor);
     if (consent && !guardian) return null;
     const previous = travel.bookings.find(
       (booking) => booking.ride_id === target && booking.player_id === value,
@@ -323,12 +325,19 @@ export function applyDemoTravel(
       return null;
     if (!seatTransitionAllowed(booking.status, value)) return null;
     if (value === "cancelled") {
-      if (booking.player_id !== linked) return null;
+      if (!linked.includes(booking.player_id)) return null;
     } else if (!manager && ride.driver_user_id !== actor) return null;
     if (
       value === "confirmed" &&
-      booking.player_id === juniorId &&
+      demoIsJunior(workspace, booking.player_id) &&
       (!booking.guardian_consent ||
+        !booking.booked_by ||
+        !linkedTravelGuardian(
+          travel.guardians,
+          workspace.id,
+          booking.player_id,
+          booking.booked_by,
+        ) ||
         !approvedDemoDrivers(travel, other).includes(ride.driver_user_id))
     )
       return null;

@@ -1,7 +1,7 @@
 import type { Attendance, Feedback, Fitness, Goal, Session } from "./training-contract.ts";
 import { drillLibrary, fitnessTest } from "./training.ts";
 import { trainingSquad } from "./training-workspace.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
+import { demoLinkedPlayers, isFamilyPersona } from "./demo-family.ts";
 import { can } from "./platform.ts";
 import type { DemoRole } from "./demo-commerce.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
@@ -15,7 +15,7 @@ export type DemoCoaching = {
 };
 
 export function canViewDemoCoaching(role: DemoRole): boolean {
-  return role !== "supplier" && (can(role, "events.manage") || demoFeePlayer(role) !== null);
+  return role !== "supplier" && (can(role, "events.manage") || isFamilyPersona(role));
 }
 
 const epoch = "2026-01-01T00:00:00.000Z";
@@ -89,15 +89,13 @@ function eligible(workspace: DemoWorkspace, teamId: string | null) {
 export function visibleDemoCoaching(workspace: DemoWorkspace, role: DemoRole): DemoCoaching {
   const data = workspace.coaching;
   const coach = role !== "supplier" && can(role, "events.manage");
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const sessions = data.sessions.filter(
     (session) =>
-      coach ||
-      (linked !== null &&
-        eligible(workspace, session.team_id)?.some((player) => player.id === linked)),
+      coach || eligible(workspace, session.team_id)?.some((player) => linked.includes(player.id)),
   );
   const ids = new Set(sessions.map((session) => session.id));
-  const canSee = (row: { player_id: string }) => coach || row.player_id === linked;
+  const canSee = (row: { player_id: string }) => coach || linked.includes(row.player_id);
   return {
     sessions,
     attendance: data.attendance.filter((row) => ids.has(row.session_id) && canSee(row)),
@@ -116,11 +114,11 @@ export function applyDemoCoaching(
   const { role, action, target, value, other } = command;
   if (!canViewDemoCoaching(role) || role === "supplier") return null;
   const coach = can(role, "events.manage");
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const data = workspace.coaching;
   const playerExists = (id: string) =>
     workspace.teams.some((team) => team.players.some((player) => player.id === id));
-  const allowedPlayer = (id: string) => playerExists(id) && (coach || linked === id);
+  const allowedPlayer = (id: string) => playerExists(id) && (coach || linked.includes(id));
   if (action === "coaching:session") {
     if (!coach || data.sessions.length >= 100) return null;
     const input = parsed(value, 6);
