@@ -46,6 +46,24 @@ as that supplier allows adding and restocking more. A request reserves the quant
 its price in integer pence. Cancelling or declining before fulfilment releases units. This is a
 single-line order and unit-capacity model, not a real service calendar or invoicing system.
 
+### Shared match-day office
+
+Open Match-day office as a manager to use the actual production AvailabilityPlanner,
+SelectionWorkspace and SquadCoverDesk. Choose a fixture, edit the eligible lineup, assign
+batting positions and playing duties, review warnings, publish or unpublish the team sheet.
+Switch to Player or Member / parent to use the actual My Cricket schedule, submit replies,
+export the fictional calendar and view published selections. Fixture-specific acceptance,
+decline and withdrawal are additional local training actions. A revised lineup requires
+new responses. New practice scoring uses a published home lineup, if present; existing
+scorecards remain unchanged. The legacy guided selection and fee buttons are retired from
+the training UI but their journal entries remain replayable.
+
+The shared screens have required mutation adapters: production uses its existing authenticated
+cloud services, while training uses the scoped local journal only. No mock is installed over
+the real network or service worker. The training projection contains no real club IDs,
+members or credentials. Travel and equipment data are still absent from this shared scenario;
+other unported operations remain walkthroughs.
+
 ### Practice fees and claims
 
 Open Fees as a player or parent and submit a fictional payment claim. Switch to treasurer to
