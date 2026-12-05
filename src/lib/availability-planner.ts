@@ -76,3 +76,20 @@ export function planClubAvailability<T extends PlannerEvent>(input: {
       return { event, squad, answers, summary: availabilitySummary(squad, answers) };
     });
 }
+
+export type AvailabilityPlanningFilter = "all" | "unanswered" | "no-squad" | "reviewed";
+
+/** A reviewed fixture has a loaded squad with a verified response for every member.
+ * It is not a selected or confirmed team sheet. */
+export function matchesAvailabilityFilter(
+  row: {
+    squad: readonly string[];
+    summary: { noReply: readonly string[] };
+  },
+  filter: AvailabilityPlanningFilter,
+): boolean {
+  if (filter === "unanswered") return row.squad.length > 0 && row.summary.noReply.length > 0;
+  if (filter === "no-squad") return row.squad.length === 0;
+  if (filter === "reviewed") return row.squad.length > 0 && row.summary.noReply.length === 0;
+  return true;
+}

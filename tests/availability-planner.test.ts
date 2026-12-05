@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planClubAvailability } from "../src/lib/availability-planner.ts";
+import {
+  matchesAvailabilityFilter,
+  planClubAvailability,
+} from "../src/lib/availability-planner.ts";
 
 const now = Date.parse("2026-12-04T00:00:00Z");
 const event = {
@@ -85,4 +88,15 @@ test("availability totals use valid scoped responses and distinct squad members"
   assert.equal(row?.summary.available, 1);
   assert.equal(row?.summary.waitlist, 1);
   assert.deepEqual(row?.summary.noReply, []);
+});
+
+test("fixture response filters do not mistake an empty squad for a fully reviewed fixture", () => {
+  const empty = { squad: [], summary: { noReply: [] } };
+  const incomplete = { squad: ["a", "b"], summary: { noReply: ["b"] } };
+  const reviewed = { squad: ["a"], summary: { noReply: [] } };
+  assert.equal(matchesAvailabilityFilter(empty, "reviewed"), false);
+  assert.equal(matchesAvailabilityFilter(empty, "no-squad"), true);
+  assert.equal(matchesAvailabilityFilter(incomplete, "unanswered"), true);
+  assert.equal(matchesAvailabilityFilter(reviewed, "reviewed"), true);
+  assert.equal(matchesAvailabilityFilter(reviewed, "unanswered"), false);
 });

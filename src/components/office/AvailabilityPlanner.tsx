@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { can } from "@/lib/platform";
-import { planClubAvailability } from "@/lib/availability-planner";
+import {
+  matchesAvailabilityFilter,
+  planClubAvailability,
+  type AvailabilityPlanningFilter,
+} from "@/lib/availability-planner";
 import { Empty, OfficeCard, OfficeField, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
 
 const labels = {
@@ -17,15 +21,17 @@ export function AvailabilityPlanner({
   club,
   data,
   onSelectEvent,
-}: OfficeProps & { onSelectEvent: (eventId: string) => void }) {
+  recordsBusy,
+}: OfficeProps & { onSelectEvent: (eventId: string) => void; recordsBusy: boolean }) {
   const [days, setDays] = useState<7 | 28 | 90>(28);
   const [team, setTeam] = useState("");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<AvailabilityPlanningFilter>("all");
   const teams = club.teams.filter((item) => !item.external);
   const query = search.trim().toLowerCase();
   if (!can(role, "events.manage")) return null;
-  const rows = planClubAvailability({
+  const scoped = planClubAvailability({
     organisationId,
     events: data.events,
     teams,
@@ -38,6 +44,14 @@ export function AvailabilityPlanner({
     const matchesTeam = !team || (team === "whole" ? !event.team_id : event.team_id === team);
     return matchesTeam && `${event.title} ${teamName}`.toLowerCase().includes(query);
   });
+
+  const rows = scoped.filter((row) => matchesAvailabilityFilter(row, filter));
+  const filters = [
+    ["all", "All fixtures"],
+    ["unanswered", "Awaiting replies"],
+    ["no-squad", "No squad loaded"],
+    ["reviewed", "All replies recorded"],
+  ] as const;
 
   return (
     <div className="space-y-4">
@@ -84,8 +98,29 @@ export function AvailabilityPlanner({
             />
           </OfficeField>
         </div>
+        {recordsBusy && (
+          <p className="office-meta mt-3" role="status">
+            Records are refreshing or may be stale. Verify the current squad before acting.
+          </p>
+        )}
+        <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4" aria-label="Fixture response filters">
+          {filters.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`office-stat min-h-16 text-left ${filter === value ? "ring-2 ring-primary" : ""}`}
+            >
+              <span className="office-label">{label}</span>
+              <strong className="tabular-nums">
+                {scoped.filter((row) => matchesAvailabilityFilter(row, value)).length}
+              </strong>
+            </button>
+          ))}
+        </div>
         <p className="office-meta mt-3" role="status">
-          {rows.length} upcoming fixtures shown
+          Showing {rows.length} of {scoped.length} loaded fixtures
         </p>
       </OfficeCard>
       {rows.length === 0 && <Empty>No matches in this view.</Empty>}
