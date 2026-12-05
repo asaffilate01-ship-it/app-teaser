@@ -16,12 +16,7 @@ export type DemoOffer = {
   capacity: number;
 };
 export type DemoOrderStatus =
-  | "requested"
-  | "accepted"
-  | "fulfilled"
-  | "received"
-  | "settled"
-  | "cancelled";
+  "requested" | "accepted" | "fulfilled" | "received" | "settled" | "cancelled";
 export type DemoOrder = {
   id: string;
   supplierId: string;
@@ -166,7 +161,13 @@ export function applyDemoCommerce(
     const units = boundedInt(capacity, 1000);
     if (!title || title.length > 80 || !unitMinor || !units || extra.length) return null;
     if (commerce.offers.length >= 200) return null;
-    if (commerce.offers.some((offer) => offer.supplierId === supplierId && offer.title.toLowerCase() === title.toLowerCase())) return null;
+    if (
+      commerce.offers.some(
+        (offer) =>
+          offer.supplierId === supplierId && offer.title.toLowerCase() === title.toLowerCase(),
+      )
+    )
+      return null;
     return {
       ...commerce,
       offers: [
@@ -181,13 +182,22 @@ export function applyDemoCommerce(
     if (!offer || !ownedOffer(offer) || !units || offer.capacity + units > 1000) return null;
     return {
       ...commerce,
-      offers: commerce.offers.map((item) => item.id === target ? { ...item, capacity: item.capacity + units } : item),
+      offers: commerce.offers.map((item) =>
+        item.id === target ? { ...item, capacity: item.capacity + units } : item,
+      ),
     };
   }
   if (action === "commerce:request") {
     const offer = commerce.offers.find((item) => item.id === target);
     const quantity = boundedInt(value, 100);
-    if (role === "supplier" || !canRequestDemoOrder(role) || !offer || !quantity || commerce.orders.length >= 200) return null;
+    if (
+      role === "supplier" ||
+      !canRequestDemoOrder(role) ||
+      !offer ||
+      !quantity ||
+      commerce.orders.length >= 200
+    )
+      return null;
     if (!suppliers.some((item) => item.id === offer.supplierId)) return null;
     if (quantity > availableDemoUnits(commerce, offer)) return null;
     return {
@@ -209,7 +219,8 @@ export function applyDemoCommerce(
   }
   if (action !== "commerce:transition") return null;
   const order = commerce.orders.find((item) => item.id === target);
-  if (!order || !demoOrderActions(order, role, supplierId).some((item) => item === value)) return null;
+  if (!order || !demoOrderActions(order, role, supplierId).some((item) => item === value))
+    return null;
   const next: Record<OrderAction, DemoOrderStatus> = {
     accept: "accepted",
     decline: "cancelled",
@@ -220,6 +231,8 @@ export function applyDemoCommerce(
   };
   return {
     ...commerce,
-    orders: commerce.orders.map((item) => item.id === order.id ? { ...item, status: next[value as OrderAction] } : item),
+    orders: commerce.orders.map((item) =>
+      item.id === order.id ? { ...item, status: next[value as OrderAction] } : item,
+    ),
   };
 }

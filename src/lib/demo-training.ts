@@ -350,8 +350,7 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role))
-    return state;
+  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role)) return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
   const role = command.role;
@@ -386,8 +385,7 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       });
     case "player": {
       const team = workspace.teams.find((item) => item.id === command.target);
-      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30)
-        return state;
+      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30) return state;
       if (team.players.some((item) => sameName(item.name, value))) return state;
       return commit({
         ...workspace,
@@ -473,9 +471,15 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (!fixture || !match || match.status !== "completed" || !matchResult(match)) return state;
       const reviewed = workspace.reviewedResults.includes(fixture.id);
       if (command.action === "result:review" && !reviewed)
-        return commit({ ...workspace, reviewedResults: [...workspace.reviewedResults, fixture.id] });
+        return commit({
+          ...workspace,
+          reviewedResults: [...workspace.reviewedResults, fixture.id],
+        });
       if (command.action === "result:reopen" && reviewed)
-        return commit({ ...workspace, reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id) });
+        return commit({
+          ...workspace,
+          reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
+        });
       return state;
     }
     case "start":
@@ -560,8 +564,12 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
     if (!match || match.status !== "completed") continue;
     const result = matchResult(match);
     if (!result) continue;
-    const winner = result.winnerTeamId === match.teams[0].id ? fixture.home :
-      result.winnerTeamId === match.teams[1].id ? fixture.away : undefined;
+    const winner =
+      result.winnerTeamId === match.teams[0].id
+        ? fixture.home
+        : result.winnerTeamId === match.teams[1].id
+          ? fixture.away
+          : undefined;
     if (!winner && !result.tied && !result.noResult && !result.drawn) continue;
     fixtures.push({
       id: fixture.id,
@@ -583,6 +591,10 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
   };
   return {
     counted: fixtures.length,
-    rows: calculateCompetitionTable(workspace.teams.map((team) => team.id), fixtures, rules),
+    rows: calculateCompetitionTable(
+      workspace.teams.map((team) => team.id),
+      fixtures,
+      rules,
+    ),
   };
 }

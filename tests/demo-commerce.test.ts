@@ -64,8 +64,23 @@ test("catalogue additions are supplier-scoped and retained through journal repla
   const created = state.workspaces[0]!.commerce.offers.at(-1)!;
   assert.equal(created.unitMinor, 1250);
   assert.equal(created.capacity, 4);
-  assert.equal(command(state, { role: "supplier", supplierId: "supplier-2", action: "commerce:restock", target: created.id, value: "2" }), state);
-  state = command(state, { role: "supplier", supplierId: "supplier-1", action: "commerce:restock", target: created.id, value: "2" });
+  assert.equal(
+    command(state, {
+      role: "supplier",
+      supplierId: "supplier-2",
+      action: "commerce:restock",
+      target: created.id,
+      value: "2",
+    }),
+    state,
+  );
+  state = command(state, {
+    role: "supplier",
+    supplierId: "supplier-1",
+    action: "commerce:restock",
+    target: created.id,
+    value: "2",
+  });
   assert.equal(state.workspaces[0]?.commerce.offers.at(-1)?.capacity, 6);
   const restored = restoreDemo(JSON.stringify(state.journal));
   assert.deepEqual(restored?.workspaces[0]?.commerce, state.workspaces[0]?.commerce);
@@ -87,7 +102,12 @@ test("order request reserves stock and cancellation releases it without allowing
   assert.equal(command(state, { ...request, value: "1" }), state);
   const order = state.workspaces[0]!.commerce.orders.at(-1)!;
   assert.equal(orderTotalMinor(order), 27600);
-  state = command(state, { role: "club_admin", action: "commerce:transition", target: order.id, value: "cancel" });
+  state = command(state, {
+    role: "club_admin",
+    action: "commerce:transition",
+    target: order.id,
+    value: "cancel",
+  });
   assert.equal(availableDemoUnits(state.workspaces[0]!.commerce, offer), 23);
   assert.equal(state.workspaces[1]!.commerce.orders.length, 2);
 });
@@ -95,7 +115,13 @@ test("order request reserves stock and cancellation releases it without allowing
 test("supplier, manager and treasurer must complete the correct ordered handover", () => {
   let state = createDemoState();
   const transition = (role: DemoCommand["role"], value: string, supplierId?: string) =>
-    command(state, { role, ...(supplierId ? { supplierId } : {}), action: "commerce:transition", target: "sample-order-1", value });
+    command(state, {
+      role,
+      ...(supplierId ? { supplierId } : {}),
+      action: "commerce:transition",
+      target: "sample-order-1",
+      value,
+    });
   assert.equal(transition("supplier", "accept", "supplier-2"), state);
   assert.equal(transition("supplier", "fulfil", "supplier-1"), state);
   assert.equal(transition("treasurer", "settle"), state);
@@ -110,8 +136,25 @@ test("supplier, manager and treasurer must complete the correct ordered handover
   const order = state.workspaces[0]!.commerce.orders[0]!;
   assert.equal(order.status, "settled");
   assert.deepEqual(demoOrderActions(order, "owner"), []);
-  assert.equal(availableDemoUnits(state.workspaces[0]!.commerce, state.workspaces[0]!.commerce.offers[0]!), 23);
-  assert.deepEqual(restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.commerce, state.workspaces[0]?.commerce);
-  assert.equal(restoreDemo(JSON.stringify([{ ...state.journal[0], supplierId: "supplier-2" }])), null);
-  assert.equal(command(state, { role: "supplier", supplierId: "supplier-1", action: "team", value: "Forbidden" }), state);
+  assert.equal(
+    availableDemoUnits(state.workspaces[0]!.commerce, state.workspaces[0]!.commerce.offers[0]!),
+    23,
+  );
+  assert.deepEqual(
+    restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.commerce,
+    state.workspaces[0]?.commerce,
+  );
+  assert.equal(
+    restoreDemo(JSON.stringify([{ ...state.journal[0], supplierId: "supplier-2" }])),
+    null,
+  );
+  assert.equal(
+    command(state, {
+      role: "supplier",
+      supplierId: "supplier-1",
+      action: "team",
+      value: "Forbidden",
+    }),
+    state,
+  );
 });

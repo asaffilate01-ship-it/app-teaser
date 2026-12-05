@@ -119,15 +119,28 @@ test("added players are used in new practice matches without rewriting an existi
     command(state, { role: "viewer", action: "player", target: "team-1", value: "New player" }),
     state,
   );
-  state = command(state, { role: "coach", action: "player", target: "team-1", value: "New player" });
+  state = command(state, {
+    role: "coach",
+    action: "player",
+    target: "team-1",
+    value: "New player",
+  });
   state = command(state, { role: "scorer", action: "start", target: "fixture-1" });
   const original = state.workspaces[0]!.matches["fixture-1"]!;
   assert.equal(original.teams[0].players.length, 7);
   assert.ok(original.teams[0].players.some((player) => player.name === "New player"));
-  state = command(state, { role: "coach", action: "player", target: "team-1", value: "Later player" });
+  state = command(state, {
+    role: "coach",
+    action: "player",
+    target: "team-1",
+    value: "Later player",
+  });
   assert.equal(state.workspaces[0]!.teams[0]!.players.length, 8);
   assert.equal(state.workspaces[0]!.matches["fixture-1"], original);
-  assert.equal(restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.teams[0]?.players.length, 8);
+  assert.equal(
+    restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.teams[0]?.players.length,
+    8,
+  );
 });
 
 test("actual completed scoring results count only after organiser review and reopen removes them", () => {
@@ -143,7 +156,10 @@ test("actual completed scoring results count only after organiser review and reo
   score("next");
   assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "completed");
   assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 0);
-  assert.equal(command(state, { role: "scorer", action: "result:review", target: "fixture-1" }), state);
+  assert.equal(
+    command(state, { role: "scorer", action: "result:review", target: "fixture-1" }),
+    state,
+  );
   state = command(state, { role: "league_admin", action: "result:review", target: "fixture-1" });
   const table = demoLeagueTable(state.workspaces[0]!);
   assert.equal(table.counted, 1);

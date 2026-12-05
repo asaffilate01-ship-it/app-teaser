@@ -73,7 +73,9 @@ export function DemoCommerceDesk({
   const visibleOffers = commerce.offers.filter(
     (item) =>
       (!filter || item.supplierId === filter) &&
-      (item.title + " " + supplierName(item.supplierId)).toLowerCase().includes(search.trim().toLowerCase()),
+      (item.title + " " + supplierName(item.supplierId))
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
   );
   const orders = commerce.orders.filter(
     (item) => (!status || item.status === status) && (!filter || item.supplierId === filter),
@@ -94,23 +96,35 @@ export function DemoCommerceDesk({
         {role === "supplier" ? (
           <label className="block">
             <span className="office-label">Act as practice supplier</span>
-            <select className="scorer-input" value={supplierId} onChange={(event) => {
-              onSelectSupplier(event.target.value);
-              setFilter("");
-              setSearch("");
-            }}>
+            <select
+              className="scorer-input"
+              value={supplierId}
+              onChange={(event) => {
+                onSelectSupplier(event.target.value);
+                setFilter("");
+                setSearch("");
+              }}
+            >
               {workspace.suppliers.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} · {item.category}</option>
+                <option key={item.id} value={item.id}>
+ ·  ·  ·  ·  ·  · {item.name} · {item.category}
+ ·  ·  ·  ·  ·  </option>
               ))}
             </select>
           </label>
         ) : (
           <label className="block">
             <span className="office-label">Filter by supplier</span>
-            <select className="scorer-input" value={filter} onChange={(event) => setFilter(event.target.value)}>
+            <select
+              className="scorer-input"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            >
               <option value="">All practice suppliers</option>
               {workspace.suppliers.map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
               ))}
             </select>
           </label>
@@ -118,9 +132,25 @@ export function DemoCommerceDesk({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             ["Catalogue items", commerce.offers.length],
-            ["Orders to action", commerce.orders.filter((item) => demoOrderActions(item, role, supplierId).length > 0).length],
-            ["Received / settled", commerce.orders.filter((item) => item.status === "received" || item.status === "settled").length],
-            ["Settled (practice)", demoMoney(commerce.orders.filter((item) => item.status === "settled").reduce((sum, item) => sum + orderTotalMinor(item), 0))],
+            [
+              "Orders to action",
+              commerce.orders.filter((item) => demoOrderActions(item, role, supplierId).length > 0)
+                .length,
+            ],
+            [
+              "Received / settled",
+              commerce.orders.filter(
+                (item) => item.status === "received" || item.status === "settled",
+              ).length,
+            ],
+            [
+              "Settled (practice)",
+              demoMoney(
+                commerce.orders
+                  .filter((item) => item.status === "settled")
+                  .reduce((sum, item) => sum + orderTotalMinor(item), 0),
+              ),
+            ],
           ].map(([label, value]) => (
             <div key={label} className="office-stat min-w-0">
               <span className="office-label">{label}</span>
@@ -129,10 +159,20 @@ export function DemoCommerceDesk({
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className={button} aria-pressed={tab === "orders"} onClick={() => setTab("orders")}>
+          <button
+            type="button"
+            className={button}
+            aria-pressed={tab === "orders"}
+            onClick={() => setTab("orders")}
+          >
             <ShoppingCart className="size-4" aria-hidden="true" /> Order desk
           </button>
-          <button type="button" className={button} aria-pressed={tab === "catalogue"} onClick={() => setTab("catalogue")}>
+          <button
+            type="button"
+            className={button}
+            aria-pressed={tab === "catalogue"}
+            onClick={() => setTab("catalogue")}
+          >
             <Package className="size-4" aria-hidden="true" /> Catalogue
           </button>
         </div>
@@ -140,26 +180,53 @@ export function DemoCommerceDesk({
       {tab === "catalogue" ? (
         <>
           {role === "supplier" && supplier && (
-            <form className={card} onSubmit={(event) => {
-              event.preventDefault();
-              if (money !== null && dispatch("commerce:offer", supplier.id, offerName, money + ":" + units)) {
-                setOfferName("");
-                setPrice("");
-              }
-            }}>
+            <form
+              className={card}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (
+                  money !== null &&
+                  dispatch("commerce:offer", supplier.id, offerName, money + ":" + units)
+                ) {
+                  setOfferName("");
+                  setPrice("");
+                }
+              }}
+            >
               <h3 className="font-semibold">Add a product or service</h3>
               <div className="grid gap-2 sm:grid-cols-3">
                 <label className="block">
                   <span className="office-label">Item name</span>
-                  <input className="scorer-input" value={offerName} onChange={(event) => setOfferName(event.target.value)} maxLength={80} required />
+                  <input
+                    className="scorer-input"
+                    value={offerName}
+                    onChange={(event) => setOfferName(event.target.value)}
+                    maxLength={80}
+                    required
+                  />
                 </label>
                 <label className="block">
                   <span className="office-label">Practice unit price (£)</span>
-                  <input className="scorer-input" value={price} inputMode="decimal" onChange={(event) => setPrice(event.target.value)} required />
+                  <input
+                    className="scorer-input"
+                    value={price}
+                    inputMode="decimal"
+                    onChange={(event) => setPrice(event.target.value)}
+                    required
+                  />
                 </label>
                 <label className="block">
                   <span className="office-label">Available units</span>
-                  <input className="scorer-input" type="number" min={1} max={1000} step={1} value={units} onChange={(event) => setUnits(event.target.value)} required />
+                  <input
+                    className="scorer-input"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    step={1}
+                    value={units}
+                    onChange={(event) => setUnits(event.target.value)}
+                    required
+                  />
                 </label>
               </div>
               <button type="submit" disabled={money === null} className="action-primary min-h-11">
@@ -170,9 +237,16 @@ export function DemoCommerceDesk({
           <div className={card}>
             <label className="block">
               <span className="office-label">Find catalogue items</span>
-              <input className="scorer-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <input
+                className="scorer-input"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </label>
-            <p className="office-meta" role="status">{visibleOffers.length} catalogue items shown</p>
+            <p className="office-meta" role="status">
+              {visibleOffers.length} catalogue items shown
+            </p>
             <div className="grid gap-2 xl:grid-cols-2">
               {visibleOffers.map((offer) => (
                 <OfferCard
@@ -183,7 +257,10 @@ export function DemoCommerceDesk({
                   role={role}
                   allowed={allowed}
                   dispatch={dispatch}
-                  onOrder={() => { setStatus(""); setTab("orders"); }}
+                  onOrder={() => {
+                    setStatus("");
+                    setTab("orders");
+                  }}
                 />
               ))}
             </div>
@@ -195,23 +272,41 @@ export function DemoCommerceDesk({
           <h3 className="font-semibold">Order handover queue</h3>
           <label className="block">
             <span className="office-label">Order status</span>
-            <select className="scorer-input" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select
+              className="scorer-input"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
               <option value="">All statuses</option>
-              {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
           <div className="grid gap-3 xl:grid-cols-2">
             {[...orders].reverse().map((order) => (
               <div key={order.id} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
-                <p className="office-label">{order.id} · {supplierName(order.supplierId)}</p>
+                <p className="office-label">
+ ·  ·  ·  ·  ·  · {order.id} · {supplierName(order.supplierId)}
+ ·  ·  ·  ·  ·  </p>
                 <h4 className="break-words font-semibold">{order.title}</h4>
-                <p className="text-sm">{order.quantity} × {demoMoney(order.unitMinor)} · <strong>{demoMoney(orderTotalMinor(order))}</strong></p>
+                <p className="text-sm">
+ ·  ·  ·  ·  ·  · {order.quantity} × {demoMoney(order.unitMinor)} ·{" "}
+ ·  ·  ·  ·  ·  · <strong>{demoMoney(orderTotalMinor(order))}</strong>
+ ·  ·  ·  ·  ·  </p>
                 <p className="text-sm font-semibold">{statusLabels[order.status]}</p>
                 <p className="office-meta">Requested by {demoRoleLabels[order.requestedBy]}</p>
                 <p className="office-meta">Next: {nextRole[order.status]}</p>
                 <div className="flex flex-wrap gap-2">
                   {demoOrderActions(order, role, supplierId).map((action) => (
-                    <button key={action} type="button" className={button} onClick={() => dispatch("commerce:transition", order.id, action)}>
+                    <button
+                      key={action}
+                      type="button"
+                      className={button}
+                      onClick={() => dispatch("commerce:transition", order.id, action)}
+                    >
                       {actionLabels[action]}
                     </button>
                   ))}
@@ -219,16 +314,31 @@ export function DemoCommerceDesk({
               </div>
             ))}
           </div>
-          {!orders.length && <p className="office-meta">No orders visible in this role or filter. Use the catalogue to create a practice order as an authorised club role.</p>}
+          {!orders.length && (
+            <p className="office-meta">
+              No orders visible in this role or filter. Use the catalogue to create a practice order
+              as an authorised club role.
+            </p>
+          )}
         </section>
       )}
-      <p className="office-meta">Practice stock is capacity only, not a timed booking. A requested order reserves units; cancellation releases them. Settlement records are not invoices, card charges or bank transfers.</p>
+      <p className="office-meta">
+        Practice stock is capacity only, not a timed booking. A requested order reserves units;
+        cancellation releases them. Settlement records are not invoices, card charges or bank
+        transfers.
+      </p>
     </section>
   );
 }
 
 function OfferCard({
-  offer, supplierName, available, role, allowed, dispatch, onOrder,
+  offer,
+  supplierName,
+  available,
+  role,
+  allowed,
+  dispatch,
+  onOrder,
 }: {
   offer: DemoWorkspace["commerce"]["offers"][number];
   supplierName: string;
@@ -240,27 +350,58 @@ function OfferCard({
 }) {
   const [quantity, setQuantity] = useState("1");
   const count = Number(quantity);
-  const valid = /^\d+$/.test(quantity) && Number.isSafeInteger(count) && count >= 1 && count <= (role === "supplier" ? 1000 - offer.capacity : Math.min(available, 100));
+  const valid =
+    /^\d+$/.test(quantity) &&
+    Number.isSafeInteger(count) &&
+    count >= 1 &&
+    count <= (role === "supplier" ? 1000 - offer.capacity : Math.min(available, 100));
   return (
     <div className="min-w-0 space-y-2 rounded-lg border border-border p-3">
       <p className="office-label">{supplierName}</p>
       <h4 className="break-words font-semibold">{offer.title}</h4>
-      <p className="text-sm">{demoMoney(offer.unitMinor)} per unit · {available} available</p>
+      <p className="text-sm">
+ ·  ·   {demoMoney(offer.unitMinor)} per unit · {available} available
+ ·    </p>
       {(allowed || role === "supplier") && (
-        <form className="space-y-2" onSubmit={(event) => {
-          event.preventDefault();
-          if (!valid) return;
-          if (dispatch(role === "supplier" ? "commerce:restock" : "commerce:request", offer.id, quantity)) {
-            setQuantity("1");
-            if (role !== "supplier") onOrder();
-          }
-        }}>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!valid) return;
+            if (
+              dispatch(
+                role === "supplier" ? "commerce:restock" : "commerce:request",
+                offer.id,
+                quantity,
+              )
+            ) {
+              setQuantity("1");
+              if (role !== "supplier") onOrder();
+            }
+          }}
+        >
           <label className="block">
-            <span className="office-label">{role === "supplier" ? "Add capacity" : "Order quantity"}</span>
-            <input className="scorer-input" type="number" min={1} step={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
+            <span className="office-label">
+              {role === "supplier" ? "Add capacity" : "Order quantity"}
+            </span>
+            <input
+              className="scorer-input"
+              type="number"
+              min={1}
+              step={1}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              required
+            />
           </label>
-          <button type="submit" disabled={!valid} className="action-primary min-h-11 w-full justify-center">
-            {role === "supplier" ? "Restock practice item" : "Request order · " + demoMoney(offer.unitMinor * (valid ? count : 0))}
+          <button
+            type="submit"
+            disabled={!valid}
+            className="action-primary min-h-11 w-full justify-center"
+          >
+            {role === "supplier"
+              ? "Restock practice item"
+              : "Request order · " + demoMoney(offer.unitMinor * (valid ? count : 0))}
           </button>
         </form>
       )}

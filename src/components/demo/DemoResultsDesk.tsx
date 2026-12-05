@@ -28,9 +28,9 @@ export function DemoResultsDesk({
         <p className="panel-kicker">Practice competition</p>
         <h2 className="font-display text-xl font-bold">Results and league table</h2>
         <p className="office-meta">
-          Complete a scoring exercise, then switch to an authorised organiser to review its
-          result. Only reviewed results count. Practice rules: win 2 points, tie or no result
-          1 point; loss 0. Rankings use points and wins, not net run rate.
+          Complete a scoring exercise, then switch to an authorised organiser to review its result.
+          Only reviewed results count. Practice rules: win 2 points, tie or no result 1 point; loss
+          0. Rankings use points and wins, not net run rate.
         </p>
       </div>
       <div className="grid gap-2 xl:grid-cols-2">
@@ -42,9 +42,15 @@ export function DemoResultsDesk({
                 {name(fixture.home)} v {name(fixture.away)}
               </h3>
               <p className="text-sm">{result.text}</p>
-              <p className="office-meta">{reviewed ? "Reviewed; counted in table" : "Awaiting organiser review"}</p>
+              <p className="office-meta">
+                {reviewed ? "Reviewed; counted in table" : "Awaiting organiser review"}
+              </p>
               {manager && (
-                <button type="button" className="action-secondary min-h-11" onClick={() => dispatch(reviewed ? "result:reopen" : "result:review", fixture.id)}>
+                <button
+                  type="button"
+                  className="action-secondary min-h-11"
+                  onClick={() => dispatch(reviewed ? "result:reopen" : "result:review", fixture.id)}
+                >
                   {reviewed ? "Reopen result for correction" : "Approve practice result"}
                 </button>
               )}
@@ -52,15 +58,25 @@ export function DemoResultsDesk({
           );
         })}
       </div>
-      {!completed.length && <p className="office-meta">No completed matches yet. Finish both innings in Matches.</p>}
-      <p className="office-meta" role="status">{table.counted} reviewed results counted</p>
+      {!completed.length && (
+        <p className="office-meta">No completed matches yet. Finish both innings in Matches.</p>
+      )}
+      <p className="office-meta" role="status">
+        {table.counted} reviewed results counted
+      </p>
       <div className="grid gap-2">
         {table.rows.map((row, index) => (
-          <div key={row.teamId} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border p-3">
+          <div
+            key={row.teamId}
+            className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border p-3"
+          >
             <span className="font-display text-lg font-bold tabular-nums">{index + 1}</span>
             <div className="min-w-0">
               <p className="break-words font-semibold">{name(row.teamId)}</p>
-              <p className="office-meta">{row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost · {row.noResult} NR</p>
+              <p className="office-meta">
+ ·  ·  ·  ·  ·  {row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost  {" "}
+ ·  ·  ·  ·  ·  {row.noResult} NR
+ ·  ·  ·  ·   </p>
             </div>
             <span className="text-right font-bold tabular-nums">{row.points} pts</span>
           </div>
