@@ -442,14 +442,14 @@ function parseCommand(value: unknown): DemoCommand | null {
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
   if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160))
     return null;
-  if (!platformRoles.includes(row.role as PlatformRole)) return null;
+  if (!platformRoles.includes(row["role"] as PlatformRole)) return null;
   return {
-    workspaceId: row.workspaceId as string,
-    role: row.role as PlatformRole,
-    action: row.action as string,
-    target: row.target as string,
-    value: row.value as string,
-    other: row.other as string,
+    workspaceId: row["workspaceId"] as string,
+    role: row["role"] as PlatformRole,
+    action: row["action"] as string,
+    target: row["target"] as string,
+    value: row["value"] as string,
+    other: row["other"] as string,
   };
 }
 
