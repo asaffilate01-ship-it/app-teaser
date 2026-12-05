@@ -7,7 +7,6 @@ import {
 } from "@/components/office/SelectionWorkspace";
 import type { OfficeProps } from "@/components/office/ui";
 import { demoSelectionResponse, projectDemoOffice } from "@/lib/demo-matchday";
-import { demoFeePlayer } from "@/lib/demo-finance";
 import { can, type PlatformRole } from "@/lib/platform";
 import type { DemoWorkspace } from "@/lib/demo-training";
 
@@ -37,7 +36,7 @@ export function DemoMatchdayDesk({
   const [error, setError] = useState("");
   const scheduleRef = useRef<HTMLDivElement>(null);
   const { data, club } = projectDemoOffice(workspace, role, now);
-  const linked = demoFeePlayer(role);
+  const linked = data.myPlayerIds;
   const write = async (action: string, target: string, value: string, other: string) => {
     if (!dispatch(action, target, value, other)) {
       throw new Error("Practice records rejected this change. Review the current selection.");
@@ -76,7 +75,7 @@ export function DemoMatchdayDesk({
   const responseRows = data.selections.filter(
     (pick) =>
       published.some((event) => event.id === pick.event_id) &&
-      (manager || pick.player_id === linked) &&
+      (manager || linked.includes(pick.player_id)) &&
       (!eventId || pick.event_id === eventId),
   );
 
@@ -116,7 +115,7 @@ export function DemoMatchdayDesk({
       {view === "planning" && manager && (
         <AvailabilityPlanner {...props} recordsBusy={false} onSelectEvent={openSelection} />
       )}
-      {view === "personal" && linked && (
+      {view === "personal" && (
         <div ref={scheduleRef} className="scroll-mt-20">
           <MyMatchdayWorkspace
             {...props}

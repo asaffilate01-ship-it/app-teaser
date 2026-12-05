@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { TrainingWorkspace } from "@/components/training/TrainingWorkspace";
 import { projectDemoOffice } from "@/lib/demo-matchday";
 import { visibleDemoCoaching } from "@/lib/demo-coaching";
-import { demoFeePlayer } from "@/lib/demo-finance";
+import { demoLinkedPlayers } from "@/lib/demo-family";
 import { can, type PlatformRole } from "@/lib/platform";
 import { localPaymentDay } from "@/lib/club-office";
 import type { DemoState, DemoWorkspace } from "@/lib/demo-training";
@@ -24,13 +24,13 @@ export function DemoCoachingDesk({
   const dispatchRef = useRef(dispatch);
   dispatchRef.current = dispatch;
   const { club } = projectDemoOffice(workspace, role, Date.now());
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const coachingClub = can(role, "events.manage")
     ? club
     : {
         ...club,
-        players: club.players.filter((player) => player.id === linked),
-        teams: club.teams.filter((team) => linked && team.playerIds.includes(linked)),
+        players: club.players.filter((player) => linked.includes(player.id)),
+        teams: club.teams.filter((team) => team.playerIds.some((id) => linked.includes(id))),
       };
   // Stable adapter for the keyed organisation/role. Reads always use the current local
   // journal rather than a captured snapshot after an asynchronous save.

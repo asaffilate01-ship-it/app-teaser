@@ -8,6 +8,7 @@ import {
   type DemoFinance,
 } from "@/lib/demo-finance";
 import type { DemoWorkspace } from "@/lib/demo-training";
+import { demoLinkedPlayers } from "@/lib/demo-family";
 
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
 const panel = "space-y-3 rounded-xl border border-border bg-card p-4";
@@ -22,7 +23,7 @@ export function DemoFinanceDesk({
   role: DemoRole;
   dispatch: Dispatch;
 }) {
-  const finance = visibleDemoFinance(workspace.finance, role);
+  const finance = visibleDemoFinance(workspace.finance, role, demoLinkedPlayers(workspace, role));
   const manager = managesDemoFinance(role);
   const [playerId, setPlayerId] = useState(workspace.teams[0]?.players[0]?.id ?? "");
   const [title, setTitle] = useState("");

@@ -204,7 +204,7 @@ export function applyDemoStore(
     if (!order || order.organisation_id !== workspace.id) return null;
     const cancelling =
       value === "cancelled" &&
-      ((order.status === "requested" && order.ordered_by === userId) ||
+      ((order.status === "requested" && order.ordered_by === userId && (!order.player_id || linked.includes(order.player_id))) ||
         (manager && ["requested", "approved"].includes(order.status)));
     if (!cancelling && (!manager || nextOrder[order.status] !== value)) return null;
     const item = store.items.find((row) => row.id === order.item_id);
