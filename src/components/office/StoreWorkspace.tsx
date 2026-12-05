@@ -108,7 +108,7 @@ function ItemCard({
           <strong>{formatMoney(Number(item.price_minor), item.currency)}</strong>
         )}
         <Pill tone={item.stock > 0 ? "good" : "bad"}>{item.stock} in stock</Pill>
-        {freeUnits && <Pill tone={free > 0 ? "good" : "warn"}>{free} unallocated</Pill>
+        {freeUnits && <Pill tone={free > 0 ? "good" : "warn"}>{free} unallocated</Pill>}
         {item.loanable && <Pill>{free} free to borrow</Pill>}
         {reservedUnits && <Pill>{reservedUnits[item.id] ?? 0} reserved for orders</Pill>}
         {!item.active && <Pill tone="warn">Hidden</Pill>}
