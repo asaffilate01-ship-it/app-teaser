@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { personalMatchdayEvents, personalPublishedPick } from "../src/lib/player-matchday.ts";
+import {
+  personalMatchdayEvents,
+  personalPublishedPick,
+  personalScheduleIcs,
+  personalScheduleView,
+} from "../src/lib/player-matchday.ts";
 
 const future = "2027-01-10T10:00:00Z";
 const event = {
@@ -62,5 +67,49 @@ test("personal selection does not expose drafts or picks from another club or ev
   assert.equal(
     personalPublishedPick({ ...published, cancelled_at: future }, "mine", [pick]),
     undefined,
+  );
+});
+
+test("family schedule filters by linked player and horizon without widening stale profiles", () => {
+  const schedule = personalMatchdayEvents({
+    ...base,
+    events: [event, { ...event, id: "soon", starts_at: "2027-01-03T10:00:00Z" }],
+  });
+  assert.deepEqual(
+    personalScheduleView(schedule, "mine", base.now, 7).map(({ event }) => event.id),
+    ["soon"],
+  );
+  assert.deepEqual(personalScheduleView(schedule, "other", base.now, 90), []);
+});
+
+test("personal calendar is scoped, deduplicated and excludes private notes and names", () => {
+  const first = {
+    ...event,
+    title: "First XI",
+    location: "Cricket ground",
+    notes: "PRIVATE family note",
+  };
+  const result = personalScheduleIcs({
+    ...base,
+    events: [
+      first,
+      first,
+      { ...first, id: "other", organisation_id: "another" },
+      { ...first, id: "unlinked", team_id: "second" },
+      { ...first, id: "cancelled", cancelled_at: future },
+    ],
+    playerId: "mine",
+    days: 30,
+  });
+  assert.equal(result.included, 1);
+  assert.equal(result.skipped, 1);
+  assert.match(result.contents, /SUMMARY:First XI/);
+  assert.match(result.contents, /LOCATION:Cricket ground/);
+  assert.ok(!result.contents.includes("PRIVATE"));
+  assert.ok(!result.contents.includes("DTEND"));
+  assert.ok(!result.contents.includes("unlinked"));
+  assert.equal(
+    personalScheduleIcs({ ...base, events: [first], playerId: "other", days: 30 }).included,
+    0,
   );
 });

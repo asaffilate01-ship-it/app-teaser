@@ -1,4 +1,4 @@
-import { eventSquad } from "./club-office.ts";
+import { clubEventsIcs, eventSquad } from "./club-office.ts";
 
 type MatchdayEvent = {
   id: string;
@@ -62,5 +62,63 @@ export function personalPublishedPick<
       pick.organisation_id === event.organisation_id &&
       pick.event_id === event.id &&
       pick.player_id === playerId,
+  );
+}
+
+export type PersonalSchedulePeriod = 7 | 30 | 90;
+
+/** A stale or unknown profile never silently widens to all linked players. */
+export function personalScheduleView<T extends MatchdayEvent>(
+  schedule: readonly { event: T; playerIds: string[] }[],
+  playerId: string,
+  now: number,
+  days: PersonalSchedulePeriod,
+) {
+  if (!Number.isFinite(now)) return [];
+  const until = now + days * 86_400_000;
+  return schedule
+    .filter(({ event }) => {
+      const start = Date.parse(event.starts_at);
+      return start >= now && start < until;
+    })
+    .map(({ event, playerIds }) => ({
+      event,
+      playerIds: playerId ? playerIds.filter((id) => id === playerId) : playerIds,
+    }))
+    .filter(({ playerIds }) => playerIds.length > 0);
+}
+
+/** Only project already scoped event fields. Never export player IDs, notes or selections. */
+export function personalScheduleIcs<
+  T extends MatchdayEvent & {
+    title: string;
+    ends_at?: string | null;
+    location?: string | null;
+  },
+>(input: {
+  organisationId: string;
+  events: readonly T[];
+  teams: readonly MatchdayTeam[];
+  clubPlayerIds: readonly string[];
+  linkedPlayerIds: readonly string[];
+  playerId: string;
+  days: PersonalSchedulePeriod;
+  now: number;
+}) {
+  const schedule = personalScheduleView(
+    personalMatchdayEvents(input),
+    input.playerId,
+    input.now,
+    input.days,
+  );
+  return clubEventsIcs(
+    schedule.map(({ event }) => ({
+      id: event.id,
+      title: event.title,
+      starts_at: event.starts_at,
+      ends_at: event.ends_at ?? null,
+      location: event.location ?? null,
+    })),
+    new Date(input.now),
   );
 }

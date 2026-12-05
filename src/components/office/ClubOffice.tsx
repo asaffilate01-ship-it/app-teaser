@@ -303,6 +303,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
           {activeTab === "planning" && can(role, "events.manage") && (
             <AvailabilityPlanner
               {...props}
+              recordsBusy={saving || refreshing || Boolean(error)}
               onSelectEvent={(eventId) => {
                 setSelectionEventId(eventId);
                 setTab("selection");

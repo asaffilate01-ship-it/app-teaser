@@ -13,6 +13,7 @@ import { office, type ClubEvent } from "@/lib/club-office-cloud";
 import { changeClubEventStatus, createClubEvent } from "@/lib/club-event-cloud";
 import { eventPlanIssue } from "@/lib/club-event-plan";
 import { personalReplyOpen } from "@/lib/personal-cricket";
+import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { EditClubEvent } from "./EditClubEvent";
 import { remindNow } from "./RemindersPanel";
 import {
@@ -45,7 +46,20 @@ const answerLabels: Record<Availability, string> = {
 const choices = ["available", "maybe", "unavailable"] as const;
 
 function addToCalendar(event: ClubEvent) {
-  const url = URL.createObjectURL(new Blob([eventIcs(event)], { type: "text/calendar" }));
+  let contents: string;
+  try {
+    contents = eventIcs({
+      id: event.id,
+      title: event.title,
+      starts_at: event.starts_at,
+      ends_at: event.ends_at,
+      location: event.location,
+    });
+  } catch {
+    toast.error("This event needs a valid start time before export.");
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([contents], { type: "text/calendar" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `${event.title.replace(/[^\w-]+/g, "-").slice(0, 60)}.ics`;
@@ -68,6 +82,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const scope = { userId: data.userId, organisationId };
+  const verifiedReplies = verifiedClubAvailability(organisationId, data.availability);
   return (
     <div className="space-y-4">
       {manager && <NewEvent {...props} />}
@@ -76,11 +91,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
       )}
       {events.map((event) => {
         const squad = squadFor(event, club);
-        const answers = new Map<string, Availability>(
-          data.availability
-            .filter((row) => row.organisation_id === organisationId && row.event_id === event.id)
-            .map((row) => [row.player_id, row.status as Availability]),
-        );
+        const answers = verifiedReplies.get(event.id) ?? new Map<string, Availability>();
         const summary = availabilitySummary(squad, answers);
         const mine = data.myPlayerIds.filter((id) => squad.includes(id));
         const team = club.teams.find((item) => item.id === event.team_id);
@@ -123,6 +134,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
               <button
                 type="button"
                 className="app-chip-button"
+                disabled={writesDisabled}
                 onClick={() => addToCalendar(event)}
               >
                 <CalendarCheck className="size-3.5" /> Add to calendar
@@ -130,47 +142,57 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
             </div>
             {mine.length > 0 && (
               <div className="mb-3 space-y-2">
-                {mine.map((playerId) => (
-                  <div key={playerId} className="office-row">
-                    <span className="font-bold">{nameOfPlayer(club, playerId)}</span>
-                    <span className="flex flex-wrap gap-1.5">
-                      {answers.get(playerId) === "waitlist" && (
-                        <Pill tone="warn">On the waiting list</Pill>
-                      )}
-                      {choices.map((status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          className="office-choice"
-                          aria-pressed={answers.get(playerId) === status}
-                          disabled={closed || writesDisabled}
-                          onClick={() =>
-                            void act(
-                              () =>
-                                office.answerPersonal({
-                                  userId: data.userId,
-                                  organisationId,
-                                  eventId: event.id,
-                                  playerId,
-                                  status,
-                                  previous:
-                                    data.availability.find(
-                                      (row) =>
-                                        row.organisation_id === organisationId &&
-                                        row.event_id === event.id &&
-                                        row.player_id === playerId,
-                                    ) ?? null,
-                                }),
-                              "Answer saved",
-                            )
-                          }
-                        >
-                          {answerLabels[status]}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                ))}
+                {mine.map((playerId) => {
+                  const replyRows = data.availability.filter(
+                    (row) =>
+                      row.organisation_id === organisationId &&
+                      row.event_id === event.id &&
+                      row.player_id === playerId,
+                  );
+                  const ambiguous = replyRows.length > 1;
+                  return (
+                    <div key={playerId} className="office-row flex-wrap">
+                      <span className="font-bold">{nameOfPlayer(club, playerId)}</span>
+                      <span className="flex flex-wrap gap-1.5">
+                        {answers.get(playerId) === "waitlist" && (
+                          <Pill tone="warn">On the waiting list</Pill>
+                        )}
+                        {ambiguous && <Pill tone="warn">Refresh conflicting replies</Pill>}
+                        {choices.map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            className="office-choice"
+                            aria-pressed={answers.get(playerId) === status}
+                            disabled={closed || writesDisabled || ambiguous}
+                            onClick={() => {
+                              if (
+                                ambiguous ||
+                                writesDisabled ||
+                                !personalReplyOpen(event, Date.now())
+                              )
+                                return;
+                              void act(
+                                () =>
+                                  office.answerPersonal({
+                                    userId: data.userId,
+                                    organisationId,
+                                    eventId: event.id,
+                                    playerId,
+                                    status,
+                                    previous: replyRows[0] ?? null,
+                                  }),
+                                "Answer saved",
+                              );
+                            }}
+                          >
+                            {answerLabels[status]}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
                 {closed && <p className="office-meta">Answers are closed for this event.</p>}
               </div>
             )}
@@ -181,7 +203,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
                   <Pill tone="warn">{summary.maybe} maybe</Pill>
                   <Pill tone="bad">{summary.unavailable} can't</Pill>
                   {summary.waitlist > 0 && <Pill tone="warn">{summary.waitlist} waiting</Pill>}
-                  <Pill>{summary.noReply.length} no reply</Pill>
+                  <Pill>{summary.noReply.length} no verified reply</Pill>
                   {!closed && summary.noReply.length > 0 && (
                     <button
                       type="button"
@@ -267,7 +289,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
                               {answerLabels[answer]}
                             </Pill>
                           ) : (
-                            <Pill>No reply</Pill>
+                            <Pill>No verified reply</Pill>
                           )}
                         </div>
                       );
