@@ -3,9 +3,10 @@ import { demoFeePlayer } from "./demo-finance.ts";
 import { demoSeatCounts, approvedDemoDrivers } from "./demo-travel.ts";
 import type { DemoRole } from "./demo-commerce.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
+import type { GroundBooking } from "./club-office-cloud.ts";
 
 export type TrainingDestination =
-  "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel";
+  "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel" | "bookings";
 export type Assessment = {
   id: string;
   title: string;
@@ -21,6 +22,7 @@ export function demoAssessments(
   journal: readonly DemoCommand[],
   today: string,
   supplierId?: string,
+  bookings: readonly GroundBooking[] = workspace.groundBookings.records,
 ): Assessment[] {
   const activity = journal.filter(
     (item) =>
@@ -90,6 +92,35 @@ export function demoAssessments(
       "Switch to the scorer to finish a match, then approve its result and inspect the points table.",
       workspace.reviewedResults.some(
         (id) => workspace.matches[id]?.status === "completed" && did("result:review", id),
+      ),
+    );
+  }
+  if (allowed("bookings.request")) {
+    add(
+      "ground-request",
+      "Complete a cross-club ground request",
+      "bookings",
+      "Request another practice club’s ground, switch to the host club for approval, then check your approved request.",
+      bookings.some(
+        (booking) =>
+          booking.status === "approved" &&
+          booking.requester_organisation_id === workspace.id &&
+          created("booking:request", "booking-", booking.id),
+      ),
+    );
+  }
+  if (allowed("bookings.manage")) {
+    add(
+      "ground-host",
+      "Approve an incoming ground request",
+      "bookings",
+      "Switch to another club to submit a request, then approve it as an authorised host and inspect your calendar.",
+      bookings.some(
+        (booking) =>
+          booking.organisation_id === workspace.id &&
+          Boolean(booking.requester_organisation_id) &&
+          booking.status === "approved" &&
+          did("booking:decision", booking.id, "approved"),
       ),
     );
   }

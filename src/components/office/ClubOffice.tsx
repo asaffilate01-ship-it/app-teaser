@@ -324,7 +324,9 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
             />
           )}
           {activeTab === "fees" && <FeesPanel {...props} />}
-          {activeTab === "bookings" && <BookingsPanel {...props} />}
+          {activeTab === "bookings" && (
+            <BookingsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+          )}
           {activeTab === "travel" && (
             <TravelPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}

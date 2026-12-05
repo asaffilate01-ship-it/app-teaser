@@ -157,7 +157,38 @@ settlement moves funds. The MCP TypeScript SDK (https://github.com/modelcontextp
 provides a future tool/resource interface for read-only, synthetic assessment evidence;
 no model calls or MCP service are enabled in this release.
 
-Remaining: full academy, safeguarding evidence, actual booking/calendar, competition
+Remaining: full academy, safeguarding evidence, fixture-to-booking reconciliation and recurring venue scheduling, competition
 administration, umpire payment, media/broadcast, notifications, public-site editing,
 production payment and AI provider integration. Verify the actual deployed browser/PWA
 and physical device layouts independently. All operations remain in the local demo journal.
+
+## Real ground-booking handover
+
+Open Ground bookings as a team manager, coach or club administrator. All five initial
+organisations have two fictional grounds, with their first pavilion open to other clubs.
+Create another ground in Matches, then open it for requests in the same ground-booking screen
+as the production platform. Request an external ground from one club, switch to the host club
+and approve or decline as club administrator, then return to the requesting club to see the
+record. A manager may book their own grounds directly. Pending requests do not reserve time;
+approval checks the full current calendar. Adjacent reservations are allowed, overlapping
+approved reservations are refused. Cancellation frees the booked interval; history preserves
+the decision. Closed directory entries cannot accept new requests, but existing reservations
+remain accessible to their parties. Availability responses expose only start/end times.
+
+Booking records belong to the fictional host organisation and the journal records the acting
+organisation, role and command. Namespaced ground keys prevent collision between the identically
+named seed grounds. Asynchronous submissions reject writes when the session or actor changes.
+All state transitions and practical assessments are replayable; no production account, venue,
+provider or database is used. The fixture builder and ground booking register share the ground
+directory, but fixtures are not yet automatically reserved on the ground calendar. No paid
+venue-provider integrations or payment flows are enabled.
+
+Practical assessments now include request-and-host approval, based on the same approved record
+and the actual actor's successful request or decision. Cancelling the reservation removes its
+current completion evidence. See [Pitchero's Bookteq facility booking](https://help.pitchero.com/knowledge/manage-facility-bookings-with-bookteq)
+and [Skedda booking conditions](https://support.skedda.com/en/articles/112700-booking-conditions)
+for useful venue-directory, calendar and policy patterns. Future booking work: recurring slots,
+resource-specific capacity and opening-hour rules, fixtures-to-reservation reconciliation,
+and separately verified payments. For Omniqora, expose only synthetic busy intervals and
+assessment evidence through a permissioned MCP interface, rather than model-generated booking
+or safety decisions. No MCP server or model call is activated in this phase.
