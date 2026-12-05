@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Building2, CalendarDays, ClipboardCheck, Gauge, Package, RotateCcw } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  CircleDollarSign,
+  ClipboardCheck,
+  Gauge,
+  Package,
+  RotateCcw,
+} from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { SectionNavigation } from "@/components/SectionNavigation";
 import { ScorecardView } from "@/components/scorer/ScorecardView";
@@ -9,6 +17,8 @@ import { can, roleLabels, type PlatformRole } from "@/lib/platform";
 import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
 import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
 import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
+import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
+import { canViewDemoFinance } from "@/lib/demo-finance";
 import {
   applyDemoCommand,
   createDemoState,
@@ -43,6 +53,7 @@ const destinations = [
   ["matches", CalendarDays, "Matches"],
   ["training", ClipboardCheck, "Training"],
   ["suppliers", Package, "Suppliers"],
+  ["fees", CircleDollarSign, "Fees"],
 ] as const;
 type Destination = (typeof destinations)[number][0];
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
@@ -268,7 +279,13 @@ function DemoWorkspaceView({
               if (!next) return;
               setRole(next);
               setTab(
-                next === "supplier" ? "suppliers" : next === "scorer" ? "matches" : "overview",
+                next === "supplier"
+                  ? "suppliers"
+                  : next === "scorer"
+                    ? "matches"
+                    : next === "treasurer"
+                      ? "fees"
+                      : "overview",
               );
               setFeedback("");
             }}
@@ -312,9 +329,9 @@ function DemoWorkspaceView({
             label="Training navigation"
             value={tab}
             onChange={setTab}
-            items={[...destinations]}
+            items={destinations.filter(([id]) => id !== "fees" || canViewDemoFinance(role))}
             layout="rail"
-            groups={[{ label: "Club operations", sections: ["suppliers"] }]}
+            groups={[{ label: "Club operations", sections: ["suppliers", "fees"] }]}
           />
           <div className="min-w-0 space-y-4">
             {tab === "overview" && (
@@ -354,6 +371,11 @@ function DemoWorkspaceView({
                     <button type="button" className={button} onClick={() => setTab("suppliers")}>
                       Supplier and order desk
                     </button>
+                    {canViewDemoFinance(role) && (
+                      <button type="button" className={button} onClick={() => setTab("fees")}>
+                        Practice fees &amp; receipts
+                      </button>
+                    )}
                     <button type="button" className={button} onClick={() => setTab("teams")}>
                       Explore clubs & teams
                     </button>
@@ -379,8 +401,8 @@ function DemoWorkspaceView({
                         : "Not requested"}
                   </p>
                   <p className="text-sm">
-                    Match fee:{" "}
-                    {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}
+                    Guided fee exercise:{" "}
+                    {workspace.steps.includes("fee") ? "Completed" : "Not completed"}
                   </p>
                 </section>
                 <section className={panel}>
@@ -439,6 +461,14 @@ function DemoWorkspaceView({
             {tab === "matches" && (
               <MatchesDesk
                 key={workspace.id}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
+            )}
+            {tab === "fees" && canViewDemoFinance(role) && (
+              <DemoFinanceDesk
+                key={workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
