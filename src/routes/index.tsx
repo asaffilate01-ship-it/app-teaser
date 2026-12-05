@@ -428,7 +428,10 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
               {t.login.requestInvite}
             </Link>
           </div>
-          <Link to="/demo" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-semibold text-foreground">
+          <Link
+            to="/demo"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-semibold text-foreground"
+          >
             Open interactive demo &amp; training centre
           </Link>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

@@ -32,7 +32,13 @@ test("the public code opens a bounded synthetic workspace, never a production lo
   assert.equal(state.workspaces.length, 5);
   assert.ok(state.workspaces.every((item) => item.suppliers.length === 12));
   assert.ok(state.workspaces.every((item) => item.teams.length === 3));
-  assert.ok(platformRoles.every((role) => ["scorer", "player", "viewer"].includes(role) || demoSteps.some((step) => demoStepAllowed(role, step))));
+  assert.ok(
+    platformRoles.every(
+      (role) =>
+        ["scorer", "player", "viewer"].includes(role) ||
+        demoSteps.some((step) => demoStepAllowed(role, step)),
+    ),
+  );
 });
 
 test("role-gated creation and new organisations preserve separate scenario state", () => {
@@ -41,9 +47,19 @@ test("role-gated creation and new organisations preserve separate scenario state
   let state = command(initial, { role: "club_admin", action: "team", value: "New XI" });
   assert.equal(state.workspaces[0]?.teams.length, 4);
   assert.equal(state.workspaces[1]?.teams.length, 3);
-  state = command(state, { role: "owner", action: "workspace", value: "New practice club", other: "club" });
+  state = command(state, {
+    role: "owner",
+    action: "workspace",
+    value: "New practice club",
+    other: "club",
+  });
   assert.equal(state.workspaces.length, 6);
-  state = command(state, { role: "treasurer", action: "supplier", value: "New Kit Partner", other: "Equipment" });
+  state = command(state, {
+    role: "treasurer",
+    action: "supplier",
+    value: "New Kit Partner",
+    other: "Equipment",
+  });
   assert.equal(state.workspaces[0]?.suppliers.length, 13);
   assert.equal(state.workspaces[5]?.suppliers.length, 12);
   assert.equal(command(state, { action: "fixture", target: "team-1", other: "team-1" }), state);

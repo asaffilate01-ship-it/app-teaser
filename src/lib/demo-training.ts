@@ -14,7 +14,14 @@ export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
 export const demoCommandLimit = 500;
 export const demoKinds = ["club", "multi-team club", "league", "school", "academy"] as const;
-export const supplierCategories = ["Equipment", "Grounds", "Coaching", "Media", "Transport", "Catering"] as const;
+export const supplierCategories = [
+  "Equipment",
+  "Grounds",
+  "Coaching",
+  "Media",
+  "Transport",
+  "Catering",
+] as const;
 
 type DemoKind = (typeof demoKinds)[number];
 type SupplierCategory = (typeof supplierCategories)[number];
@@ -36,21 +43,144 @@ type TrainingStep = {
 };
 
 export const demoSteps: readonly TrainingStep[] = [
-  { id: "roster", title: "Review club roster", description: "Check the fictional squad before managing a fixture.", action: "Record roster review", before: "Review due", after: "Reviewed", permission: "player.manage" },
-  { id: "league", title: "Review competition fixtures", description: "Check the practice competition schedule.", action: "Mark schedule reviewed", before: "Draft", after: "Reviewed", permission: "competition.manage" },
-  { id: "selection", title: "Publish sample team sheet", description: "Publish the seeded practice lineup for the member exercise.", action: "Publish practice selection", before: "Draft", after: "Published", permission: "events.manage" },
-  { id: "fee", title: "Record practice match fee", description: "Mark a fictional £12 match fee as received. No payment is taken.", action: "Record £12 practice receipt", before: "£12 due", after: "£12 recorded", permission: "fees.manage" },
-  { id: "consent", title: "Review sample guardian consent", description: "Review the fictional consent record before the media exercise.", action: "Approve fictional consent", before: "Review required", after: "Practice consent reviewed", permission: "safeguarding.manage" },
-  { id: "coaching", title: "Log a coaching session", description: "Record the completion of a fictional nets session.", action: "Record session", before: "Scheduled", after: "Completed", permission: "video.review" },
-  { id: "booking", title: "Request practice ground", description: "Request a sample training facility.", action: "Request ground", before: "Available", after: "Requested", permission: "bookings.request" },
-  { id: "booking-review", title: "Confirm practice ground", description: "Review the requested ground before confirming it.", action: "Confirm booking", before: "Pending", after: "Confirmed", permission: "bookings.manage", prerequisite: "booking" },
-  { id: "kit", title: "Record equipment loan", description: "Record one fictional kit bag issued to the sample team.", action: "Issue kit bag", before: "In stock", after: "On loan", permission: "store.manage" },
-  { id: "supplier", title: "Review supplier request", description: "Approve the fictional equipment request for training only.", action: "Approve practice request", before: "Requested", after: "Reviewed", permission: "store.manage" },
-  { id: "umpire", title: "Allocate match official", description: "Assign the fictional practice umpire to the sample fixture.", action: "Allocate official", before: "Unassigned", after: "Assigned", permission: "umpires.manage" },
-  { id: "travel", title: "Review travel plan", description: "Review the fictional match travel arrangements.", action: "Record travel review", before: "Pending", after: "Reviewed", permission: "travel.manage" },
-  { id: "media", title: "Review media release", description: "Review a fictional media record after the safeguarding exercise. No video is streamed.", action: "Record release review", before: "Held", after: "Practice review complete", permission: "video.publish", prerequisite: "consent" },
-  { id: "audit", title: "Review activity log", description: "Review the local training activity before handing over.", action: "Record audit review", before: "Pending", after: "Reviewed", permission: "audit.review" },
-  { id: "website", title: "Prepare club announcement", description: "Record a fictional announcement draft. It is not published or sent.", action: "Save practice draft", before: "Not prepared", after: "Draft recorded", permission: "members.manage" },
+  {
+    id: "roster",
+    title: "Review club roster",
+    description: "Check the fictional squad before managing a fixture.",
+    action: "Record roster review",
+    before: "Review due",
+    after: "Reviewed",
+    permission: "player.manage",
+  },
+  {
+    id: "league",
+    title: "Review competition fixtures",
+    description: "Check the practice competition schedule.",
+    action: "Mark schedule reviewed",
+    before: "Draft",
+    after: "Reviewed",
+    permission: "competition.manage",
+  },
+  {
+    id: "selection",
+    title: "Publish sample team sheet",
+    description: "Publish the seeded practice lineup for the member exercise.",
+    action: "Publish practice selection",
+    before: "Draft",
+    after: "Published",
+    permission: "events.manage",
+  },
+  {
+    id: "fee",
+    title: "Record practice match fee",
+    description: "Mark a fictional £12 match fee as received. No payment is taken.",
+    action: "Record £12 practice receipt",
+    before: "£12 due",
+    after: "£12 recorded",
+    permission: "fees.manage",
+  },
+  {
+    id: "consent",
+    title: "Review sample guardian consent",
+    description: "Review the fictional consent record before the media exercise.",
+    action: "Approve fictional consent",
+    before: "Review required",
+    after: "Practice consent reviewed",
+    permission: "safeguarding.manage",
+  },
+  {
+    id: "coaching",
+    title: "Log a coaching session",
+    description: "Record the completion of a fictional nets session.",
+    action: "Record session",
+    before: "Scheduled",
+    after: "Completed",
+    permission: "video.review",
+  },
+  {
+    id: "booking",
+    title: "Request practice ground",
+    description: "Request a sample training facility.",
+    action: "Request ground",
+    before: "Available",
+    after: "Requested",
+    permission: "bookings.request",
+  },
+  {
+    id: "booking-review",
+    title: "Confirm practice ground",
+    description: "Review the requested ground before confirming it.",
+    action: "Confirm booking",
+    before: "Pending",
+    after: "Confirmed",
+    permission: "bookings.manage",
+    prerequisite: "booking",
+  },
+  {
+    id: "kit",
+    title: "Record equipment loan",
+    description: "Record one fictional kit bag issued to the sample team.",
+    action: "Issue kit bag",
+    before: "In stock",
+    after: "On loan",
+    permission: "store.manage",
+  },
+  {
+    id: "supplier",
+    title: "Review supplier request",
+    description: "Approve the fictional equipment request for training only.",
+    action: "Approve practice request",
+    before: "Requested",
+    after: "Reviewed",
+    permission: "store.manage",
+  },
+  {
+    id: "umpire",
+    title: "Allocate match official",
+    description: "Assign the fictional practice umpire to the sample fixture.",
+    action: "Allocate official",
+    before: "Unassigned",
+    after: "Assigned",
+    permission: "umpires.manage",
+  },
+  {
+    id: "travel",
+    title: "Review travel plan",
+    description: "Review the fictional match travel arrangements.",
+    action: "Record travel review",
+    before: "Pending",
+    after: "Reviewed",
+    permission: "travel.manage",
+  },
+  {
+    id: "media",
+    title: "Review media release",
+    description:
+      "Review a fictional media record after the safeguarding exercise. No video is streamed.",
+    action: "Record release review",
+    before: "Held",
+    after: "Practice review complete",
+    permission: "video.publish",
+    prerequisite: "consent",
+  },
+  {
+    id: "audit",
+    title: "Review activity log",
+    description: "Review the local training activity before handing over.",
+    action: "Record audit review",
+    before: "Pending",
+    after: "Reviewed",
+    permission: "audit.review",
+  },
+  {
+    id: "website",
+    title: "Prepare club announcement",
+    description: "Record a fictional announcement draft. It is not published or sent.",
+    action: "Save practice draft",
+    before: "Not prepared",
+    after: "Draft recorded",
+    permission: "members.manage",
+  },
 ];
 
 export type DemoWorkspace = {
@@ -104,9 +234,17 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
 }
 
 export function createDemoState(): DemoState {
-  const names = ["Willowbank CC", "Harbour Cricket Club", "Riverside League", "Oakfield School", "Boundary Academy"];
+  const names = [
+    "Willowbank CC",
+    "Harbour Cricket Club",
+    "Riverside League",
+    "Oakfield School",
+    "Boundary Academy",
+  ];
   return {
-    workspaces: demoKinds.map((kind, index) => seedWorkspace("demo-" + (index + 1), names[index]!, kind)),
+    workspaces: demoKinds.map((kind, index) =>
+      seedWorkspace("demo-" + (index + 1), names[index]!, kind),
+    ),
     journal: [],
   };
 }
@@ -179,7 +317,8 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !platformRoles.includes(command.role)) return state;
+  if (state.journal.length >= demoCommandLimit || !platformRoles.includes(command.role))
+    return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
   const role = command.role;
@@ -192,7 +331,8 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   switch (command.action) {
     case "workspace": {
       const kind = demoKinds.find((item) => item === command.other);
-      if (!can(role, "organisation.manage") || !kind || !value || state.workspaces.length >= 20) return state;
+      if (!can(role, "organisation.manage") || !kind || !value || state.workspaces.length >= 20)
+        return state;
       if (state.workspaces.some((item) => sameName(item.name, value))) return state;
       return {
         workspaces: [...state.workspaces, seedWorkspace("custom-" + id, value, kind)],
@@ -202,17 +342,43 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     case "team":
       if (!can(role, "team.manage") || !value || workspace.teams.length >= 30) return state;
       if (workspace.teams.some((item) => sameName(item.name, value))) return state;
-      return commit({ ...workspace, teams: [...workspace.teams, { id: "team-new-" + id, name: value }] });
+      return commit({
+        ...workspace,
+        teams: [...workspace.teams, { id: "team-new-" + id, name: value }],
+      });
     case "supplier": {
       const category = supplierCategories.find((item) => item === command.other);
-      if (!can(role, "store.manage") || !value || !category || workspace.suppliers.length >= 50) return state;
-      if (workspace.suppliers.some((item) => sameName(item.name, value) && item.category === category)) return state;
-      return commit({ ...workspace, suppliers: [...workspace.suppliers, { id: "supplier-new-" + id, name: value, category }] });
+      if (!can(role, "store.manage") || !value || !category || workspace.suppliers.length >= 50)
+        return state;
+      if (
+        workspace.suppliers.some((item) => sameName(item.name, value) && item.category === category)
+      )
+        return state;
+      return commit({
+        ...workspace,
+        suppliers: [...workspace.suppliers, { id: "supplier-new-" + id, name: value, category }],
+      });
     }
     case "fixture":
-      if (!can(role, "fixtures.manage") || workspace.fixtures.length >= 50 || command.target === command.other) return state;
-      if (![command.target, command.other].every((teamId) => workspace.teams.some((team) => team.id === teamId))) return state;
-      return commit({ ...workspace, fixtures: [...workspace.fixtures, { id: "fixture-new-" + id, home: command.target, away: command.other }] });
+      if (
+        !can(role, "fixtures.manage") ||
+        workspace.fixtures.length >= 50 ||
+        command.target === command.other
+      )
+        return state;
+      if (
+        ![command.target, command.other].every((teamId) =>
+          workspace.teams.some((team) => team.id === teamId),
+        )
+      )
+        return state;
+      return commit({
+        ...workspace,
+        fixtures: [
+          ...workspace.fixtures,
+          { id: "fixture-new-" + id, home: command.target, away: command.other },
+        ],
+      });
     case "step": {
       const step = demoSteps.find((item) => item.id === command.target);
       if (!step || !demoStepAllowed(role, step) || workspace.steps.includes(step.id)) return state;
@@ -220,7 +386,11 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       return commit({ ...workspace, steps: [...workspace.steps, step.id] });
     }
     case "reply": {
-      if (!isMember(role) || (value !== "available" && value !== "maybe" && value !== "unavailable")) return state;
+      if (
+        !isMember(role) ||
+        (value !== "available" && value !== "maybe" && value !== "unavailable")
+      )
+        return state;
       if (workspace.replies[role] === value) return state;
       return commit({ ...workspace, replies: { ...workspace.replies, [role]: value } });
     }
@@ -229,7 +399,12 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     case "withdraw": {
       if (!isMember(role) || !workspace.steps.includes("selection")) return state;
       if (command.action === "withdraw" && workspace.responses[role] !== "accepted") return state;
-      const response = command.action === "accept" ? "accepted" : command.action === "decline" ? "declined" : "withdrawn";
+      const response =
+        command.action === "accept"
+          ? "accepted"
+          : command.action === "decline"
+            ? "declined"
+            : "withdrawn";
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
@@ -246,9 +421,13 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       const match = previous ?? practiceMatch(workspace, fixture);
       if (!match) return state;
       const updated =
-        command.action === "ball" ? scoreBall(match, value) :
-        command.action === "undo" ? undoLastDelivery(match) :
-        command.action === "next" ? startNextInnings(match) : match;
+        command.action === "ball"
+          ? scoreBall(match, value)
+          : command.action === "undo"
+            ? undoLastDelivery(match)
+            : command.action === "next"
+              ? startNextInnings(match)
+              : match;
       if (updated === previous) return state;
       return commit({ ...workspace, matches: { ...workspace.matches, [fixture.id]: updated } });
     }
@@ -261,9 +440,17 @@ function parseCommand(value: unknown): DemoCommand | null {
   if (typeof value !== "object" || value === null) return null;
   const row = value as Record<string, unknown>;
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
-  if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160)) return null;
+  if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160))
+    return null;
   if (!platformRoles.includes(row.role as PlatformRole)) return null;
-  return { workspaceId: row.workspaceId as string, role: row.role as PlatformRole, action: row.action as string, target: row.target as string, value: row.value as string, other: row.other as string };
+  return {
+    workspaceId: row.workspaceId as string,
+    role: row.role as PlatformRole,
+    action: row.action as string,
+    target: row.target as string,
+    value: row.value as string,
+    other: row.other as string,
+  };
 }
 
 /** Replay bounded local commands rather than trust serialized match state. */

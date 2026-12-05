@@ -106,9 +106,13 @@ function DemoRoute() {
         area="Training centre"
         right={
           state && (
-            <button type="button" className="app-icon-button" onClick={() => {
-              if (window.confirm("End this practice session and clear its changes?")) save(null);
-            }}>
+            <button
+              type="button"
+              className="app-icon-button"
+              onClick={() => {
+                if (window.confirm("End this practice session and clear its changes?")) save(null);
+              }}
+            >
               End demo
             </button>
           )
@@ -129,21 +133,36 @@ function DemoRoute() {
             club workflows without touching a real account.
           </p>
           <form className={panel} onSubmit={enter}>
-            <p className="text-sm">Public demo access code: <strong>{demoCode}</strong></p>
+            <p className="text-sm">
+              Public demo access code: <strong>{demoCode}</strong>
+            </p>
             <label className="block">
               <span className="office-label">Demo code</span>
-              <input className="scorer-input" value={code} maxLength={40} onChange={(event) => setCode(event.target.value)} required autoComplete="off" />
+              <input
+                className="scorer-input"
+                value={code}
+                maxLength={40}
+                onChange={(event) => setCode(event.target.value)}
+                required
+                autoComplete="off"
+              />
             </label>
             <button type="submit" className="action-primary min-h-12 w-full justify-center">
               Enter training centre
             </button>
-            {message && <p role="alert" className="text-sm text-foreground">{message}</p>}
+            {message && (
+              <p role="alert" className="text-sm text-foreground">
+                {message}
+              </p>
+            )}
           </form>
           <p className="text-sm text-muted-foreground">
             This is a public practice code, not a password or real account login. Use invented
             information only. Changes remain in this browser tab; no payments or messages are sent.
           </p>
-          <Link to="/" className={button}>Return to CricLume</Link>
+          <Link to="/" className={button}>
+            Return to CricLume
+          </Link>
         </main>
       )}
     </div>
@@ -163,13 +182,16 @@ function DemoWorkspaceView({
   const [workspaceId, setWorkspaceId] = useState(state.workspaces[0]!.id);
   const [tab, setTab] = useState<Destination>("overview");
   const [feedback, setFeedback] = useState("");
-  const workspace = state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
+  const workspace =
+    state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
   const activity = demoActivity(state, workspace.id);
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
     const command: DemoCommand = { workspaceId: workspace.id, role, action, target, value, other };
     const next = applyDemoCommand(state, command);
     if (next === state) {
-      setFeedback("This practice action is unavailable, unchanged, invalid or the session limit was reached.");
+      setFeedback(
+        "This practice action is unavailable, unchanged, invalid or the session limit was reached.",
+      );
       return false;
     }
     save(next);
@@ -187,47 +209,85 @@ function DemoWorkspaceView({
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-4 px-4 pb-28 pt-5 md:px-6 lg:pb-10">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto max-w-7xl space-y-4 px-4 pb-28 pt-5 md:px-6 lg:pb-10"
+    >
       <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm">
-        <strong>Training mode</strong> — fictional data only. Role switching grants no production access.
-        {storageFailed && <p role="alert">Browser storage unavailable. Changes may be lost when you leave.</p>}
-        {state.journal.length >= demoCommandLimit && <p role="alert">Session limit reached. Reset to continue practising.</p>}
+        <strong>Training mode</strong> — fictional data only. Role switching grants no production
+        access.
+        {storageFailed && (
+          <p role="alert">Browser storage unavailable. Changes may be lost when you leave.</p>
+        )}
+        {state.journal.length >= demoCommandLimit && (
+          <p role="alert">Session limit reached. Reset to continue practising.</p>
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block min-w-0">
           <span className="office-label">Practice organisation</span>
-          <select className="scorer-input" value={workspace.id} onChange={(event) => {
-            setWorkspaceId(event.target.value);
-            setFeedback("");
-          }}>
-            {state.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.kind}</option>)}
+          <select
+            className="scorer-input"
+            value={workspace.id}
+            onChange={(event) => {
+              setWorkspaceId(event.target.value);
+              setFeedback("");
+            }}
+          >
+            {state.workspaces.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.kind}
+              </option>
+            ))}
           </select>
         </label>
         <label className="block min-w-0">
           <span className="office-label">Practice as</span>
-          <select className="scorer-input" value={role} onChange={(event) => {
-            const next = platformRoles.find((item) => item === event.target.value);
-            if (!next) return;
-            setRole(next);
-            setTab(next === "scorer" ? "matches" : "overview");
-            setFeedback("");
-          }}>
-            {platformRoles.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}
+          <select
+            className="scorer-input"
+            value={role}
+            onChange={(event) => {
+              const next = platformRoles.find((item) => item === event.target.value);
+              if (!next) return;
+              setRole(next);
+              setTab(next === "scorer" ? "matches" : "overview");
+              setFeedback("");
+            }}
+          >
+            {platformRoles.map((item) => (
+              <option key={item} value={item}>
+                {roleLabels[item]}
+              </option>
+            ))}
           </select>
         </label>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="panel-kicker">{workspace.kind} · {roleLabels[role]}</p>
+          <p className="panel-kicker">
+            {workspace.kind} · {roleLabels[role]}
+          </p>
           <h1 className="break-words font-display text-3xl font-bold">{workspace.name}</h1>
         </div>
         <button type="button" className={button} onClick={reset}>
           <RotateCcw className="size-4" aria-hidden="true" /> Reset practice
         </button>
       </div>
-      {feedback && <p role="status" className="text-sm text-muted-foreground">{feedback}</p>}
+      {feedback && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {feedback}
+        </p>
+      )}
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
-        <SectionNavigation label="Training navigation" value={tab} onChange={setTab} items={[...destinations]} layout="rail" groups={[{ label: "Club operations", sections: ["suppliers"] }]} />
+        <SectionNavigation
+          label="Training navigation"
+          value={tab}
+          onChange={setTab}
+          items={[...destinations]}
+          layout="rail"
+          groups={[{ label: "Club operations", sections: ["suppliers"] }]}
+        />
         <div className="min-w-0 space-y-4">
           {tab === "overview" && (
             <>
@@ -248,41 +308,97 @@ function DemoWorkspaceView({
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="action-primary min-h-11" onClick={() => setTab(role === "scorer" ? "matches" : "training")}>Start role exercise</button>
-                  <button type="button" className={button} onClick={() => setTab("teams")}>Explore clubs & teams</button>
+                  <button
+                    type="button"
+                    className="action-primary min-h-11"
+                    onClick={() => setTab(role === "scorer" ? "matches" : "training")}
+                  >
+                    Start role exercise
+                  </button>
+                  <button type="button" className={button} onClick={() => setTab("teams")}>
+                    Explore clubs & teams
+                  </button>
                 </div>
               </section>
               <section className={panel}>
                 <h2 className="font-semibold">Shared training handover</h2>
-                <p className="text-sm">Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}</p>
-                <p className="text-sm">Player: {workspace.replies.player} · {workspace.responses.player}</p>
-                <p className="text-sm">Parent: {workspace.replies.viewer} · {workspace.responses.viewer}</p>
-                <p className="text-sm">Ground: {workspace.steps.includes("booking-review") ? "Confirmed" : workspace.steps.includes("booking") ? "Requested" : "Not requested"}</p>
-                <p className="text-sm">Match fee: {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}</p>
+                <p className="text-sm">
+                  Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}
+                </p>
+                <p className="text-sm">
+                  Player: {workspace.replies.player} · {workspace.responses.player}
+                </p>
+                <p className="text-sm">
+                  Parent: {workspace.replies.viewer} · {workspace.responses.viewer}
+                </p>
+                <p className="text-sm">
+                  Ground:{" "}
+                  {workspace.steps.includes("booking-review")
+                    ? "Confirmed"
+                    : workspace.steps.includes("booking")
+                      ? "Requested"
+                      : "Not requested"}
+                </p>
+                <p className="text-sm">
+                  Match fee: {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}
+                </p>
               </section>
               <section className={panel}>
                 <h2 className="font-semibold">Activity history</h2>
-                <p className="office-meta">{activity.length} practice actions in this organisation</p>
-                {activity.slice(-8).reverse().map((item, index) => (
-                  <div className="office-row flex-wrap" key={index}>
-                    <strong className="text-sm">{roleLabels[item.role]}</strong>
-                    <span className="break-words text-sm">{item.action} {item.target} {item.value}</span>
-                  </div>
-                ))}
+                <p className="office-meta">
+                  {activity.length} practice actions in this organisation
+                </p>
+                {activity
+                  .slice(-8)
+                  .reverse()
+                  .map((item, index) => (
+                    <div className="office-row flex-wrap" key={index}>
+                      <strong className="text-sm">{roleLabels[item.role]}</strong>
+                      <span className="break-words text-sm">
+                        {item.action} {item.target} {item.value}
+                      </span>
+                    </div>
+                  ))}
               </section>
             </>
           )}
-          {tab === "teams" && <TeamsDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />}
-          {tab === "suppliers" && <SuppliersDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />}
-          {tab === "matches" && <MatchesDesk key={workspace.id} workspace={workspace} role={role} dispatch={dispatch} />}
-          {tab === "training" && <TrainingDesk workspace={workspace} role={role} dispatch={dispatch} />}
+          {tab === "teams" && (
+            <TeamsDesk
+              key={workspace.id + role}
+              workspace={workspace}
+              role={role}
+              dispatch={dispatch}
+            />
+          )}
+          {tab === "suppliers" && (
+            <SuppliersDesk
+              key={workspace.id + role}
+              workspace={workspace}
+              role={role}
+              dispatch={dispatch}
+            />
+          )}
+          {tab === "matches" && (
+            <MatchesDesk key={workspace.id} workspace={workspace} role={role} dispatch={dispatch} />
+          )}
+          {tab === "training" && (
+            <TrainingDesk workspace={workspace} role={role} dispatch={dispatch} />
+          )}
         </div>
       </div>
     </main>
   );
 }
 
-function TeamsDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; role: PlatformRole; dispatch: Dispatch }) {
+function TeamsDesk({
+  workspace,
+  role,
+  dispatch,
+}: {
+  workspace: DemoWorkspace;
+  role: PlatformRole;
+  dispatch: Dispatch;
+}) {
   const [teamName, setTeamName] = useState("");
   const [clubName, setClubName] = useState("");
   const [kind, setKind] = useState<string>("club");
@@ -291,66 +407,169 @@ function TeamsDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; ro
       <section className={panel}>
         <h2 className="font-display text-xl font-bold">Teams</h2>
         <div className="grid gap-2 sm:grid-cols-2">
-          {workspace.teams.map((team) => <div key={team.id} className="rounded-lg border border-border p-3 text-sm font-semibold break-words">{team.name}</div>)}
+          {workspace.teams.map((team) => (
+            <div
+              key={team.id}
+              className="rounded-lg border border-border p-3 text-sm font-semibold break-words"
+            >
+              {team.name}
+            </div>
+          ))}
         </div>
         {can(role, "team.manage") && (
-          <form className="space-y-2" onSubmit={(event) => {
-            event.preventDefault();
-            if (dispatch("team", "", teamName)) setTeamName("");
-          }}>
-            <label className="block"><span className="office-label">New practice team</span><input className="scorer-input" value={teamName} maxLength={80} onChange={(event) => setTeamName(event.target.value)} required /></label>
-            <button type="submit" className="action-primary min-h-11">Add team</button>
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (dispatch("team", "", teamName)) setTeamName("");
+            }}
+          >
+            <label className="block">
+              <span className="office-label">New practice team</span>
+              <input
+                className="scorer-input"
+                value={teamName}
+                maxLength={80}
+                onChange={(event) => setTeamName(event.target.value)}
+                required
+              />
+            </label>
+            <button type="submit" className="action-primary min-h-11">
+              Add team
+            </button>
           </form>
         )}
       </section>
       {can(role, "organisation.manage") && (
-        <form className={panel} onSubmit={(event) => {
-          event.preventDefault();
-          if (dispatch("workspace", "", clubName, kind)) setClubName("");
-        }}>
+        <form
+          className={panel}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (dispatch("workspace", "", clubName, kind)) setClubName("");
+          }}
+        >
           <h2 className="font-semibold">Add a practice organisation</h2>
-          <p className="office-meta">Creates another isolated scenario with seeded teams, suppliers and exercises.</p>
-          <label className="block"><span className="office-label">Organisation name</span><input className="scorer-input" value={clubName} maxLength={80} onChange={(event) => setClubName(event.target.value)} required /></label>
-          <label className="block"><span className="office-label">Organisation type</span><select className="scorer-input" value={kind} onChange={(event) => setKind(event.target.value)}>{demoKinds.map((item) => <option key={item}>{item}</option>)}</select></label>
-          <button type="submit" className="action-primary min-h-11">Add organisation</button>
+          <p className="office-meta">
+            Creates another isolated scenario with seeded teams, suppliers and exercises.
+          </p>
+          <label className="block">
+            <span className="office-label">Organisation name</span>
+            <input
+              className="scorer-input"
+              value={clubName}
+              maxLength={80}
+              onChange={(event) => setClubName(event.target.value)}
+              required
+            />
+          </label>
+          <label className="block">
+            <span className="office-label">Organisation type</span>
+            <select
+              className="scorer-input"
+              value={kind}
+              onChange={(event) => setKind(event.target.value)}
+            >
+              {demoKinds.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="action-primary min-h-11">
+            Add organisation
+          </button>
         </form>
       )}
     </>
   );
 }
 
-function SuppliersDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; role: PlatformRole; dispatch: Dispatch }) {
+function SuppliersDesk({
+  workspace,
+  role,
+  dispatch,
+}: {
+  workspace: DemoWorkspace;
+  role: PlatformRole;
+  dispatch: Dispatch;
+}) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState<string>("Equipment");
   const [filter, setFilter] = useState("");
   return (
     <section className={panel}>
       <h2 className="font-display text-xl font-bold">Practice supplier directory</h2>
-      <label className="block"><span className="office-label">Category</span><select className="scorer-input" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All suppliers</option>{supplierCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
+      <label className="block">
+        <span className="office-label">Category</span>
+        <select
+          className="scorer-input"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        >
+          <option value="">All suppliers</option>
+          {supplierCategories.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+      </label>
       <div className="grid gap-2 sm:grid-cols-2">
-        {workspace.suppliers.filter((item) => !filter || item.category === filter).map((item) => (
-          <div key={item.id} className="rounded-lg border border-border p-3">
-            <p className="office-label">{item.category}</p>
-            <p className="break-words font-semibold">{item.name}</p>
-          </div>
-        ))}
+        {workspace.suppliers
+          .filter((item) => !filter || item.category === filter)
+          .map((item) => (
+            <div key={item.id} className="rounded-lg border border-border p-3">
+              <p className="office-label">{item.category}</p>
+              <p className="break-words font-semibold">{item.name}</p>
+            </div>
+          ))}
       </div>
       {can(role, "store.manage") && (
-        <form className="space-y-2" onSubmit={(event) => {
-          event.preventDefault();
-          if (dispatch("supplier", "", name, category)) setName("");
-        }}>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (dispatch("supplier", "", name, category)) setName("");
+          }}
+        >
           <h3 className="font-semibold">Add supplier</h3>
-          <label className="block"><span className="office-label">Supplier name</span><input className="scorer-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required /></label>
-          <label className="block"><span className="office-label">Supplier type</span><select className="scorer-input" value={category} onChange={(event) => setCategory(event.target.value)}>{supplierCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
-          <button type="submit" className="action-primary min-h-11">Save practice supplier</button>
+          <label className="block">
+            <span className="office-label">Supplier name</span>
+            <input
+              className="scorer-input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              required
+            />
+          </label>
+          <label className="block">
+            <span className="office-label">Supplier type</span>
+            <select
+              className="scorer-input"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              {supplierCategories.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="action-primary min-h-11">
+            Save practice supplier
+          </button>
         </form>
       )}
     </section>
   );
 }
 
-function MatchesDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; role: PlatformRole; dispatch: Dispatch }) {
+function MatchesDesk({
+  workspace,
+  role,
+  dispatch,
+}: {
+  workspace: DemoWorkspace;
+  role: PlatformRole;
+  dispatch: Dispatch;
+}) {
   const [fixtureId, setFixtureId] = useState(workspace.fixtures[0]!.id);
   const [home, setHome] = useState(workspace.teams[0]!.id);
   const [away, setAway] = useState(workspace.teams[1]!.id);
@@ -364,46 +583,148 @@ function MatchesDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; 
     <>
       <section className={panel}>
         <h2 className="font-display text-xl font-bold">Practice matches</h2>
-        <label className="block"><span className="office-label">Fixture</span><select className="scorer-input" value={fixtureId} onChange={(event) => setFixtureId(event.target.value)}>{workspace.fixtures.map((item) => <option key={item.id} value={item.id}>{name(item.home)} v {name(item.away)}</option>)}</select></label>
+        <label className="block">
+          <span className="office-label">Fixture</span>
+          <select
+            className="scorer-input"
+            value={fixtureId}
+            onChange={(event) => setFixtureId(event.target.value)}
+          >
+            {workspace.fixtures.map((item) => (
+              <option key={item.id} value={item.id}>
+                {name(item.home)} v {name(item.away)}
+              </option>
+            ))}
+          </select>
+        </label>
         {can(role, "fixtures.manage") && (
-          <form className="space-y-2" onSubmit={(event) => {
-            event.preventDefault();
-            dispatch("fixture", home, "", away);
-          }}>
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              dispatch("fixture", home, "", away);
+            }}
+          >
             <h3 className="font-semibold">Create fixture</h3>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block"><span className="office-label">Home team</span><select className="scorer-input" value={home} onChange={(event) => setHome(event.target.value)}>{workspace.teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
-              <label className="block"><span className="office-label">Away team</span><select className="scorer-input" value={away} onChange={(event) => setAway(event.target.value)}>{workspace.teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
+              <label className="block">
+                <span className="office-label">Home team</span>
+                <select
+                  className="scorer-input"
+                  value={home}
+                  onChange={(event) => setHome(event.target.value)}
+                >
+                  {workspace.teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="office-label">Away team</span>
+                <select
+                  className="scorer-input"
+                  value={away}
+                  onChange={(event) => setAway(event.target.value)}
+                >
+                  {workspace.teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <button type="submit" disabled={home === away} className="action-primary min-h-11">Add fixture</button>
+            <button type="submit" disabled={home === away} className="action-primary min-h-11">
+              Add fixture
+            </button>
           </form>
         )}
       </section>
       {fixture && !match && (
         <section className={panel}>
           <h2 className="font-semibold">Two-over scoring exercise</h2>
-          <p className="office-meta">Real scoring engine, six fictional players per side, no external score publication.</p>
-          {scorer ? <button type="button" className="action-primary min-h-11" onClick={() => dispatch("start", fixture.id)}>Start practice match</button> : <p className="office-meta">Switch to scorer to start this exercise.</p>}
+          <p className="office-meta">
+            Real scoring engine, six fictional players per side, no external score publication.
+          </p>
+          {scorer ? (
+            <button
+              type="button"
+              className="action-primary min-h-11"
+              onClick={() => dispatch("start", fixture.id)}
+            >
+              Start practice match
+            </button>
+          ) : (
+            <p className="office-meta">Switch to scorer to start this exercise.</p>
+          )}
         </section>
       )}
       {match && innings && summary && fixture && (
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <section className={panel}>
             <p className="panel-kicker">Practice innings {innings.number}</p>
-            <h2 className="break-words font-semibold">{findTeam(match, innings.battingTeamId).name}</h2>
-            <p className="font-display text-5xl font-bold tabular-nums">{summary.runs}/{summary.wickets}</p>
-            <p className="text-sm text-muted-foreground">{summary.overs} overs · {match.status}</p>
-            <div className="flex flex-wrap gap-2">{innings.deliveries.slice(-12).map((delivery) => <span key={delivery.id} className="rounded-lg border border-border px-3 py-2 text-sm font-bold">{deliveryLabel(delivery)}</span>)}</div>
+            <h2 className="break-words font-semibold">
+              {findTeam(match, innings.battingTeamId).name}
+            </h2>
+            <p className="font-display text-5xl font-bold tabular-nums">
+              {summary.runs}/{summary.wickets}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {summary.overs} overs · {match.status}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {innings.deliveries.slice(-12).map((delivery) => (
+                <span
+                  key={delivery.id}
+                  className="rounded-lg border border-border px-3 py-2 text-sm font-bold"
+                >
+                  {deliveryLabel(delivery)}
+                </span>
+              ))}
+            </div>
             {scorer && (
               <>
-                {match.status === "live" && <div className="grid grid-cols-3 gap-2">{["0", "1", "2", "3", "4", "6", "wide", "no-ball", "wicket"].map((ball) => <button key={ball} type="button" className={button} onClick={() => dispatch("ball", fixture.id, ball)}>{ball}</button>)}</div>}
+                {match.status === "live" && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {["0", "1", "2", "3", "4", "6", "wide", "no-ball", "wicket"].map((ball) => (
+                      <button
+                        key={ball}
+                        type="button"
+                        className={button}
+                        onClick={() => dispatch("ball", fixture.id, ball)}
+                      >
+                        {ball}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className={button} disabled={!innings.deliveries.length} onClick={() => dispatch("undo", fixture.id)}>Undo delivery</button>
-                  {match.status === "innings-break" && <button type="button" className="action-primary min-h-11" onClick={() => dispatch("next", fixture.id)}>Continue innings / result</button>}
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={!innings.deliveries.length}
+                    onClick={() => dispatch("undo", fixture.id)}
+                  >
+                    Undo delivery
+                  </button>
+                  {match.status === "innings-break" && (
+                    <button
+                      type="button"
+                      className="action-primary min-h-11"
+                      onClick={() => dispatch("next", fixture.id)}
+                    >
+                      Continue innings / result
+                    </button>
+                  )}
                 </div>
               </>
             )}
-            <p className="office-meta">Rules-based briefing: {summary.runs} runs from {summary.legalBalls} legal balls; {summary.runRate.toFixed(2)} runs per over. This is calculated, not an AI call.</p>
+            <p className="office-meta">
+              Rules-based briefing: {summary.runs} runs from {summary.legalBalls} legal balls;{" "}
+              {summary.runRate.toFixed(2)} runs per over. This is calculated, not an AI call.
+            </p>
           </section>
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
@@ -412,47 +733,116 @@ function MatchesDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; 
   );
 }
 
-function TrainingDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace; role: PlatformRole; dispatch: Dispatch }) {
+function TrainingDesk({
+  workspace,
+  role,
+  dispatch,
+}: {
+  workspace: DemoWorkspace;
+  role: PlatformRole;
+  dispatch: Dispatch;
+}) {
   const steps = demoSteps.filter((step) => demoStepAllowed(role, step));
   const member = role === "player" || role === "viewer" ? role : null;
   return (
     <>
       <section className={panel}>
         <h2 className="font-display text-xl font-bold">{roleLabels[role]} exercises</h2>
-        <p className="office-meta">Complete each exercise and switch roles to see the shared practice state. These are simulated club operations, not connected providers.</p>
+        <p className="office-meta">
+          Complete each exercise and switch roles to see the shared practice state. These are
+          simulated club operations, not connected providers.
+        </p>
         {member && (
           <div className="space-y-3 rounded-lg border border-border p-3">
-            <h3 className="font-semibold">{member === "player" ? "Your sample player" : "Your linked sample child"}</h3>
+            <h3 className="font-semibold">
+              {member === "player" ? "Your sample player" : "Your linked sample child"}
+            </h3>
             <p className="text-sm">Availability: {workspace.replies[member]}</p>
-            <div className="flex flex-wrap gap-2">{["available", "maybe", "unavailable"].map((reply) => <button type="button" key={reply} className={button} aria-pressed={workspace.replies[member] === reply} onClick={() => dispatch("reply", "", reply)}>{reply}</button>)}</div>
-            <p className="text-sm">Team sheet: {workspace.steps.includes("selection") ? "Published" : "Not published"} · {workspace.responses[member]}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="action-primary min-h-11" disabled={!workspace.steps.includes("selection") || workspace.responses[member] === "accepted"} onClick={() => dispatch("accept")}>Accept selection</button>
-              <button type="button" className={button} disabled={!workspace.steps.includes("selection") || workspace.responses[member] === "declined"} onClick={() => dispatch("decline")}>Decline selection</button>
-              <button type="button" className={button} disabled={workspace.responses[member] !== "accepted"} onClick={() => dispatch("withdraw")}>Withdraw acceptance</button>
+              {["available", "maybe", "unavailable"].map((reply) => (
+                <button
+                  type="button"
+                  key={reply}
+                  className={button}
+                  aria-pressed={workspace.replies[member] === reply}
+                  onClick={() => dispatch("reply", "", reply)}
+                >
+                  {reply}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm">
+              Team sheet: {workspace.steps.includes("selection") ? "Published" : "Not published"} ·{" "}
+              {workspace.responses[member]}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="action-primary min-h-11"
+                disabled={
+                  !workspace.steps.includes("selection") ||
+                  workspace.responses[member] === "accepted"
+                }
+                onClick={() => dispatch("accept")}
+              >
+                Accept selection
+              </button>
+              <button
+                type="button"
+                className={button}
+                disabled={
+                  !workspace.steps.includes("selection") ||
+                  workspace.responses[member] === "declined"
+                }
+                onClick={() => dispatch("decline")}
+              >
+                Decline selection
+              </button>
+              <button
+                type="button"
+                className={button}
+                disabled={workspace.responses[member] !== "accepted"}
+                onClick={() => dispatch("withdraw")}
+              >
+                Withdraw acceptance
+              </button>
             </div>
           </div>
         )}
-        {role === "scorer" && <p className="text-sm">Open Matches to practise the real scoring engine and undo.</p>}
+        {role === "scorer" && (
+          <p className="text-sm">Open Matches to practise the real scoring engine and undo.</p>
+        )}
       </section>
       <div className="grid gap-3 xl:grid-cols-2">
         {steps.map((step) => {
           const done = workspace.steps.includes(step.id);
-          const blocked = Boolean(step.prerequisite && !workspace.steps.includes(step.prerequisite));
+          const blocked = Boolean(
+            step.prerequisite && !workspace.steps.includes(step.prerequisite),
+          );
           return (
             <section key={step.id} className={panel}>
               <h3 className="font-semibold">{step.title}</h3>
               <p className="office-meta">{step.description}</p>
               <p className="text-sm font-semibold">{done ? step.after : step.before}</p>
               {blocked && <p className="office-meta">Complete the prerequisite exercise first.</p>}
-              <button type="button" className={button} disabled={done || blocked} onClick={() => dispatch("step", step.id)}>{done ? "Completed" : step.action}</button>
+              <button
+                type="button"
+                className={button}
+                disabled={done || blocked}
+                onClick={() => dispatch("step", step.id)}
+              >
+                {done ? "Completed" : step.action}
+              </button>
             </section>
           );
         })}
       </div>
       <section className={panel}>
         <h3 className="font-semibold">Provider training boundaries</h3>
-        <p className="office-meta">No actual payments, email, messaging, camera transport, AI model runs or MCP tools are connected here. Practice receipts and reviews are local simulations.</p>
+        <p className="office-meta">
+          No actual payments, email, messaging, camera transport, AI model runs or MCP tools are
+          connected here. Practice receipts and reviews are local simulations.
+        </p>
       </section>
     </>
   );

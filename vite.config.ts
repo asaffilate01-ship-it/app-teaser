@@ -77,7 +77,9 @@ export default defineConfig({
                         key.startsWith("workbox-precache"),
                       );
                       const installed = name
-                        ? await (await caches.open(name)).match(new URL(request.url).pathname, { ignoreSearch: true })
+                        ? await (
+                            await caches.open(name)
+                          ).match(new URL(request.url).pathname, { ignoreSearch: true })
                         : undefined;
                       return (
                         installed ??
