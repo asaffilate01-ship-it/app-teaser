@@ -39,7 +39,7 @@ export function MyMatchdayPanel({
   onNavigate,
   writesDisabled,
 }: OfficeProps & {
-  onNavigate: (destination: Destination) => void;
+  onNavigate: (destination: Destination, eventId?: string) => void;
   writesDisabled: boolean;
 }) {
   const [playerFilter, setPlayerFilter] = useState("");
@@ -334,6 +334,16 @@ export function MyMatchdayPanel({
               >
                 View event & update availability
               </button>
+              {event.selection_published_at &&
+                (event.kind === "match" || event.kind === "tournament") && (
+                  <button
+                    type="button"
+                    className="app-chip-button min-h-11"
+                    onClick={() => onNavigate("selection", event.id)}
+                  >
+                    View published team sheet
+                  </button>
+                )}
               <button
                 type="button"
                 className="app-chip-button"

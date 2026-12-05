@@ -67,6 +67,7 @@ test("draft selections stay private and a published selection is not treated as 
     selections: [selection],
   });
   assert.equal(rows[0]?.kind, "selection-review");
+  assert.equal(rows[0]?.eventId, event.id);
 });
 
 test("pending lifts and overdue equipment are scoped and returned equipment is excluded", () => {

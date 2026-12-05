@@ -3,6 +3,9 @@ import test from "node:test";
 import {
   battingOrderIssues,
   confirmedTeamPick,
+  confirmedTeamSheetPublication,
+  sameReviewedTeamSheet,
+  teamSheetPublicationIssues,
   freeBattingPositions,
   orderTeamSheet,
   teamPickSlotFields,
@@ -72,4 +75,60 @@ test("position options exclude occupied places and published order sorts unassig
   const third = { ...player, player_id: "c", batting_order: null };
   assert.deepEqual(freeBattingPositions([player, second], "a", 4), [2, 3, 4]);
   assert.deepEqual(orderTeamSheet([third, player, second]), [second, player, third]);
+});
+
+test("publication review rejects changed or incomplete lineups and duplicate records", () => {
+  const other = { ...player, id: "pick-b", player_id: "b", batting_order: 3, captain: false };
+  assert.equal(sameReviewedTeamSheet([player, other], [other, player]), true);
+  assert.equal(sameReviewedTeamSheet([player, other], [player]), false);
+  assert.equal(sameReviewedTeamSheet([player, other], [player, player]), false);
+  assert.equal(sameReviewedTeamSheet([player], [{ ...player, captain: false }]), false);
+  assert.equal(sameReviewedTeamSheet([player], [{ ...player, organisation_id: "other" }]), false);
+});
+
+test("publication requires structurally valid picks without inventing a full playing side", () => {
+  assert.deepEqual(teamSheetPublicationIssues([player], ["a"], 11), []);
+  assert.ok(teamSheetPublicationIssues([player], [], 11).length);
+  assert.ok(teamSheetPublicationIssues([player, { ...player, id: "duplicate" }], ["a"], 11).length);
+  assert.ok(teamSheetPublicationIssues([{ ...player, slot: "reserve" }], ["a"], 11).length);
+  const crowded = Array.from({ length: 5 }, (_, index) => ({
+    ...player,
+    id: String(index),
+    player_id: String(index),
+    captain: false,
+    batting_order: null,
+  }));
+  assert.ok(
+    teamSheetPublicationIssues(
+      crowded,
+      crowded.map((pick) => pick.player_id),
+      4,
+    ).length,
+  );
+});
+
+test("publication receipt must match event, club, active status and exact timestamp", () => {
+  const event = {
+    id: "match",
+    organisation_id: "club",
+    cancelled_at: null,
+    selection_published_at: "2026-12-05T08:00:00+00:00",
+  };
+  const expected = "2026-12-05T08:00:00.000Z";
+  assert.equal(confirmedTeamSheetPublication(event, event, expected), true);
+  assert.equal(confirmedTeamSheetPublication(null, event, expected), false);
+  assert.equal(confirmedTeamSheetPublication({ ...event, id: "other" }, event, expected), false);
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, organisation_id: "other" }, event, expected),
+    false,
+  );
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, cancelled_at: expected }, event, expected),
+    false,
+  );
+  assert.equal(confirmedTeamSheetPublication(event, event, null), false);
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, selection_published_at: null }, event, null),
+    true,
+  );
 });

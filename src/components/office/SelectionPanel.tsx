@@ -2,9 +2,10 @@ import { useRef, useState } from "react";
 import { can } from "@/lib/platform";
 import { selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
 import { office } from "@/lib/club-office-cloud";
+import { changeTeamSheetPublication } from "@/lib/club-event-cloud";
 import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
-import { battingOrderIssues, freeBattingPositions, orderTeamSheet } from "@/lib/team-sheet";
+import { freeBattingPositions, orderTeamSheet, teamSheetPublicationIssues } from "@/lib/team-sheet";
 import {
   Empty,
   OfficeCard,
@@ -38,21 +39,57 @@ export function SelectionPanel(
   const [responseFilter, setResponseFilter] = useState("all");
   const [sideSize, setSideSize] = useState(11);
   const [publishing, setPublishing] = useState(false);
+  const [memberEventId, setMemberEventId] = useState(props.initialEventId ?? "");
   const publishLock = useRef(false);
   const event = eventId ? events.find((item) => item.id === eventId) : events[0];
 
   if (!manager) {
     const published = events.filter((item) => item.selection_published_at);
-    return published.length === 0 ? (
-      <Empty>Team sheets appear here once the coach or team manager publishes them.</Empty>
-    ) : (
+    const visible = memberEventId
+      ? published.filter((item) => item.id === memberEventId)
+      : published;
+    return (
       <div className="space-y-4">
-        {published.map((item) => {
+        <OfficeCard
+          title="Published team sheets"
+          description="Review your club's published lineups. Availability and selection are separate; a place in the lineup is not an attendance confirmation."
+        >
+          <OfficeField label="Fixture">
+            <select
+              className="scorer-input"
+              value={memberEventId}
+              onChange={(item) => setMemberEventId(item.target.value)}
+            >
+              <option value="">All published fixtures</option>
+              {published.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} · {when(item.starts_at)}
+                </option>
+              ))}
+              {memberEventId && !published.some((item) => item.id === memberEventId) && (
+                <option value={memberEventId}>Selected fixture is no longer published</option>
+              )}
+            </select>
+          </OfficeField>
+          {writesDisabled && (
+            <p role="status" className="office-meta mt-3">
+              Records are refreshing or may be stale. Verify current details before travelling.
+            </p>
+          )}
+        </OfficeCard>
+        {visible.length === 0 && <Empty>No published team sheet is available for this view.</Empty>}
+        {visible.map((item) => {
           const picks = data.selections.filter(
             (row) => row.organisation_id === organisationId && row.event_id === item.id,
           );
           return (
-            <OfficeCard key={item.id} title={item.title} description={when(item.starts_at)}>
+            <OfficeCard
+              key={item.id}
+              title={item.title}
+              description={[when(item.starts_at), item.location].filter(Boolean).join(" · ")}
+              action={<Pill>Published</Pill>}
+            >
+              <p className="office-meta mb-3">Published {when(item.selection_published_at)}</p>
               <TeamSheet picks={picks} club={club} myPlayerIds={data.myPlayerIds} />
             </OfficeCard>
           );
@@ -127,9 +164,8 @@ export function SelectionPanel(
     ["Return lift confirmed", readiness.inbound],
   ] as const;
   const outsideSquad = picks.filter((pick) => !squad.includes(pick.player_id));
-  const orderIssues = battingOrderIssues(picks, sideSize);
-  const canPublish =
-    squad.length > 0 && picks.some((pick) => pick.slot === "playing") && !orderIssues.length;
+  const publicationIssues = teamSheetPublicationIssues(picks, squad, sideSize);
+  const canPublish = publicationIssues.length === 0;
   const editsDisabled = writesDisabled || publishing || Boolean(event.selection_published_at);
   const keyFor = (playerId: string) => ({
     organisation_id: organisationId,
@@ -153,8 +189,11 @@ export function SelectionPanel(
     try {
       await act(
         () =>
-          office.updateEvent(event.id, {
-            selection_published_at: event.selection_published_at ? null : new Date().toISOString(),
+          changeTeamSheetPublication({ userId: data.userId, organisationId }, event, {
+            picks,
+            availability: data.availability,
+            eligiblePlayerIds: squad,
+            sideSize,
           }),
         event.selection_published_at ? "Team sheet hidden" : "Team sheet published to members",
       );
@@ -257,19 +296,28 @@ export function SelectionPanel(
             </div>
           )}
         </section>
-        {event.selection_published_at && (
+        {event.selection_published_at ? (
+          <section className="mb-4 rounded-xl border border-border p-3">
+            <h3 className="font-semibold">Published lineup</h3>
+            <p className="office-meta mb-3">
+              Published {when(event.selection_published_at)}. Unpublish before changing the lineup.
+            </p>
+            <TeamSheet picks={picks} club={club} myPlayerIds={data.myPlayerIds} />
+          </section>
+        ) : (
           <p className="office-meta mb-3">
-            Unpublish the team sheet before changing selections, roles or the batting order.
+            Review the playing side and warnings before publishing. The lineup and selected players'
+            availability are checked again before the publication request.
           </p>
         )}
-        {orderIssues.length > 0 && (
+        {publicationIssues.length > 0 && !event.selection_published_at && (
           <div role="alert" className="mb-3 space-y-1">
-            {orderIssues.map((issue) => (
+            {publicationIssues.map((issue) => (
               <p key={issue} className="text-sm text-amber-200">
                 {issue}
               </p>
             ))}
-            <p className="office-meta">Correct the batting order before publishing.</p>
+            <p className="office-meta">Correct these issues before publishing.</p>
           </div>
         )}
         {outsideSquad.length > 0 && (
@@ -473,26 +521,40 @@ function TeamSheet({
   myPlayerIds: string[];
 }) {
   return (
-    <div className="space-y-3">
+    <div className="grid gap-3">
+      {picks.length === 0 && <Empty>No verified lineup rows were loaded.</Empty>}
       {slots.map(([slot, label]) => {
         const rows = orderTeamSheet(picks.filter((pick) => pick.slot === slot));
         if (!rows.length) return null;
         return (
           <div key={slot}>
-            <span className="office-label">{label}</span>
-            <div className="flex flex-wrap gap-1.5">
+            <p className="office-label mb-2">
+              {label} · {rows.length}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
               {rows.map((pick) => (
-                <Pill
+                <div
                   key={pick.id}
-                  tone={myPlayerIds.includes(pick.player_id) ? "good" : undefined}
+                  className="flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/20 p-2"
                 >
-                  {slot === "playing" && pick.batting_order !== null
-                    ? `${pick.batting_order}. `
-                    : ""}
-                  {nameOfPlayer(club, pick.player_id)}
-                  {pick.captain ? " (c)" : ""}
-                  {pick.wicketkeeper ? " †" : ""}
-                </Pill>
+                  {slot === "playing" && (
+                    <span className="w-7 shrink-0 text-center text-sm font-bold tabular-nums">
+                      {pick.batting_order ?? "—"}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-semibold">
+                      {nameOfPlayer(club, pick.player_id)}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {pick.captain && <Pill>Captain</Pill>}
+                      {pick.wicketkeeper && <Pill>Wicketkeeper</Pill>}
+                      {myPlayerIds.includes(pick.player_id) && (
+                        <Pill tone="good">Linked player</Pill>
+                      )}
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
