@@ -26,6 +26,7 @@ test("client navigation into the scorer or workspace requests the offline bundle
   assert.equal(appServiceWorkerAction(true, "/live"), "none");
   assert.equal(appServiceWorkerAction(true, "/app"), "register");
   assert.equal(appServiceWorkerAction(true, "/platform"), "register");
+  assert.equal(appServiceWorkerAction(true, "/demo"), "register");
   assert.equal(appServiceWorkerAction(true, "/app/match"), "register");
   assert.equal(appServiceWorkerAction(true, "/application"), "none");
   assert.equal(appServiceWorkerAction(false, "/app"), "unregister");

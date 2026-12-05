@@ -727,6 +727,9 @@ function Dashboard({
                 <Link to="/" className="app-chip-button">
                   CricLume website
                 </Link>
+                <Link to="/demo" className="app-chip-button">
+                  Demo &amp; training
+                </Link>
                 <Link to="/privacy" className="app-chip-button">
                   Privacy
                 </Link>

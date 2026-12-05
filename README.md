@@ -63,6 +63,14 @@ cp .env.example .env.local
 bun run dev
 ```
 
+## Demo and training
+
+Open `/demo` and enter the public practice code `CRICLUME`. The isolated browser-tab
+workspace contains five fictional organisations, all ten platform role personas,
+practice club/team/fixture/supplier creation, scored matches and guided role handovers.
+No production account or cloud database is used. See `docs/DEMO_TRAINING.md` for
+coverage and the remaining production-parity gaps.
+
 ## Quality checks
 
 ```sh
