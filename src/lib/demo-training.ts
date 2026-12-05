@@ -8,7 +8,15 @@ import {
   undoLastDelivery,
   type CricketMatch,
 } from "./cricket.ts";
-import { can, platformRoles, type Permission, type PlatformRole } from "./platform.ts";
+import { can, type Permission, type PlatformRole } from "./platform.ts";
+import {
+  applyDemoCommerce,
+  demoRoles,
+  seedDemoCommerce,
+  supplierOffers,
+  type DemoCommerce,
+  type DemoRole,
+} from "./demo-commerce.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
@@ -189,6 +197,7 @@ export type DemoWorkspace = {
   kind: DemoKind;
   teams: DemoTeam[];
   suppliers: DemoSupplier[];
+  commerce: DemoCommerce;
   fixtures: DemoFixture[];
   matches: Record<string, CricketMatch>;
   steps: string[];
@@ -198,7 +207,8 @@ export type DemoWorkspace = {
 
 export type DemoCommand = {
   workspaceId: string;
-  role: PlatformRole;
+  role: DemoRole;
+  supplierId?: string;
   action: string;
   target: string;
   value: string;
@@ -207,6 +217,13 @@ export type DemoCommand = {
 export type DemoState = { workspaces: DemoWorkspace[]; journal: DemoCommand[] };
 
 function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace {
+  const suppliers = supplierCategories.flatMap((category, index) =>
+    ["North", "South"].map((region, number) => ({
+      id: "supplier-" + (index * 2 + number + 1),
+      name: "Demo " + region + " " + category + " Partner",
+      category,
+    })),
+  );
   return {
     id,
     name,
@@ -215,13 +232,8 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       id: "team-" + (index + 1),
       name: name + " " + label,
     })),
-    suppliers: supplierCategories.flatMap((category, index) =>
-      ["North", "South"].map((region, number) => ({
-        id: "supplier-" + (index * 2 + number + 1),
-        name: "Demo " + region + " " + category + " Partner",
-        category,
-      })),
-    ),
+    suppliers,
+    commerce: seedDemoCommerce(suppliers),
     fixtures: [
       { id: "fixture-1", home: "team-1", away: "team-2" },
       { id: "fixture-2", home: "team-2", away: "team-3" },
@@ -317,7 +329,7 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !platformRoles.includes(command.role))
+  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role))
     return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
@@ -328,6 +340,11 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     journal: [...state.journal, command],
   });
   const id = String(state.journal.length + 1);
+  if (command.action.startsWith("commerce:")) {
+    const commerce = applyDemoCommerce(workspace.commerce, workspace.suppliers, command, id);
+    return commerce ? commit({ ...workspace, commerce }) : state;
+  }
+  if (role === "supplier") return state;
   switch (command.action) {
     case "workspace": {
       const kind = demoKinds.find((item) => item === command.other);
@@ -354,9 +371,14 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         workspace.suppliers.some((item) => sameName(item.name, value) && item.category === category)
       )
         return state;
+      const supplier = { id: "supplier-new-" + id, name: value, category };
       return commit({
         ...workspace,
-        suppliers: [...workspace.suppliers, { id: "supplier-new-" + id, name: value, category }],
+        suppliers: [...workspace.suppliers, supplier],
+        commerce: {
+          ...workspace.commerce,
+          offers: [...workspace.commerce.offers, ...supplierOffers(supplier)],
+        },
       });
     }
     case "fixture":
@@ -442,10 +464,14 @@ function parseCommand(value: unknown): DemoCommand | null {
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
   if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160))
     return null;
-  if (!platformRoles.includes(row["role"] as PlatformRole)) return null;
+  if (!demoRoles.includes(row["role"] as DemoRole)) return null;
+  const supplierId = row["supplierId"];
+  if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))
+    return null;
   return {
     workspaceId: row["workspaceId"] as string,
-    role: row["role"] as PlatformRole,
+    role: row["role"] as DemoRole,
+    ...(typeof supplierId === "string" ? { supplierId } : {}),
     action: row["action"] as string,
     target: row["target"] as string,
     value: row["value"] as string,
