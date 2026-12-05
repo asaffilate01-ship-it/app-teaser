@@ -133,16 +133,18 @@ export function MyMatchdayWorkspace({
           </div>
         )}
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {actions.filter(({ tab }) => allows(tab)).map(({ tab, label }) => (
-            <button
-              key={tab}
-              type="button"
-              className="action-secondary min-h-11 w-full justify-center"
-              onClick={() => onNavigate(tab)}
-            >
-              {label}
-            </button>
-          ))}
+          {actions
+            .filter(({ tab }) => allows(tab))
+            .map(({ tab, label }) => (
+              <button
+                key={tab}
+                type="button"
+                className="action-secondary min-h-11 w-full justify-center"
+                onClick={() => onNavigate(tab)}
+              >
+                {label}
+              </button>
+            ))}
         </div>
       </OfficeCard>
       {players.length > 0 && (

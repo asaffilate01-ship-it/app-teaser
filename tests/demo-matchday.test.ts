@@ -7,10 +7,7 @@ import {
   type DemoCommand,
   type DemoState,
 } from "../src/lib/demo-training.ts";
-import {
-  demoSelectionResponse,
-  projectDemoOffice,
-} from "../src/lib/demo-matchday.ts";
+import { demoSelectionResponse, projectDemoOffice } from "../src/lib/demo-matchday.ts";
 
 function act(state: DemoState, input: Partial<DemoCommand>) {
   return applyDemoCommand(state, {
@@ -48,19 +45,21 @@ test("shared match-day projections scope members and keep draft selections priva
     other: "available",
   });
   assert.equal(
-    projectDemoOffice(state.workspaces[0]!, "team_manager", Date.parse(stamp))
-      .data.availability.find((reply) => reply.player_id === player)?.status,
+    projectDemoOffice(
+      state.workspaces[0]!,
+      "team_manager",
+      Date.parse(stamp),
+    ).data.availability.find((reply) => reply.player_id === player)?.status,
     "available",
   );
-  assert.ok(!state.workspaces[1]!.matchday.availability.some((reply) => reply.player_id === player));
+  assert.ok(
+    !state.workspaces[1]!.matchday.availability.some((reply) => reply.player_id === player),
+  );
 });
 
 test("production selection rules protect publication and reset responses on revision", () => {
   let state = createDemoState();
-  assert.equal(
-    act(state, { action: "matchday:order", value: player, other: "2:6" }),
-    state,
-  );
+  assert.equal(act(state, { action: "matchday:order", value: player, other: "2:6" }), state);
   assert.equal(
     act(state, { action: "matchday:slot", value: "team-2-player-1", other: "playing" }),
     state,
@@ -72,10 +71,7 @@ test("production selection rules protect publication and reset responses on revi
   });
   state = act(state, { action: "matchday:publish", value: "6", other: stamp });
   const published = state;
-  assert.equal(
-    act(state, { action: "matchday:slot", value: player, other: "remove" }),
-    published,
-  );
+  assert.equal(act(state, { action: "matchday:slot", value: player, other: "remove" }), published);
   assert.equal(
     projectDemoOffice(state.workspaces[0]!, "player", Date.parse(stamp)).data.selections.length,
     5,
@@ -86,9 +82,15 @@ test("production selection rules protect publication and reset responses on revi
     value: player,
     other: "accepted",
   });
-  assert.equal(demoSelectionResponse(state.workspaces[0]!.matchday, "fixture-1", player), "accepted");
+  assert.equal(
+    demoSelectionResponse(state.workspaces[0]!.matchday, "fixture-1", player),
+    "accepted",
+  );
   state = act(state, { action: "matchday:unpublish" });
-  assert.equal(demoSelectionResponse(state.workspaces[0]!.matchday, "fixture-1", player), "pending");
+  assert.equal(
+    demoSelectionResponse(state.workspaces[0]!.matchday, "fixture-1", player),
+    "pending",
+  );
   assert.deepEqual(
     restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.matchday,
     state.workspaces[0]!.matchday,

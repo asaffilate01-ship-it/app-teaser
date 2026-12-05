@@ -6,10 +6,7 @@ import {
   type SelectionOperations,
 } from "@/components/office/SelectionWorkspace";
 import type { OfficeProps } from "@/components/office/ui";
-import {
-  demoSelectionResponse,
-  projectDemoOffice,
-} from "@/lib/demo-matchday";
+import { demoSelectionResponse, projectDemoOffice } from "@/lib/demo-matchday";
 import { demoFeePlayer } from "@/lib/demo-finance";
 import { can, type PlatformRole } from "@/lib/platform";
 import type { DemoWorkspace } from "@/lib/demo-training";
@@ -85,9 +82,9 @@ export function DemoMatchdayDesk({
         <p className="panel-kicker">Shared production screens</p>
         <h2 className="font-display text-xl font-bold">Practice match-day office</h2>
         <p className="office-meta">
-          These are the actual availability, team selection and My Cricket components. Their
-          writes are connected only to fictional session records. Travel and kit data are not
-          available in this scenario yet.
+          These are the actual availability, team selection and My Cricket components. Their writes
+          are connected only to fictional session records. Travel and kit data are not available in
+          this scenario yet.
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -168,7 +165,9 @@ export function DemoMatchdayDesk({
                 <div key={pick.id} className="space-y-2 rounded-lg border border-border p-3">
                   <p className="text-sm font-semibold">{player?.name ?? "Practice player"}</p>
                   <p className="office-meta">{event?.title}</p>
-                  <p className="text-sm">{pick.slot} / {response}</p>
+                  <p className="text-sm">
+                    {pick.slot} / {response}
+                  </p>
                   {!manager && (
                     <div className="flex flex-wrap gap-2">
                       {(["accepted", "declined", "withdrawn"] as const).map((status) => (
@@ -184,7 +183,11 @@ export function DemoMatchdayDesk({
                             dispatch("matchday:response", pick.event_id, pick.player_id, status)
                           }
                         >
-                          {status === "accepted" ? "Accept" : status === "declined" ? "Decline" : "Withdraw"}
+                          {status === "accepted"
+                            ? "Accept"
+                            : status === "declined"
+                              ? "Decline"
+                              : "Withdraw"}
                         </button>
                       ))}
                     </div>

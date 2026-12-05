@@ -1,4 +1,9 @@
-import type { AvailabilityRow, ClubEvent, ClubOfficeData, SelectionRow } from "./club-office-cloud.ts";
+import type {
+  AvailabilityRow,
+  ClubEvent,
+  ClubOfficeData,
+  SelectionRow,
+} from "./club-office-cloud.ts";
 import type { PlatformDashboardData } from "./platform-cloud.ts";
 import { can, type PlatformRole } from "./platform.ts";
 import {
@@ -125,10 +130,7 @@ export function applyDemoMatchday(
     };
     return {
       ...data,
-      availability: [
-        ...data.availability.filter((item) => item.id !== previous?.id),
-        reply,
-      ],
+      availability: [...data.availability.filter((item) => item.id !== previous?.id), reply],
     };
   }
   if (action === "matchday:response") {
@@ -186,7 +188,8 @@ export function applyDemoMatchday(
     if (rest.length || !sideText || !/^\d{1,2}$/.test(sideText)) return null;
     const position = positionText === "none" ? null : Number(positionText);
     const sideSize = Number(sideText);
-    if (!validBattingPosition(position, sideSize) || previous.batting_order === position) return null;
+    if (!validBattingPosition(position, sideSize) || previous.batting_order === position)
+      return null;
     if (
       position !== null &&
       (previous.slot !== "playing" ||
@@ -207,9 +210,7 @@ export function applyDemoMatchday(
     return {
       ...data,
       picks: data.picks.map((pick) =>
-        pick.event_id === target
-          ? { ...pick, [other]: pick.id === previous.id && next }
-          : pick,
+        pick.event_id === target ? { ...pick, [other]: pick.id === previous.id && next } : pick,
       ),
     };
   }

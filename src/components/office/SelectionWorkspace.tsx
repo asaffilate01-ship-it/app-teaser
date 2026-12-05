@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
 import { can } from "@/lib/platform";
-import { eventSquad, selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
+import {
+  eventSquad,
+  selectionWarnings,
+  type Availability,
+  type SelectionLike,
+} from "@/lib/club-office";
 import type { office } from "@/lib/club-office-cloud";
 import type { changeTeamSheetPublication } from "@/lib/club-event-cloud";
 import { verifiedClubAvailability } from "@/lib/availability-planner";

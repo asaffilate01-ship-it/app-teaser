@@ -936,8 +936,8 @@ function TrainingDesk({
       <section className={panel}>
         <h2 className="font-display text-xl font-bold">{roleLabels[role]} exercises</h2>
         <p className="office-meta">
-          Use the connected practice workspaces for actual record changes. The remaining cards
-          below are limited walkthroughs, not full production workflows.
+          Use the connected practice workspaces for actual record changes. The remaining cards below
+          are limited walkthroughs, not full production workflows.
         </p>
         <div className="flex flex-wrap gap-2">
           {demoMatchdayEnabled(role) && (
