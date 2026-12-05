@@ -35,6 +35,8 @@ import {
 import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
 import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.ts";
 import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./demo-bookings.ts";
+import { applyDemoCoaching, seedDemoCoaching, type DemoCoaching } from "./demo-coaching.ts";
+import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -48,7 +50,7 @@ export type { DemoFixture } from "./demo-fixtures.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
-export const demoCommandLimit = 500;
+export const demoCommandLimit = 1000;
 export const demoKinds = ["club", "multi-team club", "league", "school", "academy"] as const;
 export const supplierCategories = [
   "Equipment",
@@ -233,6 +235,8 @@ export type DemoWorkspace = {
   fixtures: DemoFixture[];
   grounds: DemoGround[];
   groundBookings: DemoGroundBookings;
+  coaching: DemoCoaching;
+  consents: DemoConsent[];
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -294,6 +298,8 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     store: seedDemoStore(id),
     travel: seedDemoTravel(id),
     groundBookings: seedDemoBookings(),
+    coaching: seedDemoCoaching(),
+    consents: [],
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -428,6 +434,14 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("booking:")) {
     const workspaces = applyDemoBooking(state, command, id);
     return workspaces ? { workspaces, journal: [...state.journal, command] } : state;
+  }
+  if (command.action.startsWith("coaching:")) {
+    const coaching = applyDemoCoaching(workspace, command, id);
+    return coaching ? commit({ ...workspace, coaching }) : state;
+  }
+  if (command.action.startsWith("consent:")) {
+    const consents = applyDemoConsent(workspace, command, id);
+    return consents ? commit({ ...workspace, consents }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
@@ -582,19 +596,23 @@ function parseCommand(value: unknown): DemoCommand | null {
     !fields.every((key) => {
       const field = row[key];
       const limit =
-        (row["action"] === "store:add" ||
-          [
-            "travel:plan",
-            "travel:offer",
-            "travel:approve",
-            "booking:request",
-            "booking:directory",
-          ].includes(String(row["action"]))) &&
-        key === "value"
-          ? 1600
-          : row["action"] === "store:return" && key === "value"
-            ? 1000
-            : 160;
+        row["action"] === "coaching:feedback" && key === "value"
+          ? 2000
+          : row["action"] === "coaching:session" && key === "value"
+            ? 1600
+            : (row["action"] === "store:add" ||
+                  [
+                    "travel:plan",
+                    "travel:offer",
+                    "travel:approve",
+                    "booking:request",
+                    "booking:directory",
+                  ].includes(String(row["action"]))) &&
+                key === "value"
+              ? 1600
+              : row["action"] === "store:return" && key === "value"
+                ? 1000
+                : 160;
       return typeof field === "string" && field.length <= limit;
     })
   )
@@ -616,7 +634,7 @@ function parseCommand(value: unknown): DemoCommand | null {
 
 /** Replay bounded local commands rather than trust serialized match state. */
 export function restoreDemo(raw: string | null): DemoState | null {
-  if (!raw || raw.length > 1_000_000) return null;
+  if (!raw || raw.length > 2_000_000) return null;
   try {
     const stored: unknown = JSON.parse(raw);
     if (!Array.isArray(stored) || stored.length > demoCommandLimit) return null;

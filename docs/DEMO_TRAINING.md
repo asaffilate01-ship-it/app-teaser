@@ -192,3 +192,28 @@ resource-specific capacity and opening-hour rules, fixtures-to-reservation recon
 and separately verified payments. For Omniqora, expose only synthetic busy intervals and
 assessment evidence through a permissioned MCP interface, rather than model-generated booking
 or safety decisions. No MCP server or model call is activated in this phase.
+
+## Shared academy, coaching and consent training
+
+Open Academy as a player manager to use the actual academy dashboard, its cohort register,
+aggregate CSV export and links to teams, fixtures, coaching and safeguarding. Coaching &
+sessions uses the same production TrainingWorkspace. The live TrainingHub constructs the
+existing authenticated cloud adapter; practice uses only its local command adapter.
+Plan sessions with the actual drill library, mark eligible players present, late, absent
+or excused, cancel or remove sessions, and use Players for goals, progress, feedback and
+fictional fitness charts. Player and parent personas see only linked-player records.
+The assessment requires a new past/started drill session with all eligible players marked,
+or goal progress, feedback and a result for the same player. Cancellation invalidates
+current session evidence. Unmarked attendance is not absence.
+
+Safeguarding uses the same responsive consent register in production and practice. Each
+fictional decision closes the prior effective record. Junior biometric grants are rejected
+and withdrawal updates academy readiness. Practice decisions never authorise actual media
+capture or AI. The existing production consent RPC is unchanged.
+
+[Pitchero training administration](https://help.pitchero.com/knowledge/training) is a
+benchmark for recurring sessions, availability, notifications and attendance. No live
+invitations or reminders are sent. A future Omniqora tutor should read only synthetic
+scoped evidence and consent readiness, not award credit or make safeguarding decisions.
+Guardian administration, media, notifications and AI-provider parity remain outstanding.
+The local journal limit is increased to 1,000 commands for longer practical training.
