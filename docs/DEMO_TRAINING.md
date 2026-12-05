@@ -20,7 +20,7 @@ and fixtures. New fixtures are playable through the real cricket scoring engine.
 | --- | --- | --- |
 | Owner / league / club | Add organisation, team, player and ground; actual fixture builder, reviewed scores and practice points table | Real tenancy provisioning, membership and full competition rules |
 | Scorer / player | Actual two-over scoring, extras, wickets, undo, innings, scorecard | Full production setup, scoring duties, live sync, camera, offline recovery and result publishing |
-| Team manager / player / guardian | Practice availability, publish, accept, decline, withdraw and role handover | Real roster editing and versioned server-side selection responses |
+| Team manager / player / guardian | Actual availability planner, team selection, My Cricket schedule, local fixture responses | Production acceptance records, complete travel, kit and server-side integration parity |
 | Treasurer / member fees | Scoped local charges, partial receipts, member claims and approval/rejection | Production ledger, real payment verification, reconciliation and Stripe |
 | Safeguarding | Sample consent and media review prerequisites | Real guardian linking, restricted evidence, consent changes and audit |
 | Coach | Practice session and deterministic score briefing | Full academy, annotated video and player-development tools |
@@ -45,6 +45,26 @@ Supplier personas see their own offers and orders. Adding a supplier seeds two o
 as that supplier allows adding and restocking more. A request reserves the quantity and captures
 its price in integer pence. Cancelling or declining before fulfilment releases units. This is a
 single-line order and unit-capacity model, not a real service calendar or invoicing system.
+
+### Shared match-day office
+
+Open Match-day office as a manager to use the actual production AvailabilityPlanner,
+SelectionWorkspace and SquadCoverDesk. Choose a fixture, edit the eligible lineup, assign
+batting positions and playing duties, review warnings, publish or unpublish the team sheet.
+Switch to Player or Member / parent to use the actual My Cricket schedule, submit replies,
+export the fictional calendar and view published selections. Fixture-specific acceptance,
+decline and withdrawal are additional local training actions. A revised lineup requires
+new responses. New practice scoring uses a published home lineup, if present; existing
+scorecards remain unchanged. Dated fixtures use their saved start and ground in the shared planner.
+The two seed fixtures have relative scenario dates; additional undated drafts stay in Matches
+until a dated fixture is created. The legacy guided selection and fee buttons are retired from
+the training UI but their journal entries remain replayable.
+
+The shared screens have required mutation adapters: production uses its existing authenticated
+cloud services, while training uses the scoped local journal only. No mock is installed over
+the real network or service worker. The training projection contains no real club IDs,
+members or credentials. Travel and equipment data are still absent from this shared scenario;
+other unported operations remain walkthroughs.
 
 ### Practice fees and claims
 

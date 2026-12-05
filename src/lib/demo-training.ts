@@ -26,6 +26,12 @@ import {
   type DemoRole,
 } from "./demo-commerce.ts";
 import { applyDemoFinance, seedDemoFinance, type DemoFinance } from "./demo-finance.ts";
+import {
+  applyDemoMatchday,
+  demoSelectedHomePlayers,
+  seedDemoMatchday,
+  type DemoMatchday,
+} from "./demo-matchday.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -218,6 +224,7 @@ export type DemoWorkspace = {
   suppliers: DemoSupplier[];
   commerce: DemoCommerce;
   finance: DemoFinance;
+  matchday: DemoMatchday;
   fixtures: DemoFixture[];
   grounds: DemoGround[];
   matches: Record<string, CricketMatch>;
@@ -257,13 +264,18 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       category,
     })),
   );
+  const teams = ["First XI", "Second XI", "Development XI"].map((label, index) =>
+    seedTeam("team-" + (index + 1), name + " " + label),
+  );
+  const fixtures = [
+    { id: "fixture-1", home: "team-1", away: "team-2" },
+    { id: "fixture-2", home: "team-2", away: "team-3" },
+  ];
   return {
     id,
     name,
     kind,
-    teams: ["First XI", "Second XI", "Development XI"].map((label, index) =>
-      seedTeam("team-" + (index + 1), name + " " + label),
-    ),
+    teams,
     suppliers,
     commerce: seedDemoCommerce(suppliers),
     finance: seedDemoFinance(),
@@ -271,10 +283,8 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       { id: "ground-1", name: "Practice Pavilion" },
       { id: "ground-2", name: "Practice Oval" },
     ],
-    fixtures: [
-      { id: "fixture-1", home: "team-1", away: "team-2" },
-      { id: "fixture-2", home: "team-2", away: "team-3" },
-    ],
+    fixtures,
+    matchday: seedDemoMatchday(id, teams, fixtures),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -325,10 +335,12 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
   const home = workspace.teams.find((team) => team.id === fixture.home);
   const away = workspace.teams.find((team) => team.id === fixture.away);
   if (!home || !away || home.id === away.id) return null;
+  const homePlayers = demoSelectedHomePlayers(workspace, fixture);
+  if (homePlayers.length < 2 || away.players.length < 2) return null;
   return createMatch({
     homeTeamName: home.name,
     awayTeamName: away.name,
-    homePlayers: home.players.map((player) => player.name),
+    homePlayers: homePlayers.map((player) => player.name),
     awayPlayers: away.players.map((player) => player.name),
     battingFirst: "home",
     settings: {
@@ -386,6 +398,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("finance:")) {
     const finance = applyDemoFinance(workspace.finance, workspace.teams, command, id);
     return finance ? commit({ ...workspace, finance }) : state;
+  }
+  if (command.action.startsWith("matchday:")) {
+    const matchday = applyDemoMatchday(workspace, command, id);
+    return matchday ? commit({ ...workspace, matchday }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {

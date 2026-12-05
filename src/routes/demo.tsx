@@ -18,8 +18,10 @@ import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
 import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
 import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
 import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
+import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { FixtureBuilderView, type FixtureBatchInput } from "@/components/league/FixtureBuilderView";
 import { demoFixtureBuilderData, demoFixtureLimit } from "@/lib/demo-fixtures";
+import { demoMatchdayEnabled } from "@/lib/demo-matchday";
 import { canViewDemoFinance } from "@/lib/demo-finance";
 import {
   applyDemoCommand,
@@ -54,6 +56,7 @@ const destinations = [
   ["overview", Gauge, "Dashboard"],
   ["teams", Building2, "Clubs & teams"],
   ["matches", CalendarDays, "Matches"],
+  ["matchday", ClipboardCheck, "Match-day office"],
   ["training", ClipboardCheck, "Training"],
   ["suppliers", Package, "Suppliers"],
   ["fees", CircleDollarSign, "Fees"],
@@ -202,7 +205,9 @@ function DemoWorkspaceView({
   const [feedback, setFeedback] = useState("");
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
-  const activity = demoActivity(state, workspace.id);
+  const activity = demoActivity(state, workspace.id).filter(
+    (item) => (role !== "supplier" && can(role, "audit.review")) || item.role === role,
+  );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
@@ -340,7 +345,11 @@ function DemoWorkspaceView({
             label="Training navigation"
             value={tab}
             onChange={setTab}
-            items={destinations.filter(([id]) => id !== "fees" || canViewDemoFinance(role))}
+            items={destinations.filter(
+              ([id]) =>
+                (id !== "fees" || canViewDemoFinance(role)) &&
+                (id !== "matchday" || demoMatchdayEnabled(role)),
+            )}
             layout="rail"
             groups={[{ label: "Club operations", sections: ["suppliers", "fees"] }]}
           />
@@ -359,7 +368,7 @@ function DemoWorkspaceView({
                         "Players",
                         workspace.teams.reduce((sum, team) => sum + team.players.length, 0),
                       ],
-                      ["Exercises completed", workspace.steps.length],
+                      ["Walkthroughs completed", workspace.steps.length],
                     ].map(([label, value]) => (
                       <div className="office-stat" key={label}>
                         <span className="office-label">{label}</span>
@@ -382,6 +391,11 @@ function DemoWorkspaceView({
                     <button type="button" className={button} onClick={() => setTab("suppliers")}>
                       Supplier and order desk
                     </button>
+                    {demoMatchdayEnabled(role) && (
+                      <button type="button" className={button} onClick={() => setTab("matchday")}>
+                        Open match-day office
+                      </button>
+                    )}
                     {canViewDemoFinance(role) && (
                       <button type="button" className={button} onClick={() => setTab("fees")}>
                         Practice fees &amp; receipts
@@ -392,30 +406,24 @@ function DemoWorkspaceView({
                     </button>
                   </div>
                 </section>
-                <section className={panel}>
-                  <h2 className="font-semibold">Shared training handover</h2>
-                  <p className="text-sm">
-                    Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}
-                  </p>
-                  <p className="text-sm">
-                    Player: {workspace.replies.player} · {workspace.responses.player}
-                  </p>
-                  <p className="text-sm">
-                    Parent: {workspace.replies.viewer} · {workspace.responses.viewer}
-                  </p>
-                  <p className="text-sm">
-                    Ground:{" "}
-                    {workspace.steps.includes("booking-review")
-                      ? "Confirmed"
-                      : workspace.steps.includes("booking")
-                        ? "Requested"
-                        : "Not requested"}
-                  </p>
-                  <p className="text-sm">
-                    Guided fee exercise:{" "}
-                    {workspace.steps.includes("fee") ? "Completed" : "Not completed"}
-                  </p>
-                </section>
+                {demoMatchdayEnabled(role) && (
+                  <section className={panel}>
+                    <h2 className="font-semibold">Connected match-day practice</h2>
+                    {can(role, "events.manage") && (
+                      <p className="text-sm">
+                        {Object.keys(workspace.matchday.published).length} published practice team
+                        sheets.
+                      </p>
+                    )}
+                    <p className="office-meta">
+                      Manage the actual fixture records or respond as a linked member. The shared
+                      match-day screens display the current lineup, not walkthrough completion.
+                    </p>
+                    <button type="button" className={button} onClick={() => setTab("matchday")}>
+                      Open match-day office
+                    </button>
+                  </section>
+                )}
                 <section className={panel}>
                   <h2 className="font-semibold">Activity history</h2>
                   <p className="office-meta">
@@ -478,6 +486,15 @@ function DemoWorkspaceView({
                 createFixtures={createPracticeFixtures}
               />
             )}
+            {tab === "matchday" && demoMatchdayEnabled(role) && (
+              <DemoMatchdayDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+                onFees={() => setTab("fees")}
+              />
+            )}
             {tab === "fees" && canViewDemoFinance(role) && (
               <DemoFinanceDesk
                 key={workspace.id + role}
@@ -487,7 +504,13 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "training" && (
-              <TrainingDesk workspace={workspace} role={role} dispatch={dispatch} />
+              <TrainingDesk
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+                onMatchday={() => setTab("matchday")}
+                onFees={() => setTab("fees")}
+              />
             )}
           </div>
         </div>
@@ -984,78 +1007,38 @@ function TrainingDesk({
   workspace,
   role,
   dispatch,
+  onMatchday,
+  onFees,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
+  onMatchday: () => void;
+  onFees: () => void;
 }) {
-  const steps = demoSteps.filter((step) => demoStepAllowed(role, step));
-  const member = role === "player" || role === "viewer" ? role : null;
+  const steps = demoSteps.filter(
+    (step) => demoStepAllowed(role, step) && step.id !== "selection" && step.id !== "fee",
+  );
   return (
     <>
       <section className={panel}>
         <h2 className="font-display text-xl font-bold">{roleLabels[role]} exercises</h2>
         <p className="office-meta">
-          Complete each exercise and switch roles to see the shared practice state. These are
-          simulated club operations, not connected providers.
+          Use the connected practice workspaces for actual record changes. The remaining cards below
+          are limited walkthroughs, not full production workflows.
         </p>
-        {member && (
-          <div className="space-y-3 rounded-lg border border-border p-3">
-            <h3 className="font-semibold">
-              {member === "player" ? "Your sample player" : "Your linked sample child"}
-            </h3>
-            <p className="text-sm">Availability: {workspace.replies[member]}</p>
-            <div className="flex flex-wrap gap-2">
-              {["available", "maybe", "unavailable"].map((reply) => (
-                <button
-                  type="button"
-                  key={reply}
-                  className={button}
-                  aria-pressed={workspace.replies[member] === reply}
-                  onClick={() => dispatch("reply", "", reply)}
-                >
-                  {reply}
-                </button>
-              ))}
-            </div>
-            <p className="text-sm">
-              Team sheet: {workspace.steps.includes("selection") ? "Published" : "Not published"} ·{" "}
-              {workspace.responses[member]}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="action-primary min-h-11"
-                disabled={
-                  !workspace.steps.includes("selection") ||
-                  workspace.responses[member] === "accepted"
-                }
-                onClick={() => dispatch("accept")}
-              >
-                Accept selection
-              </button>
-              <button
-                type="button"
-                className={button}
-                disabled={
-                  !workspace.steps.includes("selection") ||
-                  workspace.responses[member] === "declined"
-                }
-                onClick={() => dispatch("decline")}
-              >
-                Decline selection
-              </button>
-              <button
-                type="button"
-                className={button}
-                disabled={workspace.responses[member] !== "accepted"}
-                onClick={() => dispatch("withdraw")}
-              >
-                Withdraw acceptance
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {demoMatchdayEnabled(role) && (
+            <button type="button" className="action-primary min-h-11" onClick={onMatchday}>
+              Practise in the real match-day screens
+            </button>
+          )}
+          {canViewDemoFinance(role) && (
+            <button type="button" className={button} onClick={onFees}>
+              Open the practice fee ledger
+            </button>
+          )}
+        </div>
         {role === "scorer" && (
           <p className="text-sm">Open Matches to practise the real scoring engine and undo.</p>
         )}
