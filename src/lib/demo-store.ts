@@ -65,7 +65,10 @@ export function seedDemoStore(organisationId: string): DemoStore {
   return {
     items: [
       item("kit-shirt", "Practice playing shirt", "merchandise", 12, false, 2400, [
-        "S", "M", "L", "XL",
+        "S",
+        "M",
+        "L",
+        "XL",
       ]),
       item("kit-helmet", "Practice helmet", "equipment", 4, true, 4500, []),
       item("kit-pads", "Practice batting pads", "equipment", 8, true, null, []),
@@ -160,16 +163,24 @@ export function applyDemoStore(
     const [kind, name, description, price, currency, sizes, stock, loanable] = input;
     if (
       (kind !== "equipment" && kind !== "merchandise") ||
-      typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.trim().length > 120 ||
       (description !== null && (typeof description !== "string" || description.length > 500)) ||
       (price !== null && !numberIn(price, 1, 100_000_000)) ||
-      (price === null ? currency !== null : typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) ||
-      !Array.isArray(sizes) || sizes.length > 20 ||
+      (price === null
+        ? currency !== null
+        : typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) ||
+      !Array.isArray(sizes) ||
+      sizes.length > 20 ||
       sizes.some((size) => typeof size !== "string" || !size.trim() || size.length > 40) ||
       !numberIn(stock, 0, 10000) ||
-      typeof loanable !== "boolean" || (loanable && kind !== "equipment")
-    ) return null;
-    if (store.items.some((item) => item.name.toLowerCase() === name.trim().toLowerCase())) return null;
+      typeof loanable !== "boolean" ||
+      (loanable && kind !== "equipment")
+    )
+      return null;
+    if (store.items.some((item) => item.name.toLowerCase() === name.trim().toLowerCase()))
+      return null;
     const item: ClubItem = {
       id: "kit-new-" + sequence,
       organisation_id: workspace.id,
@@ -190,7 +201,8 @@ export function applyDemoStore(
   if (action === "store:order-status") {
     const order = store.orders.find((item) => item.id === target);
     if (!order || order.organisation_id !== workspace.id) return null;
-    const cancelling = value === "cancelled" &&
+    const cancelling =
+      value === "cancelled" &&
       ((order.status === "requested" && order.ordered_by === userId) ||
         (manager && ["requested", "approved"].includes(order.status)));
     if (!cancelling && (!manager || nextOrder[order.status] !== value)) return null;
@@ -199,21 +211,29 @@ export function applyDemoStore(
     if (value === "collected" && item.stock < order.quantity) return null;
     return {
       ...store,
-      items: value === "collected"
-        ? store.items.map((row) => row.id === item.id ? { ...row, stock: row.stock - order.quantity } : row)
-        : store.items,
-      orders: store.orders.map((row) => row.id === order.id ? { ...row, status: value } : row),
+      items:
+        value === "collected"
+          ? store.items.map((row) =>
+              row.id === item.id ? { ...row, stock: row.stock - order.quantity } : row,
+            )
+          : store.items,
+      orders: store.orders.map((row) => (row.id === order.id ? { ...row, status: value } : row)),
     };
   }
   if (action === "store:return") {
     if (!manager || !realDay(other)) return null;
     const loan = store.loans.find((row) => row.id === target);
     const condition = returnCondition(value);
-    if (!loan || loan.organisation_id !== workspace.id || loan.returned_at || !condition) return null;
+    if (!loan || loan.organisation_id !== workspace.id || loan.returned_at || !condition)
+      return null;
     if (other < loan.issued_at.slice(0, 10)) return null;
     return {
       ...store,
-      loans: store.loans.map((row) => row.id === target ? { ...row, returned_at: other + "T12:00:00Z", condition_note: condition } : row),
+      loans: store.loans.map((row) =>
+        row.id === target
+          ? { ...row, returned_at: other + "T12:00:00Z", condition_note: condition }
+          : row,
+      ),
     };
   }
   const item = store.items.find((row) => row.id === target && row.organisation_id === workspace.id);
@@ -221,15 +241,26 @@ export function applyDemoStore(
   if (action === "store:stock") {
     if (!manager || !/^\d{1,5}$/.test(value)) return null;
     const stock = Number(value);
-    const committed = (reservedDemoStoreUnits(store)[item.id] ?? 0) + store.loans
-      .filter((loan) => loan.item_id === item.id && !loan.returned_at)
-      .reduce((sum, loan) => sum + loan.quantity, 0);
+    const committed =
+      (reservedDemoStoreUnits(store)[item.id] ?? 0) +
+      store.loans
+        .filter((loan) => loan.item_id === item.id && !loan.returned_at)
+        .reduce((sum, loan) => sum + loan.quantity, 0);
     if (!numberIn(stock, committed, 10000) || stock === item.stock) return null;
-    return { ...store, items: store.items.map((row) => row.id === target ? { ...row, stock } : row) };
+    return {
+      ...store,
+      items: store.items.map((row) => (row.id === target ? { ...row, stock } : row)),
+    };
   }
   if (action === "store:active") {
-    if (!manager || !["true", "false"].includes(value) || item.active === (value === "true")) return null;
-    return { ...store, items: store.items.map((row) => row.id === target ? { ...row, active: value === "true" } : row) };
+    if (!manager || !["true", "false"].includes(value) || item.active === (value === "true"))
+      return null;
+    return {
+      ...store,
+      items: store.items.map((row) =>
+        row.id === target ? { ...row, active: value === "true" } : row,
+      ),
+    };
   }
   if (action === "store:order") {
     const input = decode(other, 2);
@@ -237,7 +268,8 @@ export function applyDemoStore(
     const [quantity, size] = input;
     if (!numberIn(quantity, 1, 50) || quantity > demoStoreFree(store, item)) return null;
     if (value && (value !== linked || !playerExists(value))) return null;
-    if (item.sizes.length ? typeof size !== "string" || !item.sizes.includes(size) : size !== null) return null;
+    if (item.sizes.length ? typeof size !== "string" || !item.sizes.includes(size) : size !== null)
+      return null;
     const order: ItemOrder = {
       id: "kit-order-" + sequence,
       organisation_id: workspace.id,
@@ -258,11 +290,14 @@ export function applyDemoStore(
     const input = decode(other, 3);
     if (!input) return null;
     const [quantity, due, today] = input;
-    if (!numberIn(quantity, 1, 20) || (due !== null && !realDay(due)) || !realDay(today)) return null;
+    if (!numberIn(quantity, 1, 20) || (due !== null && !realDay(due)) || !realDay(today))
+      return null;
     const effectiveStock = item.stock - (reservedDemoStoreUnits(store)[item.id] ?? 0);
     const issue = equipmentIssue(
       { ...item, stock: effectiveStock },
-      store.loans.filter((loan) => loan.item_id === item.id).map((loan) => ({ quantity: loan.quantity, returnedAt: loan.returned_at })),
+      store.loans
+        .filter((loan) => loan.item_id === item.id)
+        .map((loan) => ({ quantity: loan.quantity, returnedAt: loan.returned_at })),
       quantity,
       due,
       today,

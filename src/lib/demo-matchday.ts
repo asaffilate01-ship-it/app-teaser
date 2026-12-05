@@ -221,7 +221,12 @@ export function applyDemoMatchday(
 }
 
 /** Complete typed projections for the shared screens, with empty unrelated modules. */
-export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, now: number, travelView = false) {
+export function projectDemoOffice(
+  workspace: DemoWorkspace,
+  role: PlatformRole,
+  now: number,
+  travelView = false,
+) {
   const linked = demoFeePlayer(role);
   const manager = can(role, "events.manage");
   const teams = workspace.teams.map((team) => ({
@@ -234,7 +239,12 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
   const events: ClubEvent[] = workspace.fixtures.flatMap((fixture, index) => {
     const home = teams.find((team) => team.id === fixture.home);
     const away = teams.find((team) => team.id === fixture.away);
-    if (!home || !away || (!manager && !(travelView && !linked) && (!linked || !home.playerIds.includes(linked)))) return [];
+    if (
+      !home ||
+      !away ||
+      (!manager && !(travelView && !linked) && (!linked || !home.playerIds.includes(linked)))
+    )
+      return [];
     if (!fixture.startsAt && !["fixture-1", "fixture-2"].includes(fixture.id)) return [];
     const starts = fixture.startsAt ? Date.parse(fixture.startsAt) : now + (index + 2) * 86_400_000;
     return [
@@ -299,7 +309,12 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     loadedAt: new Date(now).toISOString(),
   };
   const store = visibleDemoStore(workspace.store, role, workspace.id);
-  const travel = visibleDemoTravel(workspace.travel, role, visibleIds, localPaymentDay(new Date(now)));
+  const travel = visibleDemoTravel(
+    workspace.travel,
+    role,
+    visibleIds,
+    localPaymentDay(new Date(now)),
+  );
   const data: ClubOfficeData = {
     userId: "practice-" + role,
     myPlayerIds: linked ? [linked] : [],

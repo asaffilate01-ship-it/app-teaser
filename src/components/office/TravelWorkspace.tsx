@@ -26,7 +26,13 @@ const directions = [
 
 export type TravelOperations = Pick<
   typeof office,
-  "updateEvent" | "offerRide" | "cancelRide" | "setSeat" | "requestSeat" | "approveDriver" | "revokeDriver"
+  | "updateEvent"
+  | "offerRide"
+  | "cancelRide"
+  | "setSeat"
+  | "requestSeat"
+  | "approveDriver"
+  | "revokeDriver"
 >;
 export type TravelProps = OfficeProps & {
   writesDisabled: boolean;
@@ -85,7 +91,13 @@ function EventTravel({
   const [ridePoint, setRidePoint] = useState("");
   const [departs, setDeparts] = useState("");
   const [consent, setConsent] = useState<Record<string, boolean>>({});
-  const eligiblePlayers = new Set(eventSquad(event.team_id, club.teams, club.players.map((player) => player.id)));
+  const eligiblePlayers = new Set(
+    eventSquad(
+      event.team_id,
+      club.teams,
+      club.players.map((player) => player.id),
+    ),
+  );
   const rides = data.rides.filter(
     (ride) =>
       ride.organisation_id === organisationId && ride.event_id === event.id && !ride.cancelled_at,
@@ -244,10 +256,12 @@ function EventTravel({
               (booking) =>
                 booking.organisation_id === organisationId && booking.ride_id === ride.id,
             );
-            const left = seatCounts?.[ride.id] ?? seatsLeft(
-              ride.seats,
-              bookings.map((booking) => ({ status: booking.status as BookingStatus })),
-            );
+            const left =
+              seatCounts?.[ride.id] ??
+              seatsLeft(
+                ride.seats,
+                bookings.map((booking) => ({ status: booking.status as BookingStatus })),
+              );
             const approved = data.approvedDriverIds.includes(ride.driver_user_id);
             const mine = ride.driver_user_id === data.userId;
             return (
@@ -289,7 +303,12 @@ function EventTravel({
                       >
                         <span>
                           {nameOfPlayer(club, booking.player_id)}{" "}
-                          {!approved && club.players.find((player) => player.id === booking.player_id)?.isJunior && (booking.status === "confirmed" || booking.status === "requested") && <Pill tone="warn">Driver approval requires review</Pill>}
+                          {!approved &&
+                            club.players.find((player) => player.id === booking.player_id)
+                              ?.isJunior &&
+                            (booking.status === "confirmed" || booking.status === "requested") && (
+                              <Pill tone="warn">Driver approval requires review</Pill>
+                            )}
                           <Pill
                             tone={
                               booking.status === "confirmed"
@@ -455,7 +474,15 @@ function EventTravel({
   );
 }
 
-function Drivers({ data, club, organisationId, act, operations, writesDisabled, practice }: TravelProps) {
+function Drivers({
+  data,
+  club,
+  organisationId,
+  act,
+  operations,
+  writesDisabled,
+  practice,
+}: TravelProps) {
   const [userId, setUserId] = useState("");
   const [expires, setExpires] = useState("");
   const [note, setNote] = useState("");
@@ -463,7 +490,11 @@ function Drivers({ data, club, organisationId, act, operations, writesDisabled, 
   return (
     <OfficeCard
       title="Approved drivers"
-      description={practice ? "Fictional driver approval only. Do not enter real checks or personal details." : "Only owners and safeguarding officers can approve. Record what checks you've seen (e.g. DBS / police check, licence, insurance)."}
+      description={
+        practice
+          ? "Fictional driver approval only. Do not enter real checks or personal details."
+          : "Only owners and safeguarding officers can approve. Record what checks you've seen (e.g. DBS / police check, licence, insurance)."
+      }
     >
       <form
         className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1.5fr_auto]"
@@ -513,7 +544,9 @@ function Drivers({ data, club, organisationId, act, operations, writesDisabled, 
           value={note}
           onChange={(item) => setNote(item.target.value)}
         />
-        <button className="action-primary min-h-11" disabled={writesDisabled}>Approve</button>
+        <button className="action-primary min-h-11" disabled={writesDisabled}>
+          Approve
+        </button>
       </form>
       {active.length === 0 ? (
         <Empty>No approved drivers yet.</Empty>
@@ -532,7 +565,9 @@ function Drivers({ data, club, organisationId, act, operations, writesDisabled, 
                 type="button"
                 className="app-chip-button"
                 disabled={writesDisabled}
-                onClick={() => void act(() => operations.revokeDriver(driver.id), "Approval removed")}
+                onClick={() =>
+                  void act(() => operations.revokeDriver(driver.id), "Approval removed")
+                }
               >
                 Remove approval
               </button>

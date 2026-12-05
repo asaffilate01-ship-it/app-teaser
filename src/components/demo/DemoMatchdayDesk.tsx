@@ -87,7 +87,8 @@ export function DemoMatchdayDesk({
         <h2 className="font-display text-xl font-bold">Practice match-day office</h2>
         <p className="office-meta">
           These are the actual availability, team selection and My Cricket components. Their writes
-          are connected only to fictional session records. Travel and kit records are also connected to their shared workspaces.
+          are connected only to fictional session records. Travel and kit records are also connected
+          to their shared workspaces.
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button

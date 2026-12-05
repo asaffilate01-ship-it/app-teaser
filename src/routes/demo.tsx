@@ -215,7 +215,13 @@ function DemoWorkspaceView({
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
-  const assessments = demoAssessments(workspace, role, state.journal, localPaymentDay(), activeSupplier);
+  const assessments = demoAssessments(
+    workspace,
+    role,
+    state.journal,
+    localPaymentDay(),
+    activeSupplier,
+  );
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
     const command: DemoCommand = {
       workspaceId: workspace.id,
@@ -360,7 +366,9 @@ function DemoWorkspaceView({
                 (id !== "matchday" || demoMatchdayEnabled(role)),
             )}
             layout="rail"
-            groups={[{ label: "Club operations", sections: ["suppliers", "fees", "store", "travel"] }]}
+            groups={[
+              { label: "Club operations", sections: ["suppliers", "fees", "store", "travel"] },
+            ]}
           />
           <div className="min-w-0 space-y-4">
             {tab === "overview" && (
@@ -377,7 +385,12 @@ function DemoWorkspaceView({
                         "Players",
                         workspace.teams.reduce((sum, team) => sum + team.players.length, 0),
                       ],
-                      ["Practical tasks complete", assessments.filter((item) => item.complete).length + "/" + assessments.length],
+                      [
+                        "Practical tasks complete",
+                        assessments.filter((item) => item.complete).length +
+                          "/" +
+                          assessments.length,
+                      ],
                     ].map(([label, value]) => (
                       <div className="office-stat" key={label}>
                         <span className="office-label">{label}</span>
@@ -507,10 +520,20 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "travel" && (
-              <DemoTravelDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
+              <DemoTravelDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
             )}
             {tab === "store" && (
-              <DemoStoreDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
+              <DemoStoreDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
             )}
             {tab === "fees" && canViewDemoFinance(role) && (
               <DemoFinanceDesk
@@ -527,9 +550,9 @@ function DemoWorkspaceView({
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
                     Academy management, full consent and evidence records, live cameras,
-                    notifications, website publishing, umpire payments and AI/MCP integrations
-                    are not practical training modules yet. The old walkthrough buttons have
-                    been removed rather than counting them as completed workflows.
+                    notifications, website publishing, umpire payments and AI/MCP integrations are
+                    not practical training modules yet. The old walkthrough buttons have been
+                    removed rather than counting them as completed workflows.
                   </p>
                 </section>
               </>
@@ -1024,4 +1047,3 @@ function MatchesDesk({
     </>
   );
 }
-

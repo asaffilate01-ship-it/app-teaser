@@ -4,7 +4,8 @@ import { demoSeatCounts, approvedDemoDrivers } from "./demo-travel.ts";
 import type { DemoRole } from "./demo-commerce.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 
-export type TrainingDestination = "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel";
+export type TrainingDestination =
+  "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel";
 export type Assessment = {
   id: string;
   title: string;
@@ -21,109 +22,272 @@ export function demoAssessments(
   today: string,
   supplierId?: string,
 ): Assessment[] {
-  const activity = journal.filter((item) => item.workspaceId === workspace.id && item.role === role &&
-    (role !== "supplier" || item.supplierId === supplierId));
+  const activity = journal.filter(
+    (item) =>
+      item.workspaceId === workspace.id &&
+      item.role === role &&
+      (role !== "supplier" || item.supplierId === supplierId),
+  );
   const did = (action: string, target?: string, value?: string) =>
-    activity.some((item) => item.action === action && (target === undefined || item.target === target) &&
-      (value === undefined || item.value === value));
+    activity.some(
+      (item) =>
+        item.action === action &&
+        (target === undefined || item.target === target) &&
+        (value === undefined || item.value === value),
+    );
   const created = (action: string, prefix: string, id: string) =>
-    journal.some((item, index) =>
-      item.workspaceId === workspace.id && item.role === role && item.action === action &&
-      (role !== "supplier" || item.supplierId === supplierId) &&
-      id === prefix + (index + 1));
+    journal.some(
+      (item, index) =>
+        item.workspaceId === workspace.id &&
+        item.role === role &&
+        item.action === action &&
+        (role !== "supplier" || item.supplierId === supplierId) &&
+        id === prefix + (index + 1),
+    );
   const rows: Assessment[] = [];
-  const add = (id: string, title: string, destination: TrainingDestination, instruction: string, complete: boolean) =>
-    rows.push({ id, title, destination, instruction, complete });
+  const add = (
+    id: string,
+    title: string,
+    destination: TrainingDestination,
+    instruction: string,
+    complete: boolean,
+  ) => rows.push({ id, title, destination, instruction, complete });
   const allowed = (permission: Permission) => role !== "supplier" && can(role, permission);
   const linked = demoFeePlayer(role);
   const staff = role !== "supplier";
-  if (allowed("team.manage")) add(
-    "new-team", "Create a team", "teams", "Add another fictional team to this organisation.",
-    workspace.teams.some((team) => created("team", "team-new-", team.id)),
-  );
-  if (allowed("player.manage")) add(
-    "new-player", "Expand a squad", "teams", "Add a player to a team; use the roster in a new match.",
-    workspace.teams.some((team) => team.players.some((player) => created("player", "player-new-", player.id))),
-  );
+  if (allowed("team.manage"))
+    add(
+      "new-team",
+      "Create a team",
+      "teams",
+      "Add another fictional team to this organisation.",
+      workspace.teams.some((team) => created("team", "team-new-", team.id)),
+    );
+  if (allowed("player.manage"))
+    add(
+      "new-player",
+      "Expand a squad",
+      "teams",
+      "Add a player to a team; use the roster in a new match.",
+      workspace.teams.some((team) =>
+        team.players.some((player) => created("player", "player-new-", player.id)),
+      ),
+    );
   if (allowed("fixtures.manage")) {
-    add("new-fixture", "Schedule a fixture", "matches", "Save a dated fixture using the production fixture builder.",
-      workspace.fixtures.some((item) => Boolean(item.startsAt) && created("fixture", "fixture-new-", item.id)));
-    add("approve-result", "Approve a scored result", "matches", "Switch to the scorer to finish a match, then approve its result and inspect the points table.",
-      workspace.reviewedResults.some((id) => workspace.matches[id]?.status === "completed" && did("result:review", id)));
+    add(
+      "new-fixture",
+      "Schedule a fixture",
+      "matches",
+      "Save a dated fixture using the production fixture builder.",
+      workspace.fixtures.some(
+        (item) => Boolean(item.startsAt) && created("fixture", "fixture-new-", item.id),
+      ),
+    );
+    add(
+      "approve-result",
+      "Approve a scored result",
+      "matches",
+      "Switch to the scorer to finish a match, then approve its result and inspect the points table.",
+      workspace.reviewedResults.some(
+        (id) => workspace.matches[id]?.status === "completed" && did("result:review", id),
+      ),
+    );
   }
-  if (allowed("match.score")) add(
-    "score-match", "Complete and correct a practice match", "matches",
-    "Record a wide or no-ball, undo a delivery, complete both innings and continue to the result.",
-    workspace.fixtures.some((fixture) =>
-      workspace.matches[fixture.id]?.status === "completed" &&
-      did("undo", fixture.id) && (did("ball", fixture.id, "wide") || did("ball", fixture.id, "no-ball"))),
-  );
-  if (allowed("events.manage")) add(
-    "publish", "Publish an edited team sheet", "matchday",
-    "Review availability, edit the lineup or duties, publish it, then ask the linked member to respond.",
-    Object.keys(workspace.matchday.published).some((id) =>
-      activity.some((item) => item.action === "matchday:publish" && item.target === id && item.other === workspace.matchday.published[id]) &&
-      ["matchday:slot", "matchday:role", "matchday:order"].some((action) => did(action, id)) &&
-      workspace.matchday.picks.some((pick) => pick.event_id === id &&
-        workspace.matchday.responses[id + ":" + pick.player_id] === "accepted")),
-  );
+  if (allowed("match.score"))
+    add(
+      "score-match",
+      "Complete and correct a practice match",
+      "matches",
+      "Record a wide or no-ball, undo a delivery, complete both innings and continue to the result.",
+      workspace.fixtures.some(
+        (fixture) =>
+          workspace.matches[fixture.id]?.status === "completed" &&
+          did("undo", fixture.id) &&
+          (did("ball", fixture.id, "wide") || did("ball", fixture.id, "no-ball")),
+      ),
+    );
+  if (allowed("events.manage"))
+    add(
+      "publish",
+      "Publish an edited team sheet",
+      "matchday",
+      "Review availability, edit the lineup or duties, publish it, then ask the linked member to respond.",
+      Object.keys(workspace.matchday.published).some(
+        (id) =>
+          activity.some(
+            (item) =>
+              item.action === "matchday:publish" &&
+              item.target === id &&
+              item.other === workspace.matchday.published[id],
+          ) &&
+          ["matchday:slot", "matchday:role", "matchday:order"].some((action) => did(action, id)) &&
+          workspace.matchday.picks.some(
+            (pick) =>
+              pick.event_id === id &&
+              workspace.matchday.responses[id + ":" + pick.player_id] === "accepted",
+          ),
+      ),
+    );
   if (linked) {
-    add("reply", "Respond to a fixture", "matchday", "Set your linked player's availability in My Cricket.",
-      activity.some((item) => item.action === "matchday:reply" && item.value === linked &&
-        workspace.matchday.availability.some((reply) => reply.event_id === item.target &&
-          reply.player_id === linked && reply.status === item.other)));
-    add("accept", "Respond to a published lineup", "matchday", "Review the published team sheet and accept the selection for your linked player.",
-      Object.keys(workspace.matchday.published).some((id) =>
-        workspace.matchday.responses[id + ":" + linked] === "accepted" && did("matchday:response", id)));
+    add(
+      "reply",
+      "Respond to a fixture",
+      "matchday",
+      "Set your linked player's availability in My Cricket.",
+      activity.some(
+        (item) =>
+          item.action === "matchday:reply" &&
+          item.value === linked &&
+          workspace.matchday.availability.some(
+            (reply) =>
+              reply.event_id === item.target &&
+              reply.player_id === linked &&
+              reply.status === item.other,
+          ),
+      ),
+    );
+    add(
+      "accept",
+      "Respond to a published lineup",
+      "matchday",
+      "Review the published team sheet and accept the selection for your linked player.",
+      Object.keys(workspace.matchday.published).some(
+        (id) =>
+          workspace.matchday.responses[id + ":" + linked] === "accepted" &&
+          did("matchday:response", id),
+      ),
+    );
   }
-  if (allowed("drivers.approve")) add(
-    "approve-driver", "Approve a fictional driver", "travel",
-    "Record sample checks and approve the practice team manager. Do not enter real documents.",
-    workspace.travel.drivers.some((driver) =>
-      driver.approved_by === "practice-" + role && approvedDemoDrivers(workspace.travel, today).includes(driver.user_id) && did("travel:approve", driver.user_id)),
-  );
-  if (staff) add("offer-lift", "Offer a practice lift", "travel", "Choose a fixture, enter a public fictional meeting point and offer a lift.",
-    did("travel:offer") && workspace.travel.rides.some((ride) => ride.id.startsWith("ride-new-") && ride.driver_user_id === "practice-" + role && !ride.cancelled_at));
-  if (allowed("travel.manage") || role === "viewer") add(
-    "safe-seat", "Complete a junior travel handover", "travel",
-    "Safeguarding approves a driver; a parent consents and requests a seat; an authorised driver or manager confirms it.",
-    workspace.travel.bookings.some((booking) => booking.player_id === "team-2-player-1" &&
-      booking.guardian_consent && booking.status === "confirmed" &&
-      workspace.travel.rides.some((ride) => ride.id === booking.ride_id && !ride.cancelled_at &&
-        approvedDemoDrivers(workspace.travel, today).includes(ride.driver_user_id) && (demoSeatCounts(workspace.travel)[ride.id] ?? -1) >= 0) &&
-      (role === "viewer" ? did("travel:request", booking.ride_id) : did("travel:seat", booking.id, "confirmed"))),
-  );
-  if (staff) add("shop", "Complete a club kit order", "store",
-    allowed("store.manage") ? "Ask a member to order kit; approve, record practice payment, mark ready and collected." :
-      "Order a kit item; switch to a club manager to complete its collection.",
-    workspace.store.orders.some((order) => order.status === "collected" &&
-      (allowed("store.manage") ? did("store:order-status", order.id, "collected") : order.ordered_by === "practice-" + role)),
-  );
+  if (allowed("drivers.approve"))
+    add(
+      "approve-driver",
+      "Approve a fictional driver",
+      "travel",
+      "Record sample checks and approve the practice team manager. Do not enter real documents.",
+      workspace.travel.drivers.some(
+        (driver) =>
+          driver.approved_by === "practice-" + role &&
+          approvedDemoDrivers(workspace.travel, today).includes(driver.user_id) &&
+          did("travel:approve", driver.user_id),
+      ),
+    );
+  if (staff)
+    add(
+      "offer-lift",
+      "Offer a practice lift",
+      "travel",
+      "Choose a fixture, enter a public fictional meeting point and offer a lift.",
+      did("travel:offer") &&
+        workspace.travel.rides.some(
+          (ride) =>
+            ride.id.startsWith("ride-new-") &&
+            ride.driver_user_id === "practice-" + role &&
+            !ride.cancelled_at,
+        ),
+    );
+  if (allowed("travel.manage") || role === "viewer")
+    add(
+      "safe-seat",
+      "Complete a junior travel handover",
+      "travel",
+      "Safeguarding approves a driver; a parent consents and requests a seat; an authorised driver or manager confirms it.",
+      workspace.travel.bookings.some(
+        (booking) =>
+          booking.player_id === "team-2-player-1" &&
+          booking.guardian_consent &&
+          booking.status === "confirmed" &&
+          workspace.travel.rides.some(
+            (ride) =>
+              ride.id === booking.ride_id &&
+              !ride.cancelled_at &&
+              approvedDemoDrivers(workspace.travel, today).includes(ride.driver_user_id) &&
+              (demoSeatCounts(workspace.travel)[ride.id] ?? -1) >= 0,
+          ) &&
+          (role === "viewer"
+            ? did("travel:request", booking.ride_id)
+            : did("travel:seat", booking.id, "confirmed")),
+      ),
+    );
+  if (staff)
+    add(
+      "shop",
+      "Complete a club kit order",
+      "store",
+      allowed("store.manage")
+        ? "Ask a member to order kit; approve, record practice payment, mark ready and collected."
+        : "Order a kit item; switch to a club manager to complete its collection.",
+      workspace.store.orders.some(
+        (order) =>
+          order.status === "collected" &&
+          (allowed("store.manage")
+            ? did("store:order-status", order.id, "collected")
+            : order.ordered_by === "practice-" + role),
+      ),
+    );
   if (allowed("store.manage")) {
-    add("new-kit", "Add club stock", "store", "Add a new merchandise or loanable equipment item in the actual club shop.",
-      workspace.store.items.some((item) => created("store:add", "kit-new-", item.id)));
-    add("loan", "Issue and return equipment", "store", "Lend equipment to a player, then record a return with a condition note.",
-      workspace.store.loans.some((loan) => loan.id.startsWith("kit-loan-") && loan.issued_by === "practice-" + role &&
-        Boolean(loan.returned_at && loan.condition_note) && did("store:return", loan.id)));
+    add(
+      "new-kit",
+      "Add club stock",
+      "store",
+      "Add a new merchandise or loanable equipment item in the actual club shop.",
+      workspace.store.items.some((item) => created("store:add", "kit-new-", item.id)),
+    );
+    add(
+      "loan",
+      "Issue and return equipment",
+      "store",
+      "Lend equipment to a player, then record a return with a condition note.",
+      workspace.store.loans.some(
+        (loan) =>
+          loan.id.startsWith("kit-loan-") &&
+          loan.issued_by === "practice-" + role &&
+          Boolean(loan.returned_at && loan.condition_note) &&
+          did("store:return", loan.id),
+      ),
+    );
   }
-  if (allowed("fees.manage") || linked) add(
-    "fee-claim", "Reconcile a practice fee claim", "fees",
-    linked ? "Submit a claim against your linked player's fee, then ask a treasurer to approve it." :
-      "Switch to a member to submit a fee claim, then review it and verify the receipt.",
-    workspace.finance.claims.some((claim) => claim.status === "approved" &&
-      (linked ? claim.submittedBy === role : did("finance:review", claim.id, "approve")) &&
-      workspace.finance.receipts.some((receipt) => receipt.claimId === claim.id)),
-  );
-  if (role === "supplier") add("catalogue", "Add a supplier offering", "suppliers",
-    "Add a new fictional product or service to your selected supplier's catalogue.",
-    workspace.commerce.offers.some((offer) => offer.supplierId === supplierId && created("commerce:offer", "offer-new-", offer.id)),
-  );
-  if (role === "supplier" || allowed("store.manage") || allowed("fees.manage")) add(
-    "procurement", "Complete supplier procurement", "suppliers",
-    "Create a new order, accept and fulfil as its supplier, record club receipt and treasurer settlement.",
-    workspace.commerce.orders.some((order) => order.id.startsWith("order-new-") && order.status === "settled" &&
-      (role === "supplier" ? order.supplierId === supplierId && did("commerce:transition", order.id, "fulfil") :
-        order.requestedBy === role || did("commerce:transition", order.id, "receive") || did("commerce:transition", order.id, "settle"))),
-  );
+  if (allowed("fees.manage") || linked)
+    add(
+      "fee-claim",
+      "Reconcile a practice fee claim",
+      "fees",
+      linked
+        ? "Submit a claim against your linked player's fee, then ask a treasurer to approve it."
+        : "Switch to a member to submit a fee claim, then review it and verify the receipt.",
+      workspace.finance.claims.some(
+        (claim) =>
+          claim.status === "approved" &&
+          (linked ? claim.submittedBy === role : did("finance:review", claim.id, "approve")) &&
+          workspace.finance.receipts.some((receipt) => receipt.claimId === claim.id),
+      ),
+    );
+  if (role === "supplier")
+    add(
+      "catalogue",
+      "Add a supplier offering",
+      "suppliers",
+      "Add a new fictional product or service to your selected supplier's catalogue.",
+      workspace.commerce.offers.some(
+        (offer) =>
+          offer.supplierId === supplierId && created("commerce:offer", "offer-new-", offer.id),
+      ),
+    );
+  if (role === "supplier" || allowed("store.manage") || allowed("fees.manage"))
+    add(
+      "procurement",
+      "Complete supplier procurement",
+      "suppliers",
+      "Create a new order, accept and fulfil as its supplier, record club receipt and treasurer settlement.",
+      workspace.commerce.orders.some(
+        (order) =>
+          order.id.startsWith("order-new-") &&
+          order.status === "settled" &&
+          (role === "supplier"
+            ? order.supplierId === supplierId && did("commerce:transition", order.id, "fulfil")
+            : order.requestedBy === role ||
+              did("commerce:transition", order.id, "receive") ||
+              did("commerce:transition", order.id, "settle")),
+      ),
+    );
   return rows;
 }

@@ -387,7 +387,12 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role) || !parseCommand(command)) return state;
+  if (
+    state.journal.length >= demoCommandLimit ||
+    !demoRoles.includes(command.role) ||
+    !parseCommand(command)
+  )
+    return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
   const role = command.role;
@@ -566,12 +571,21 @@ function parseCommand(value: unknown): DemoCommand | null {
   if (typeof value !== "object" || value === null) return null;
   const row = value as Record<string, unknown>;
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
-  if (!fields.every((key) => {
-    const field = row[key];
-    const limit = (row["action"] === "store:add" || ["travel:plan", "travel:offer", "travel:approve"].includes(String(row["action"]))) && key === "value" ? 1600 :
-      row["action"] === "store:return" && key === "value" ? 1000 : 160;
-    return typeof field === "string" && field.length <= limit;
-  })) return null;
+  if (
+    !fields.every((key) => {
+      const field = row[key];
+      const limit =
+        (row["action"] === "store:add" ||
+          ["travel:plan", "travel:offer", "travel:approve"].includes(String(row["action"]))) &&
+        key === "value"
+          ? 1600
+          : row["action"] === "store:return" && key === "value"
+            ? 1000
+            : 160;
+      return typeof field === "string" && field.length <= limit;
+    })
+  )
+    return null;
   if (!demoRoles.includes(row["role"] as DemoRole)) return null;
   const supplierId = row["supplierId"];
   if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))

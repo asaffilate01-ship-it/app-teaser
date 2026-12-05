@@ -9,7 +9,11 @@ import type { DemoWorkspace } from "@/lib/demo-training";
 
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
 
-export function DemoTravelDesk({ workspace, role, dispatch }: {
+export function DemoTravelDesk({
+  workspace,
+  role,
+  dispatch,
+}: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
@@ -19,24 +23,44 @@ export function DemoTravelDesk({ workspace, role, dispatch }: {
   const { club, data } = projectDemoOffice(workspace, role, now, true);
   const write = async (action: string, target: string, value: string, other = "") => {
     if (!dispatch(action, target, value, other)) {
-      throw new Error("Practice travel rules rejected this change. Check approval, consent and available seats.");
+      throw new Error(
+        "Practice travel rules rejected this change. Check approval, consent and available seats.",
+      );
     }
   };
   const operations: TravelOperations = {
-    updateEvent: (id, patch) => write("travel:plan", id, JSON.stringify([
-      patch.travel_meet_point ?? null, patch.travel_meet_at ?? null, patch.travel_notes ?? null,
-    ])),
-    offerRide: (input) => write("travel:offer", input.event_id, JSON.stringify([
-      input.seats, input.direction, input.meet_point, input.departs_at,
-    ])),
+    updateEvent: (id, patch) =>
+      write(
+        "travel:plan",
+        id,
+        JSON.stringify([
+          patch.travel_meet_point ?? null,
+          patch.travel_meet_at ?? null,
+          patch.travel_notes ?? null,
+        ]),
+      ),
+    offerRide: (input) =>
+      write(
+        "travel:offer",
+        input.event_id,
+        JSON.stringify([input.seats, input.direction, input.meet_point, input.departs_at]),
+      ),
     cancelRide: ({ ride }) => write("travel:cancel", ride.id, "", localPaymentDay()),
-    requestSeat: ({ ride, playerId, guardianConsent }) => write(
-      "travel:request", ride.id, playerId, JSON.stringify([guardianConsent, localPaymentDay()]),
-    ),
+    requestSeat: ({ ride, playerId, guardianConsent }) =>
+      write(
+        "travel:request",
+        ride.id,
+        playerId,
+        JSON.stringify([guardianConsent, localPaymentDay()]),
+      ),
     setSeat: ({ booking, status }) => write("travel:seat", booking.id, status, localPaymentDay()),
-    approveDriver: (input) => write("travel:approve", input.userId, JSON.stringify([
-      input.expiresOn, input.checksNote,
-    ]), localPaymentDay()),
+    approveDriver: (input) =>
+      write(
+        "travel:approve",
+        input.userId,
+        JSON.stringify([input.expiresOn, input.checksNote]),
+        localPaymentDay(),
+      ),
     revokeDriver: (id) => write("travel:revoke", id, "", localPaymentDay()),
   };
   const act: OfficeProps["act"] = async (action) => {
@@ -55,12 +79,16 @@ export function DemoTravelDesk({ workspace, role, dispatch }: {
         <p className="panel-kicker">Shared production screens</p>
         <h2 className="font-display text-xl font-bold">Practice travel and lifts</h2>
         <p className="office-meta">
-          Switch to safeguarding officer to approve the fictional team manager as a driver.
-          As parent, request a junior seat with consent; switch to team manager to confirm.
-          Use invented meeting points only. No real transport is arranged.
+          Switch to safeguarding officer to approve the fictional team manager as a driver. As
+          parent, request a junior seat with consent; switch to team manager to confirm. Use
+          invented meeting points only. No real transport is arranged.
         </p>
       </section>
-      {error && <p role="alert" className="text-sm">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm">
+          {error}
+        </p>
+      )}
       <TravelWorkspace
         organisationId={workspace.id}
         role={role}
