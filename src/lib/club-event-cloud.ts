@@ -1,5 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { ClubEvent } from "./club-office-cloud";
+import type { AvailabilityRow, ClubEvent, SelectionRow } from "./club-office-cloud";
+import { verifiedOfficeRelatedRows } from "./club-office-load";
+import { verifiedClubAvailability } from "./availability-planner";
+import {
+  confirmedTeamSheetPublication,
+  sameReviewedTeamSheet,
+  teamSheetPublicationIssues,
+} from "./team-sheet";
 import { confirmedEventPlan, eventPlanIssue, type ClubEventPlan } from "./club-event-plan";
 
 type EventScope = { userId: string; organisationId: string };
@@ -94,4 +101,87 @@ export async function changeClubEventStatus(
     (action === "cancel" ? !data.cancelled_at : data.cancelled_at !== null)
   )
     throw new Error("The event status could not be confirmed. Refresh before retrying.");
+}
+
+/** Confirm the event version and review a fresh lineup before a publication write.
+ * The lineup read and event update are separate requests; this is not an atomic roster transaction. */
+export async function changeTeamSheetPublication(
+  scope: EventScope,
+  previous: ClubEvent,
+  review: {
+    picks: readonly SelectionRow[];
+    availability: readonly AvailabilityRow[];
+    eligiblePlayerIds: readonly string[];
+    sideSize: number;
+  },
+) {
+  await verifyEventUser(scope);
+  if (
+    previous.organisation_id !== scope.organisationId ||
+    previous.cancelled_at ||
+    !["match", "tournament"].includes(previous.kind)
+  )
+    throw new Error("This team sheet is no longer available in the current club.");
+  const publishing = previous.selection_published_at === null;
+  if (publishing) {
+    const issues = teamSheetPublicationIssues(
+      review.picks,
+      review.eligiblePlayerIds,
+      review.sideSize,
+    );
+    if (issues.length) throw new Error(issues.join(" "));
+    const org = scope.organisationId;
+    const [picks, replies] = await Promise.all([
+      verifiedOfficeRelatedRows<SelectionRow>(
+        org,
+        [previous.id],
+        (row) => row.event_id,
+        (ids, from, to) =>
+          supabase
+            .from("event_selections")
+            .select("*", { count: "exact" })
+            .eq("organisation_id", org)
+            .in("event_id", ids)
+            .order("id")
+            .range(from, to),
+      ),
+      verifiedOfficeRelatedRows<AvailabilityRow>(
+        org,
+        [previous.id],
+        (row) => row.event_id,
+        (ids, from, to) =>
+          supabase
+            .from("event_availability")
+            .select("*", { count: "exact" })
+            .eq("organisation_id", org)
+            .in("event_id", ids)
+            .order("id")
+            .range(from, to),
+      ),
+    ]);
+    const oldAnswers = verifiedClubAvailability(org, review.availability).get(previous.id);
+    const newAnswers = verifiedClubAvailability(org, replies).get(previous.id);
+    if (
+      !sameReviewedTeamSheet(review.picks, picks) ||
+      picks.some((pick) => oldAnswers?.get(pick.player_id) !== newAnswers?.get(pick.player_id))
+    )
+      throw new Error("The lineup or availability changed. Refresh and review before publishing.");
+  }
+  const publishedAt = publishing ? new Date().toISOString() : null;
+  let query = supabase
+    .from("club_events")
+    .update({ selection_published_at: publishedAt })
+    .eq("id", previous.id)
+    .eq("organisation_id", scope.organisationId)
+    .eq("updated_at", previous.updated_at)
+    .is("cancelled_at", null);
+  query = publishing
+    ? query.is("selection_published_at", null)
+    : query.eq("selection_published_at", previous.selection_published_at!);
+  const { data, error } = await query
+    .select("id,organisation_id,cancelled_at,selection_published_at")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!confirmedTeamSheetPublication(data, previous, publishedAt))
+    throw new Error("Publication could not be confirmed. Refresh the team sheet before retrying.");
 }

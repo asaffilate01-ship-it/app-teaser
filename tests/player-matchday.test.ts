@@ -113,3 +113,9 @@ test("personal calendar is scoped, deduplicated and excludes private notes and n
     0,
   );
 });
+
+test("ambiguous duplicate published selections do not appear as confirmed picks", () => {
+  const published = { ...event, selection_published_at: future };
+  const pick = { organisation_id: "club", event_id: "match", player_id: "mine", slot: "playing" };
+  assert.equal(personalPublishedPick(published, "mine", [pick, { ...pick, slot: "reserve" }]), undefined);
+});

@@ -109,3 +109,70 @@ export function orderTeamSheet<T extends TeamPick>(picks: readonly T[]): T[] {
     (a, b) => position(a) - position(b) || a.player_id.localeCompare(b.player_id),
   );
 }
+
+// Compare the entire reviewed roster, not just a count or a list of names.
+export function sameReviewedTeamSheet(
+  expected: readonly TeamPick[],
+  actual: readonly TeamPick[],
+): boolean {
+  if (expected.length !== actual.length) return false;
+  const byId = new Map(actual.map((pick) => [pick.id, pick]));
+  if (
+    byId.size !== actual.length ||
+    new Set(expected.map((pick) => pick.id)).size !== expected.length
+  )
+    return false;
+  return expected.every((pick) => confirmedTeamPick(byId.get(pick.id) ?? null, pick, pick, pick.id));
+}
+
+/** Structural errors must be corrected; incomplete sides and missing roles remain review warnings. */
+export function teamSheetPublicationIssues(
+  picks: readonly TeamPick[],
+  eligiblePlayerIds: readonly string[],
+  sideSize: number,
+): string[] {
+  const eligible = new Set(eligiblePlayerIds);
+  const playing = picks.filter((pick) => pick.slot === "playing");
+  const issues = battingOrderIssues(picks, sideSize);
+  if (!validBattingPosition(null, sideSize)) issues.push("Choose a valid side size.");
+  if (!playing.length) issues.push("Select at least one playing member.");
+  if (playing.length > sideSize) issues.push("Too many players selected to play.");
+  if (picks.some((pick) => !eligible.has(pick.player_id)))
+    issues.push("Remove players outside the eligible squad.");
+  if (new Set(picks.map((pick) => pick.player_id)).size !== picks.length)
+    issues.push("Resolve duplicate player selections.");
+  if (picks.some((pick) => !["playing", "twelfth", "reserve"].includes(pick.slot)))
+    issues.push("Resolve invalid selection slots.");
+  if (picks.some((pick) => pick.slot !== "playing" && (pick.captain || pick.wicketkeeper)))
+    issues.push("Playing duties must belong to playing members.");
+  if (playing.filter((pick) => pick.captain).length > 1)
+    issues.push("Choose only one captain.");
+  if (playing.filter((pick) => pick.wicketkeeper).length > 1)
+    issues.push("Choose only one wicketkeeper.");
+  return issues;
+}
+
+type PublishedEvent = {
+  id: string;
+  organisation_id: string;
+  cancelled_at: string | null;
+  selection_published_at: string | null;
+};
+
+export function confirmedTeamSheetPublication(
+  row: PublishedEvent | null,
+  event: Pick<PublishedEvent, "id" | "organisation_id">,
+  expected: string | null,
+): boolean {
+  if (
+    !row ||
+    row.id !== event.id ||
+    row.organisation_id !== event.organisation_id ||
+    row.cancelled_at
+  )
+    return false;
+  if (expected === null || row.selection_published_at === null)
+    return row.selection_published_at === expected;
+  const actual = Date.parse(row.selection_published_at);
+  return Number.isFinite(actual) && actual === Date.parse(expected);
+}

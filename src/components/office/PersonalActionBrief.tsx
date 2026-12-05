@@ -19,7 +19,7 @@ export function PersonalActionBrief({
   actions: readonly MatchdayAction[];
   club: OfficeProps["club"];
   recordsBusy: boolean;
-  onNavigate: (destination: MatchdayAction["destination"]) => void;
+  onNavigate: (destination: MatchdayAction["destination"], eventId?: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const urgent = actions.filter((item) => item.urgent).length;
@@ -75,7 +75,7 @@ export function PersonalActionBrief({
                   <button
                     type="button"
                     className="action-secondary mt-3 min-h-11 w-full justify-between"
-                    onClick={() => onNavigate(item.destination)}
+                    onClick={() => onNavigate(item.destination, item.eventId)}
                   >
                     {label} <ArrowRight className="size-4" aria-hidden="true" />
                   </button>

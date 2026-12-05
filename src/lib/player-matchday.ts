@@ -57,12 +57,13 @@ export function personalPublishedPick<
   },
 >(event: MatchdayEvent, playerId: string, picks: readonly T[]): T | undefined {
   if (!event.selection_published_at || event.cancelled_at) return undefined;
-  return picks.find(
+  const matches = picks.filter(
     (pick) =>
       pick.organisation_id === event.organisation_id &&
       pick.event_id === event.id &&
       pick.player_id === playerId,
   );
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export type PersonalSchedulePeriod = 7 | 30 | 90;

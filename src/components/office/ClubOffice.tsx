@@ -296,7 +296,10 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
           {activeTab === "myday" && (
             <MyMatchdayPanel
               {...props}
-              onNavigate={setTab}
+              onNavigate={(destination, eventId) => {
+                if (destination === "selection") setSelectionEventId(eventId);
+                setTab(destination);
+              }}
               writesDisabled={saving || refreshing || Boolean(error)}
             />
           )}

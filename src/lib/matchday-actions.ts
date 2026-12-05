@@ -6,6 +6,7 @@ import type { ClubOfficeData } from "./club-office-cloud.ts";
 export type MatchdayAction = {
   id: string;
   playerId: string;
+  eventId?: string;
   destination: "events" | "selection" | "travel" | "store";
   kind: "reply" | "selection-review" | "lift-request" | "overdue-kit";
   title: string;
@@ -65,6 +66,7 @@ export function buildMatchdayActions(input: {
         add({
           id: `selection:${event.id}:${playerId}`,
           playerId,
+          eventId: event.id,
           destination: "selection",
           kind: "selection-review",
           title: event.title,
