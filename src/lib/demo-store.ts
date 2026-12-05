@@ -2,6 +2,7 @@ import type { ClubItem, EquipmentLoan, ItemOrder } from "./club-office-cloud.ts"
 import { availableToLend } from "./club-office.ts";
 import { equipmentIssue, returnCondition } from "./equipment-loans.ts";
 import { demoFeePlayer } from "./demo-finance.ts";
+import { demoLinkedPlayers } from "./demo-family.ts";
 import { can, type PlatformRole } from "./platform.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 
@@ -116,15 +117,15 @@ export function visibleDemoStore(
   store: DemoStore,
   role: PlatformRole,
   organisationId: string,
+  linked: readonly string[] = demoFeePlayer(role) ? [demoFeePlayer(role)!] : [],
 ): DemoStore {
   const manager = can(role, "store.manage");
-  const linked = demoFeePlayer(role);
   const userId = "practice-" + role;
   const orders = store.orders.filter(
-    (order) => order.organisation_id === organisationId && (manager || order.ordered_by === userId),
+    (order) => order.organisation_id === organisationId && (manager || (order.ordered_by === userId && (!order.player_id || linked.includes(order.player_id)))),
   );
   const loans = store.loans.filter(
-    (loan) => loan.organisation_id === organisationId && (manager || loan.player_id === linked),
+    (loan) => loan.organisation_id === organisationId && (manager || linked.includes(loan.player_id)),
   );
   const referenced = new Set([
     ...orders.map((order) => order.item_id),
@@ -152,7 +153,7 @@ export function applyDemoStore(
   const store = workspace.store;
   const manager = can(role, "store.manage");
   const userId = "practice-" + role;
-  const linked = demoFeePlayer(role);
+  const linked = demoLinkedPlayers(workspace, role);
   const playerExists = (id: string) =>
     workspace.teams.some((team) => team.players.some((player) => player.id === id));
 
@@ -267,7 +268,7 @@ export function applyDemoStore(
     if (!input || !item.active || store.orders.length >= 200) return null;
     const [quantity, size] = input;
     if (!numberIn(quantity, 1, 50) || quantity > demoStoreFree(store, item)) return null;
-    if (value && (value !== linked || !playerExists(value))) return null;
+    if (value && (!linked.includes(value) || !playerExists(value))) return null;
     if (item.sizes.length ? typeof size !== "string" || !item.sizes.includes(size) : size !== null)
       return null;
     const order: ItemOrder = {
