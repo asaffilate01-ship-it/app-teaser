@@ -34,6 +34,7 @@ import {
 } from "./demo-matchday.ts";
 import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
 import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.ts";
+import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./demo-bookings.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -231,6 +232,7 @@ export type DemoWorkspace = {
   travel: DemoTravel;
   fixtures: DemoFixture[];
   grounds: DemoGround[];
+  groundBookings: DemoGroundBookings;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -291,6 +293,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     matchday: seedDemoMatchday(id, teams, fixtures),
     store: seedDemoStore(id),
     travel: seedDemoTravel(id),
+    groundBookings: seedDemoBookings(),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -421,6 +424,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("travel:")) {
     const travel = applyDemoTravel(workspace, command, id);
     return travel ? commit({ ...workspace, travel }) : state;
+  }
+  if (command.action.startsWith("booking:")) {
+    const workspaces = applyDemoBooking(state, command, id);
+    return workspaces ? { workspaces, journal: [...state.journal, command] } : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
@@ -576,7 +583,7 @@ function parseCommand(value: unknown): DemoCommand | null {
       const field = row[key];
       const limit =
         (row["action"] === "store:add" ||
-          ["travel:plan", "travel:offer", "travel:approve"].includes(String(row["action"]))) &&
+          ["travel:plan", "travel:offer", "travel:approve", "booking:request", "booking:directory"].includes(String(row["action"]))) &&
         key === "value"
           ? 1600
           : row["action"] === "store:return" && key === "value"
