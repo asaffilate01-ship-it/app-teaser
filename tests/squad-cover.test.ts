@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildSquadCover, fixtureTimingRelation, selectionCommitments } from "../src/lib/squad-cover.ts";
+import {
+  buildSquadCover,
+  fixtureTimingRelation,
+  selectionCommitments,
+} from "../src/lib/squad-cover.ts";
 
 const event = {
   id: "fixture",
@@ -31,10 +35,7 @@ const pick = (id: string, slot = "playing", eventId = event.id) => ({
 
 test("an earlier known finish resolves timing without inventing a later duration", () => {
   assert.equal(fixtureTimingRelation(event, other), "overlap");
-  assert.equal(
-    fixtureTimingRelation(event, { ...other, starts_at: event.ends_at }),
-    "separate",
-  );
+  assert.equal(fixtureTimingRelation(event, { ...other, starts_at: event.ends_at }), "separate");
   assert.equal(fixtureTimingRelation({ ...event, ends_at: null }, other), "unknown");
   assert.equal(fixtureTimingRelation({ ...event, ends_at: null }, event), "overlap");
 });

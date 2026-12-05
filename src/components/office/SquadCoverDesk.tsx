@@ -43,8 +43,8 @@ export function SquadCoverDesk({
         </Pill>
       </div>
       <p className="office-meta">
-        Advisory candidates from the loaded eligible squad and verified replies. Availability is
-        not acceptance. No player is automatically selected.
+        Advisory candidates from the loaded eligible squad and verified replies. Availability is not
+        acceptance. No player is automatically selected.
       </p>
       {recordsBusy && (
         <p className="office-meta" role="status">
@@ -92,7 +92,10 @@ export function SquadCoverDesk({
       {rows.length === 0 && <Empty>No eligible candidates in this category.</Empty>}
       <div className="grid gap-2 xl:grid-cols-2">
         {visible.map((item) => (
-          <div key={item.playerId} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
+          <div
+            key={item.playerId}
+            className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 break-words font-semibold">
                 {nameOfPlayer(club, item.playerId)}
