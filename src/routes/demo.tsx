@@ -43,6 +43,18 @@ const destinations = [
 ] as const;
 type Destination = (typeof destinations)[number][0];
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
+const objectives: Record<PlatformRole, string> = {
+  owner: "Add a practice organisation, review the roster and coordinate the full handover.",
+  league_admin: "Create a fixture, review the competition and allocate an official.",
+  club_admin: "Add a team, review member records and prepare the club announcement.",
+  safeguarding_officer: "Review the sample guardian consent and fictional media release.",
+  treasurer: "Record a practice match fee and review the equipment request.",
+  team_manager: "Request a ground and publish a sample team sheet for members.",
+  scorer: "Start a two-over practice match, record extras and undo a delivery.",
+  coach: "Record a nets session and review the calculated practice scorecard.",
+  player: "Reply to availability and respond to the published practice selection.",
+  viewer: "Practise availability and selection responses for your linked fictional child.",
+};
 const button = "action-secondary min-h-11";
 const panel = "space-y-3 rounded-xl border border-border bg-card p-4";
 
@@ -111,7 +123,7 @@ function DemoRoute() {
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
-          <h1 className="font-display text-4xl font-bold">One code. Every role.</h1>
+          <h1 className="font-display text-4xl font-bold">One code. Ten practice roles.</h1>
           <p className="text-muted-foreground">
             Explore five fictional cricket organisations, try ten roles and practise scoring and
             club workflows without touching a real account.
@@ -220,7 +232,8 @@ function DemoWorkspaceView({
           {tab === "overview" && (
             <>
               <section className={panel}>
-                <h2 className="font-display text-xl font-bold">Practice dashboard</h2>
+                <h2 className="font-display text-xl font-bold">{roleLabels[role]} dashboard</h2>
+                <p className="text-sm text-muted-foreground">{objectives[role]}</p>
                 <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                   {[
                     ["Teams", workspace.teams.length],
@@ -242,8 +255,8 @@ function DemoWorkspaceView({
               <section className={panel}>
                 <h2 className="font-semibold">Shared training handover</h2>
                 <p className="text-sm">Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}</p>
-                <p className="text-sm">Player: {workspace.replies.player} · {workspace.accepted.player ? "Accepted" : "Not accepted"}</p>
-                <p className="text-sm">Parent: {workspace.replies.viewer} · {workspace.accepted.viewer ? "Accepted" : "Not accepted"}</p>
+                <p className="text-sm">Player: {workspace.replies.player} · {workspace.responses.player}</p>
+                <p className="text-sm">Parent: {workspace.replies.viewer} · {workspace.responses.viewer}</p>
                 <p className="text-sm">Ground: {workspace.steps.includes("booking-review") ? "Confirmed" : workspace.steps.includes("booking") ? "Requested" : "Not requested"}</p>
                 <p className="text-sm">Match fee: {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}</p>
               </section>
@@ -412,10 +425,11 @@ function TrainingDesk({ workspace, role, dispatch }: { workspace: DemoWorkspace;
             <h3 className="font-semibold">{member === "player" ? "Your sample player" : "Your linked sample child"}</h3>
             <p className="text-sm">Availability: {workspace.replies[member]}</p>
             <div className="flex flex-wrap gap-2">{["available", "maybe", "unavailable"].map((reply) => <button type="button" key={reply} className={button} aria-pressed={workspace.replies[member] === reply} onClick={() => dispatch("reply", "", reply)}>{reply}</button>)}</div>
-            <p className="text-sm">Team sheet: {workspace.steps.includes("selection") ? "Published" : "Not published"}</p>
+            <p className="text-sm">Team sheet: {workspace.steps.includes("selection") ? "Published" : "Not published"} · {workspace.responses[member]}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="action-primary min-h-11" disabled={!workspace.steps.includes("selection") || workspace.accepted[member]} onClick={() => dispatch("accept")}>Accept selection</button>
-              <button type="button" className={button} disabled={!workspace.accepted[member]} onClick={() => dispatch("withdraw")}>Withdraw acceptance</button>
+              <button type="button" className="action-primary min-h-11" disabled={!workspace.steps.includes("selection") || workspace.responses[member] === "accepted"} onClick={() => dispatch("accept")}>Accept selection</button>
+              <button type="button" className={button} disabled={!workspace.steps.includes("selection") || workspace.responses[member] === "declined"} onClick={() => dispatch("decline")}>Decline selection</button>
+              <button type="button" className={button} disabled={workspace.responses[member] !== "accepted"} onClick={() => dispatch("withdraw")}>Withdraw acceptance</button>
             </div>
           </div>
         )}

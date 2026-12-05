@@ -22,6 +22,7 @@ export type DemoTeam = { id: string; name: string };
 export type DemoSupplier = { id: string; name: string; category: SupplierCategory };
 export type DemoFixture = { id: string; home: string; away: string };
 export type DemoReply = "unanswered" | "available" | "maybe" | "unavailable";
+export type DemoSelectionResponse = "pending" | "accepted" | "declined" | "withdrawn";
 
 type TrainingStep = {
   id: string;
@@ -62,7 +63,7 @@ export type DemoWorkspace = {
   matches: Record<string, CricketMatch>;
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
-  accepted: Record<"player" | "viewer", boolean>;
+  responses: Record<"player" | "viewer", DemoSelectionResponse>;
 };
 
 export type DemoCommand = {
@@ -84,11 +85,13 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       id: "team-" + (index + 1),
       name: name + " " + label,
     })),
-    suppliers: supplierCategories.map((category, index) => ({
-      id: "supplier-" + (index + 1),
-      name: "Demo " + category + " Partner",
-      category,
-    })),
+    suppliers: supplierCategories.flatMap((category, index) =>
+      ["North", "South"].map((region, number) => ({
+        id: "supplier-" + (index * 2 + number + 1),
+        name: "Demo " + region + " " + category + " Partner",
+        category,
+      })),
+    ),
     fixtures: [
       { id: "fixture-1", home: "team-1", away: "team-2" },
       { id: "fixture-2", home: "team-2", away: "team-3" },
@@ -96,7 +99,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     matches: {},
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
-    accepted: { player: false, viewer: false },
+    responses: { player: "pending", viewer: "pending" },
   };
 }
 
@@ -222,11 +225,14 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       return commit({ ...workspace, replies: { ...workspace.replies, [role]: value } });
     }
     case "accept":
-      if (!isMember(role) || !workspace.steps.includes("selection") || workspace.accepted[role]) return state;
-      return commit({ ...workspace, accepted: { ...workspace.accepted, [role]: true } });
-    case "withdraw":
-      if (!isMember(role) || !workspace.accepted[role]) return state;
-      return commit({ ...workspace, accepted: { ...workspace.accepted, [role]: false } });
+    case "decline":
+    case "withdraw": {
+      if (!isMember(role) || !workspace.steps.includes("selection")) return state;
+      if (command.action === "withdraw" && workspace.responses[role] !== "accepted") return state;
+      const response = command.action === "accept" ? "accepted" : command.action === "decline" ? "declined" : "withdrawn";
+      if (workspace.responses[role] === response) return state;
+      return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
+    }
     case "start":
     case "ball":
     case "undo":
