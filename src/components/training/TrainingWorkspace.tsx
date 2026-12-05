@@ -25,7 +25,15 @@ import {
   type Drill,
 } from "@/lib/training";
 import { Empty, OfficeCard, OfficeField, Pill, day, fromLocal, when } from "@/components/office/ui";
-import type { Session, Attendance, Goal, Feedback, Fitness, NewTrainingSession, TrainingOperations } from "@/lib/training-contract";
+import type {
+  Session,
+  Attendance,
+  Goal,
+  Feedback,
+  Fitness,
+  NewTrainingSession,
+  TrainingOperations,
+} from "@/lib/training-contract";
 import {
   filterTrainingSessions,
   recordedAttendance,
@@ -34,9 +42,18 @@ import {
   type TrainingSessionFilter,
 } from "@/lib/training-workspace";
 
-export type TrainingProps = { organisationId: string; role: PlatformRole; club: PlatformDashboardData };
+export type TrainingProps = {
+  organisationId: string;
+  role: PlatformRole;
+  club: PlatformDashboardData;
+};
 /** Coaching: training sessions with a drill plan, attendance, and each player's goals, feedback and fitness. */
-export function TrainingWorkspace({ organisationId, role, club, operations }: TrainingProps & { operations: TrainingOperations }) {
+export function TrainingWorkspace({
+  organisationId,
+  role,
+  club,
+  operations,
+}: TrainingProps & { operations: TrainingOperations }) {
   const coach = can(role, "events.manage");
   const [tab, setTab] = useState<"sessions" | "players">("sessions");
   const [sessions, setSessions] = useState<Session[] | null>(null);
@@ -172,12 +189,7 @@ export function TrainingWorkspace({ organisationId, role, club, operations }: Tr
             <NewSession
               club={club}
               disabled={disabled}
-              onAdd={(row) =>
-                run(
-                  () => operations.addSession(row),
-                  "Session planned",
-                )
-              }
+              onAdd={(row) => run(() => operations.addSession(row), "Session planned")}
             />
           )}
           {sessions.length === 0 && (
@@ -247,23 +259,10 @@ export function TrainingWorkspace({ organisationId, role, club, operations }: Tr
               disabled={disabled}
               attendance={attendance.filter((a) => a.session_id === session.id)}
               onMark={(playerId, status) =>
-                run(
-                  () => operations.mark(session.id, playerId, status),
-                  "Attendance saved",
-                )
+                run(() => operations.mark(session.id, playerId, status), "Attendance saved")
               }
-              onCancel={() =>
-                run(
-                  () => operations.cancel(session.id),
-                  "Session cancelled",
-                )
-              }
-              onDelete={() =>
-                run(
-                  () => operations.remove(session.id),
-                  "Session removed",
-                )
-              }
+              onCancel={() => run(() => operations.cancel(session.id), "Session cancelled")}
+              onDelete={() => run(() => operations.remove(session.id), "Session removed")}
             />
           ))}
           {filtered.length > limit && (
@@ -489,7 +488,8 @@ function SessionCard({
       {!squad && <p className="office-meta">Team unavailable; attendance register is locked.</p>}
       {coach && squad && !session.cancelled_at && (
         <p className="office-meta mb-2">
-          {squad.filter((player) => attendance.some((mark) => mark.player_id === player.id)).length} of {squad.length} eligible players marked. Unmarked players are not counted as absent.
+          {squad.filter((player) => attendance.some((mark) => mark.player_id === player.id)).length}{" "}
+          of {squad.length} eligible players marked. Unmarked players are not counted as absent.
         </p>
       )}
       {session.focus && <p className="office-meta mb-2">Focus: {session.focus}</p>}
@@ -505,7 +505,10 @@ function SessionCard({
       {!coach && attendance.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {attendance.map((mark) => (
-            <Pill key={mark.player_id}>{club.players.find((player) => player.id === mark.player_id)?.name ?? "Linked player"}: {mark.status}</Pill>
+            <Pill key={mark.player_id}>
+              {club.players.find((player) => player.id === mark.player_id)?.name ?? "Linked player"}
+              : {mark.status}
+            </Pill>
           ))}
         </div>
       )}
@@ -547,7 +550,9 @@ function SessionCard({
                 key={player.id}
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-1.5"
               >
-                <span className="min-w-0 flex-1 break-words text-sm font-semibold">{player.name}</span>
+                <span className="min-w-0 flex-1 break-words text-sm font-semibold">
+                  {player.name}
+                </span>
                 {statuses.map((status) => (
                   <button
                     key={status}
@@ -832,12 +837,11 @@ function PlayerRecordPanel({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (note.trim().length < 2) return;
-                void run(
-                  () => operations.addFeedback(playerId, kind, note.trim()),
-                  "Saved",
-                ).then((saved) => {
-                  if (saved) setNote("");
-                });
+                void run(() => operations.addFeedback(playerId, kind, note.trim()), "Saved").then(
+                  (saved) => {
+                    if (saved) setNote("");
+                  },
+                );
               }}
             >
               <div className="flex gap-1.5">
@@ -897,12 +901,11 @@ function PlayerRecordPanel({
                 e.preventDefault();
                 const v = Number(value);
                 if (!value.trim() || !Number.isFinite(v) || v < 0) return;
-                void run(
-                  () => operations.addFitness(playerId, testId, v),
-                  "Result saved",
-                ).then((saved) => {
-                  if (saved) setValue("");
-                });
+                void run(() => operations.addFitness(playerId, testId, v), "Result saved").then(
+                  (saved) => {
+                    if (saved) setValue("");
+                  },
+                );
               }}
             >
               <select

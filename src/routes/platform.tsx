@@ -2490,8 +2490,22 @@ function PlayerForm({ data, run }: { data: PlatformDashboardData; run: RunAction
   );
 }
 
-function Safeguarding({ data, role, run }: { data: PlatformDashboardData; role: PlatformRole; run: RunAction }) {
-  return <SafeguardingWorkspace data={data} role={role} onSave={(decision) => run(() => recordPlayerConsent(decision))} />;
+function Safeguarding({
+  data,
+  role,
+  run,
+}: {
+  data: PlatformDashboardData;
+  role: PlatformRole;
+  run: RunAction;
+}) {
+  return (
+    <SafeguardingWorkspace
+      data={data}
+      role={role}
+      onSave={(decision) => run(() => recordPlayerConsent(decision))}
+    />
+  );
 }
 
 function BillingReturnNotice({

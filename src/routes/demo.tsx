@@ -84,7 +84,8 @@ const objectives: Record<PlatformRole, string> = {
   owner: "Add a practice organisation, review the roster and coordinate the full handover.",
   league_admin: "Create a fixture, review the competition and allocate an official.",
   club_admin: "Add a team, review member records and prepare the club announcement.",
-  safeguarding_officer: "Record and revise a fictional consent decision, then practise junior travel approval.",
+  safeguarding_officer:
+    "Record and revise a fictional consent decision, then practise junior travel approval.",
   treasurer: "Record a practice match fee and review the equipment request.",
   team_manager: "Request a ground and publish a sample team sheet for members.",
   scorer: "Start a two-over practice match, record extras and undo a delivery.",
@@ -241,7 +242,8 @@ function DemoWorkspaceView({
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
-  const academyClub = role !== "supplier" ? projectDemoOffice(workspace, role, Date.now()).club : null;
+  const academyClub =
+    role !== "supplier" ? projectDemoOffice(workspace, role, Date.now()).club : null;
   const assessments = demoAssessments(
     workspace,
     role,
@@ -413,7 +415,10 @@ function DemoWorkspaceView({
             )}
             layout="rail"
             groups={[
-              { label: "People & coaching", sections: ["academy", "coaching", "safety", "training"] },
+              {
+                label: "People & coaching",
+                sections: ["academy", "coaching", "safety", "training"],
+              },
               {
                 label: "Club operations",
                 sections: ["suppliers", "fees", "store", "travel", "bookings"],
@@ -595,7 +600,13 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "coaching" && canViewDemoCoaching(role) && (
-              <DemoCoachingDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} readCurrent={readCurrent} />
+              <DemoCoachingDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+                readCurrent={readCurrent}
+              />
             )}
             {tab === "safety" && academyClub && canViewDemoSafety(role) && (
               <SafeguardingWorkspace
@@ -604,10 +615,20 @@ function DemoWorkspaceView({
                 role={role}
                 practice
                 onSave={async (decision) => {
-                  if (!dispatch("consent:record", decision.playerId, JSON.stringify([
-                    decision.recording, decision.coachingAnalysis, decision.publicHighlights,
-                    decision.biometricAnalysis,
-                  ]), new Date().toISOString())) throw new Error("Practice consent decision rejected.");
+                  if (
+                    !dispatch(
+                      "consent:record",
+                      decision.playerId,
+                      JSON.stringify([
+                        decision.recording,
+                        decision.coachingAnalysis,
+                        decision.publicHighlights,
+                        decision.biometricAnalysis,
+                      ]),
+                      new Date().toISOString(),
+                    )
+                  )
+                    throw new Error("Practice consent decision rejected.");
                 }}
               />
             )}
@@ -650,10 +671,10 @@ function DemoWorkspaceView({
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
-                    Guardian-link changes, full safeguarding evidence, live cameras,
-                    notifications, website publishing, umpire payments and AI/MCP integrations are
-                    not practical training modules yet. The old walkthrough buttons have been
-                    removed rather than counting them as completed workflows.
+                    Guardian-link changes, full safeguarding evidence, live cameras, notifications,
+                    website publishing, umpire payments and AI/MCP integrations are not practical
+                    training modules yet. The old walkthrough buttons have been removed rather than
+                    counting them as completed workflows.
                   </p>
                 </section>
               </>

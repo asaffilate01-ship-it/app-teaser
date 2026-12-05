@@ -40,11 +40,14 @@ export interface Fitness {
   recorded_on: string;
 }
 
-
 export type NewTrainingSession = Omit<Session, "id" | "cancelled_at">;
 export interface TrainingOperations {
-  loadSchedule: (current: () => boolean) => Promise<{ sessions: Session[]; attendance: Attendance[] }>;
-  loadPlayer: (playerId: string) => Promise<{ goals: Goal[]; feedback: Feedback[]; fitness: Fitness[] }>;
+  loadSchedule: (
+    current: () => boolean,
+  ) => Promise<{ sessions: Session[]; attendance: Attendance[] }>;
+  loadPlayer: (
+    playerId: string,
+  ) => Promise<{ goals: Goal[]; feedback: Feedback[]; fitness: Fitness[] }>;
   addSession: (row: NewTrainingSession) => Promise<void>;
   mark: (sessionId: string, playerId: string, status: string) => Promise<void>;
   cancel: (sessionId: string) => Promise<void>;

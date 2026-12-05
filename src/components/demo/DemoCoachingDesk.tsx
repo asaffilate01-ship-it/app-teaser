@@ -11,7 +11,10 @@ import type { TrainingOperations } from "@/lib/training-contract";
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
 
 export function DemoCoachingDesk({
-  workspace, role, dispatch, readCurrent,
+  workspace,
+  role,
+  dispatch,
+  readCurrent,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
@@ -22,11 +25,13 @@ export function DemoCoachingDesk({
   dispatchRef.current = dispatch;
   const { club } = projectDemoOffice(workspace, role, Date.now());
   const linked = demoFeePlayer(role);
-  const coachingClub = can(role, "events.manage") ? club : {
-    ...club,
-    players: club.players.filter((player) => player.id === linked),
-    teams: club.teams.filter((team) => linked && team.playerIds.includes(linked)),
-  };
+  const coachingClub = can(role, "events.manage")
+    ? club
+    : {
+        ...club,
+        players: club.players.filter((player) => player.id === linked),
+        teams: club.teams.filter((team) => linked && team.playerIds.includes(linked)),
+      };
   // Stable adapter for the keyed organisation/role. Reads always use the current local
   // journal rather than a captured snapshot after an asynchronous save.
   const [operations] = useState<TrainingOperations>(() => {
@@ -55,17 +60,27 @@ export function DemoCoachingDesk({
           fitness: data.fitness.filter((row) => row.player_id === id),
         };
       },
-      addSession: (row) => write("coaching:session", "", JSON.stringify([
-        row.title, row.starts_at, row.team_id, row.location, row.focus,
-        row.plan.map((drill) => drill.drillId),
-      ])),
+      addSession: (row) =>
+        write(
+          "coaching:session",
+          "",
+          JSON.stringify([
+            row.title,
+            row.starts_at,
+            row.team_id,
+            row.location,
+            row.focus,
+            row.plan.map((drill) => drill.drillId),
+          ]),
+        ),
       mark: (sessionId, playerId, status) => write("coaching:mark", sessionId, playerId, status),
       cancel: (id) => write("coaching:cancel", id, new Date().toISOString()),
       remove: (id) => write("coaching:remove", id),
       addGoal: (id, title, targetDate) => write("coaching:goal", id, title, targetDate ?? ""),
       progress: (id, goal, progress) => write("coaching:progress", goal.id, String(progress), id),
       addFeedback: (id, kind, body) => write("coaching:feedback", id, body, kind),
-      addFitness: (id, test, result) => write("coaching:fitness", id, String(result), JSON.stringify([test, localPaymentDay()])),
+      addFitness: (id, test, result) =>
+        write("coaching:fitness", id, String(result), JSON.stringify([test, localPaymentDay()])),
     };
   });
   return (
@@ -79,7 +94,12 @@ export function DemoCoachingDesk({
           performance or personal information.
         </p>
       </section>
-      <TrainingWorkspace organisationId={workspace.id} role={role} club={coachingClub} operations={operations} />
+      <TrainingWorkspace
+        organisationId={workspace.id}
+        role={role}
+        club={coachingClub}
+        operations={operations}
+      />
     </div>
   );
 }

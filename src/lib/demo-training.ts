@@ -596,21 +596,23 @@ function parseCommand(value: unknown): DemoCommand | null {
     !fields.every((key) => {
       const field = row[key];
       const limit =
-        row["action"] === "coaching:feedback" && key === "value" ? 2000 :
-        row["action"] === "coaching:session" && key === "value" ? 1600 :
-                (row["action"] === "store:add" ||
-          [
-            "travel:plan",
-            "travel:offer",
-            "travel:approve",
-            "booking:request",
-            "booking:directory",
-          ].includes(String(row["action"]))) &&
-        key === "value"
-          ? 1600
-          : row["action"] === "store:return" && key === "value"
-            ? 1000
-            : 160;
+        row["action"] === "coaching:feedback" && key === "value"
+          ? 2000
+          : row["action"] === "coaching:session" && key === "value"
+            ? 1600
+            : (row["action"] === "store:add" ||
+                  [
+                    "travel:plan",
+                    "travel:offer",
+                    "travel:approve",
+                    "booking:request",
+                    "booking:directory",
+                  ].includes(String(row["action"]))) &&
+                key === "value"
+              ? 1600
+              : row["action"] === "store:return" && key === "value"
+                ? 1000
+                : 160;
       return typeof field === "string" && field.length <= limit;
     })
   )

@@ -1,6 +1,13 @@
 import { getCloudClient } from "@/lib/cloud";
 import { collectVerifiedDashboardPages } from "@/lib/dashboard-load";
-import type { Attendance, Session, Goal, Feedback, Fitness, TrainingOperations } from "./training-contract";
+import type {
+  Attendance,
+  Session,
+  Goal,
+  Feedback,
+  Fitness,
+  TrainingOperations,
+} from "./training-contract";
 
 async function mustReceipt(
   request: PromiseLike<{ data: unknown; error: { message: string } | null }>,
@@ -9,7 +16,6 @@ async function mustReceipt(
   if (error) throw new Error(error.message);
   if (!data) throw new Error("The change could not be confirmed. Refresh before retrying.");
 }
-
 
 export function cloudTrainingOperations(
   organisationId: string,
@@ -91,38 +97,91 @@ export function cloudTrainingOperations(
 
       return { goals: g as Goal[], feedback: f as Feedback[], fitness: x as Fitness[] };
     },
-    addSession: (row) => mustReceipt(
-      db.from("training_sessions").insert({ ...row, organisation_id: organisationId }).select("id").single(),
-    ),
-    mark: (sessionId, playerId, status) => mustReceipt(
-      db.from("training_attendance").upsert({
-        session_id: sessionId, organisation_id: organisationId, player_id: playerId, status,
-        updated_at: new Date().toISOString(),
-      }).select("session_id,player_id,status").single(),
-    ),
-    cancel: (sessionId) => mustReceipt(
-      db.from("training_sessions").update({ cancelled_at: new Date().toISOString() })
-        .eq("id", sessionId).eq("organisation_id", organisationId).select("id").single(),
-    ),
-    remove: (sessionId) => mustReceipt(
-      db.from("training_sessions").delete().eq("id", sessionId)
-        .eq("organisation_id", organisationId).select("id").single(),
-    ),
-    addGoal: (playerId, title, targetDate) => mustReceipt(
-      db.from("player_goals").insert({ organisation_id: organisationId, player_id: playerId, title, target_date: targetDate }).select("id").single(),
-    ),
-    progress: (playerId, goal, progress) => mustReceipt(
-      db.from("player_goals").update({
-        progress,
-        status: progress === 100 ? "achieved" : goal.status,
-        updated_at: new Date().toISOString(),
-      }).eq("id", goal.id).eq("organisation_id", organisationId).eq("player_id", playerId).select("id").single(),
-    ),
-    addFeedback: (playerId, kind, body) => mustReceipt(
-      db.from("player_feedback").insert({ organisation_id: organisationId, player_id: playerId, kind, body }).select("id").single(),
-    ),
-    addFitness: (playerId, test, value) => mustReceipt(
-      db.from("fitness_results").insert({ organisation_id: organisationId, player_id: playerId, test, value }).select("id").single(),
-    ),
+    addSession: (row) =>
+      mustReceipt(
+        db
+          .from("training_sessions")
+          .insert({ ...row, organisation_id: organisationId })
+          .select("id")
+          .single(),
+      ),
+    mark: (sessionId, playerId, status) =>
+      mustReceipt(
+        db
+          .from("training_attendance")
+          .upsert({
+            session_id: sessionId,
+            organisation_id: organisationId,
+            player_id: playerId,
+            status,
+            updated_at: new Date().toISOString(),
+          })
+          .select("session_id,player_id,status")
+          .single(),
+      ),
+    cancel: (sessionId) =>
+      mustReceipt(
+        db
+          .from("training_sessions")
+          .update({ cancelled_at: new Date().toISOString() })
+          .eq("id", sessionId)
+          .eq("organisation_id", organisationId)
+          .select("id")
+          .single(),
+      ),
+    remove: (sessionId) =>
+      mustReceipt(
+        db
+          .from("training_sessions")
+          .delete()
+          .eq("id", sessionId)
+          .eq("organisation_id", organisationId)
+          .select("id")
+          .single(),
+      ),
+    addGoal: (playerId, title, targetDate) =>
+      mustReceipt(
+        db
+          .from("player_goals")
+          .insert({
+            organisation_id: organisationId,
+            player_id: playerId,
+            title,
+            target_date: targetDate,
+          })
+          .select("id")
+          .single(),
+      ),
+    progress: (playerId, goal, progress) =>
+      mustReceipt(
+        db
+          .from("player_goals")
+          .update({
+            progress,
+            status: progress === 100 ? "achieved" : goal.status,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", goal.id)
+          .eq("organisation_id", organisationId)
+          .eq("player_id", playerId)
+          .select("id")
+          .single(),
+      ),
+    addFeedback: (playerId, kind, body) =>
+      mustReceipt(
+        db
+          .from("player_feedback")
+          .insert({ organisation_id: organisationId, player_id: playerId, kind, body })
+          .select("id")
+          .single(),
+      ),
+    addFitness: (playerId, test, value) =>
+      mustReceipt(
+        db
+          .from("fitness_results")
+          .insert({ organisation_id: organisationId, player_id: playerId, test, value })
+          .select("id")
+          .single(),
+      ),
   };
 }
