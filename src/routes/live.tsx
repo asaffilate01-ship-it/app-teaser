@@ -258,6 +258,8 @@ function LiveCentrePage() {
             type="button"
             className="action-secondary shrink-0"
             onClick={() => void centre.refresh()}
+            disabled={centre.status === "unavailable"}
+            aria-label="Refresh live scores"
           >
             <RotateCw className="size-4" aria-hidden="true" />
             {centre.status === "stale" || centre.status === "error"
@@ -342,6 +344,9 @@ function LiveCentrePage() {
                     {item.label} ({item.count})
                   </option>
                 ))}
+                {search.region && !options.regions.some((item) => item.value === search.region) && (
+                  <option value={search.region}>{search.region} (0)</option>
+                )}
               </select>
             </label>
             <label className="live-field">
@@ -357,6 +362,10 @@ function LiveCentrePage() {
                     {item.label} ({item.count})
                   </option>
                 ))}
+                {search.competition &&
+                  !options.competitions.some((item) => item.value === search.competition) && (
+                    <option value={search.competition}>Selected competition (0)</option>
+                  )}
               </select>
             </label>
             <label className="live-field live-field-search">
@@ -396,7 +405,9 @@ function LiveCentrePage() {
               <div className="broadcast-panel text-center">
                 <p className="text-lg font-bold">Live scores can't be reached right now</p>
                 <p className="mt-1 text-sm scoreboard-muted">
-                  Check your connection — we'll keep trying every few seconds.
+                  {centre.status === "unavailable"
+                    ? "This installation is not connected to the public match feed."
+                    : "Check your connection — we'll keep trying automatically."}
                 </p>
               </div>
             ) : groups.length === 0 ? (
