@@ -166,7 +166,11 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
                             aria-pressed={answers.get(playerId) === status}
                             disabled={closed || writesDisabled || ambiguous}
                             onClick={() => {
-                              if (ambiguous || writesDisabled || !personalReplyOpen(event, Date.now()))
+                              if (
+                                ambiguous ||
+                                writesDisabled ||
+                                !personalReplyOpen(event, Date.now())
+                              )
                                 return;
                               void act(
                                 () =>

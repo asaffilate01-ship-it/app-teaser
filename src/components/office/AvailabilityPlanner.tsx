@@ -103,7 +103,10 @@ export function AvailabilityPlanner({
             Records are refreshing or may be stale. Verify the current squad before acting.
           </p>
         )}
-        <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4" aria-label="Fixture response filters">
+        <div
+          className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4"
+          aria-label="Fixture response filters"
+        >
           {filters.map(([value, label]) => (
             <button
               key={value}

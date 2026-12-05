@@ -208,9 +208,7 @@ export function MyMatchdayPanel({
           </p>
         </OfficeCard>
       )}
-      {schedule.length === 0 && (
-        <Empty>No upcoming events match this player and date range.</Empty>
-      )}
+      {schedule.length === 0 && <Empty>No upcoming events match this player and date range.</Empty>}
       {schedule.slice(0, limit).map(({ event, playerIds }) => {
         const rides = data.rides.filter(
           (ride) =>
@@ -297,7 +295,11 @@ export function MyMatchdayPanel({
                             aria-label={`${nameOfPlayer(club, id)}: ${replyLabels[status]}`}
                             disabled={writesDisabled || ambiguous || selected}
                             onClick={() => {
-                              if (writesDisabled || ambiguous || !personalReplyOpen(event, Date.now()))
+                              if (
+                                writesDisabled ||
+                                ambiguous ||
+                                !personalReplyOpen(event, Date.now())
+                              )
                                 return;
                               void act(
                                 () =>
