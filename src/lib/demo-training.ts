@@ -33,7 +33,8 @@ export const supplierCategories = [
 
 type DemoKind = (typeof demoKinds)[number];
 type SupplierCategory = (typeof supplierCategories)[number];
-export type DemoTeam = { id: string; name: string };
+export type DemoPlayer = { id: string; name: string };
+export type DemoTeam = { id: string; name: string; players: DemoPlayer[] };
 export type DemoSupplier = { id: string; name: string; category: SupplierCategory };
 export type DemoFixture = { id: string; home: string; away: string };
 export type DemoReply = "unanswered" | "available" | "maybe" | "unavailable";
@@ -216,6 +217,17 @@ export type DemoCommand = {
 };
 export type DemoState = { workspaces: DemoWorkspace[]; journal: DemoCommand[] };
 
+function seedTeam(id: string, name: string): DemoTeam {
+  return {
+    id,
+    name,
+    players: Array.from({ length: 6 }, (_, index) => ({
+      id: id + "-player-" + (index + 1),
+      name: "Practice player " + (index + 1),
+    })),
+  };
+}
+
 function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace {
   const suppliers = supplierCategories.flatMap((category, index) =>
     ["North", "South"].map((region, number) => ({
@@ -228,10 +240,9 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     id,
     name,
     kind,
-    teams: ["First XI", "Second XI", "Development XI"].map((label, index) => ({
-      id: "team-" + (index + 1),
-      name: name + " " + label,
-    })),
+    teams: ["First XI", "Second XI", "Development XI"].map((label, index) =>
+      seedTeam("team-" + (index + 1), name + " " + label),
+    ),
     suppliers,
     commerce: seedDemoCommerce(suppliers),
     fixtures: [
@@ -290,8 +301,8 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
   return createMatch({
     homeTeamName: home.name,
     awayTeamName: away.name,
-    homePlayers: Array.from({ length: 6 }, (_, i) => "Home player " + (i + 1)),
-    awayPlayers: Array.from({ length: 6 }, (_, i) => "Away player " + (i + 1)),
+    homePlayers: home.players.map((player) => player.name),
+    awayPlayers: away.players.map((player) => player.name),
     battingFirst: "home",
     settings: {
       format: "Custom",
@@ -361,8 +372,22 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.teams.some((item) => sameName(item.name, value))) return state;
       return commit({
         ...workspace,
-        teams: [...workspace.teams, { id: "team-new-" + id, name: value }],
+        teams: [...workspace.teams, seedTeam("team-new-" + id, value)],
       });
+    case "player": {
+      const team = workspace.teams.find((item) => item.id === command.target);
+      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30)
+        return state;
+      if (team.players.some((item) => sameName(item.name, value))) return state;
+      return commit({
+        ...workspace,
+        teams: workspace.teams.map((item) =>
+          item.id === team.id
+            ? { ...item, players: [...item.players, { id: "player-new-" + id, name: value }] }
+            : item,
+        ),
+      });
+    }
     case "supplier": {
       const category = supplierCategories.find((item) => item === command.other);
       if (!can(role, "store.manage") || !value || !category || workspace.suppliers.length >= 50)
