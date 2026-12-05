@@ -182,10 +182,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
       (value !== "tickets" || isTicketGate(role)),
   );
   const navigation = officeNavigation(visibleTabs, role);
-  const sections = [
-    { label: "Quick access", items: navigation.primary },
-    ...navigation.secondary,
-  ]
+  const sections = [{ label: "Quick access", items: navigation.primary }, ...navigation.secondary]
     .filter((group) => group.items.length > 0)
     .map((group) => ({
       label: group.label,
