@@ -18,9 +18,9 @@ and fixtures. New fixtures are playable through the real cricket scoring engine.
 
 | Area | Demo implementation | Production parity remaining |
 | --- | --- | --- |
-| Owner / league / club | Add organisation, team, player and fixture; review completed scores and calculate practice points table | Real tenancy provisioning, membership, competition generator and full competition rules |
+| Owner / league / club | Add organisation, team, player and ground; actual fixture builder, reviewed scores and practice points table | Real tenancy provisioning, membership and full competition rules |
 | Scorer / player | Actual two-over scoring, extras, wickets, undo, innings, scorecard | Full production setup, scoring duties, live sync, camera, offline recovery and result publishing |
-| Team manager / player / guardian | Practice availability, publish, accept, decline, withdraw and role handover | Real roster editing and versioned server-side selection responses |
+| Team manager / player / guardian | Actual availability planner, team selection, My Cricket schedule, local fixture responses | Production acceptance records, complete travel, kit and server-side integration parity |
 | Treasurer / member fees | Scoped local charges, partial receipts, member claims and approval/rejection | Production ledger, real payment verification, reconciliation and Stripe |
 | Safeguarding | Sample consent and media review prerequisites | Real guardian linking, restricted evidence, consent changes and audit |
 | Coach | Practice session and deterministic score briefing | Full academy, annotated video and player-development tools |
@@ -55,7 +55,9 @@ Switch to Player or Member / parent to use the actual My Cricket schedule, submi
 export the fictional calendar and view published selections. Fixture-specific acceptance,
 decline and withdrawal are additional local training actions. A revised lineup requires
 new responses. New practice scoring uses a published home lineup, if present; existing
-scorecards remain unchanged. The legacy guided selection and fee buttons are retired from
+scorecards remain unchanged. Dated fixtures use their saved start and ground in the shared planner.
+The two seed fixtures have relative scenario dates; additional undated drafts stay in Matches
+until a dated fixture is created. The legacy guided selection and fee buttons are retired from
 the training UI but their journal entries remain replayable.
 
 The shared screens have required mutation adapters: production uses its existing authenticated
@@ -71,6 +73,17 @@ review the claim, approve or reject it, add new charges to any practice roster p
 partial manual receipts. Pending claims reserve the available balance without counting as paid.
 Only the linked fictional member sees their own charges and receipts. No payment provider is used.
 The older guided fee exercise is a separate walkthrough and does not create ledger entries.
+
+### Actual fixture-builder interface
+
+As an owner, league admin or club admin, open Matches. Add another fictional ground or
+team, then use the same fixture-builder component as the live club platform: select teams,
+single or double round robin, start date, time, interval and grounds. Preview the schedule
+and save the whole batch. The local adapter validates the same exact-start conflict rules,
+rejects unknown teams and grounds, and commits all fixtures or none. Generated fixtures
+appear in the practice match selector and retain their date, ground and round. This component
+has no default cloud write: the live wrapper supplies the production persistence function;
+the demo supplies a local journal adapter. Up to 50 fixtures per practice organisation.
 
 ### Scoring to standings
 

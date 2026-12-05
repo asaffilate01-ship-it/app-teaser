@@ -107,3 +107,21 @@ test("a published home lineup is carried into a real practice match snapshot", (
   state = act(state, { action: "matchday:slot", value: "team-1-player-5", other: "playing" });
   assert.equal(state.workspaces[0]!.matches["fixture-1"], match);
 });
+
+test("dated generated fixtures appear in the shared planner with their saved venue and time", () => {
+  let state = createDemoState();
+  const start = "2027-01-10T13:00:00.000Z";
+  state = act(state, {
+    role: "owner",
+    action: "fixture",
+    target: "team-1",
+    other: "team-3",
+    value: JSON.stringify([start, "ground-1", "Round 2"]),
+  });
+  const workspace = state.workspaces[0]!;
+  const fixture = workspace.fixtures.at(-1)!;
+  const projected = projectDemoOffice(workspace, "team_manager", Date.parse(stamp));
+  const event = projected.data.events.find((item) => item.id === fixture.id);
+  assert.equal(event?.starts_at, start);
+  assert.equal(event?.location, "Practice Pavilion");
+});

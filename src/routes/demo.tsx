@@ -19,10 +19,13 @@ import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
 import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
 import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
+import { FixtureBuilderView, type FixtureBatchInput } from "@/components/league/FixtureBuilderView";
+import { demoFixtureBuilderData, demoFixtureLimit } from "@/lib/demo-fixtures";
 import { demoMatchdayEnabled } from "@/lib/demo-matchday";
 import { canViewDemoFinance } from "@/lib/demo-finance";
 import {
   applyDemoCommand,
+  applyDemoFixtureBatch,
   createDemoState,
   demoActivity,
   demoCode,
@@ -228,6 +231,14 @@ function DemoWorkspaceView({
     setFeedback("Practice change recorded. Switch roles to see the handover.");
     if (action === "workspace") setWorkspaceId(next.workspaces.at(-1)!.id);
     return true;
+  };
+  const createPracticeFixtures = async ({ competition, fixtures }: FixtureBatchInput) => {
+    const next = applyDemoFixtureBatch(state, workspace.id, role, competition.id, fixtures);
+    if (!next)
+      throw new Error("The practice fixture batch was rejected. Check dates, teams and capacity.");
+    save(next);
+    setFeedback("Practice fixtures saved. Choose a new fixture in Matches to score it.");
+    return fixtures.length;
   };
   const reset = () => {
     if (!window.confirm("Reset all five practice organisations and remove added records?")) return;
@@ -472,6 +483,7 @@ function DemoWorkspaceView({
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
+                createFixtures={createPracticeFixtures}
               />
             )}
             {tab === "matchday" && demoMatchdayEnabled(role) && (
@@ -739,14 +751,18 @@ function MatchesDesk({
   workspace,
   role,
   dispatch,
+  createFixtures,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
+  createFixtures: (input: FixtureBatchInput) => Promise<number>;
 }) {
   const [fixtureId, setFixtureId] = useState(workspace.fixtures[0]!.id);
   const [home, setHome] = useState(workspace.teams[0]!.id);
   const [away, setAway] = useState(workspace.teams[1]!.id);
+  const [groundName, setGroundName] = useState("");
+  const builderData = demoFixtureBuilderData(workspace);
   const fixture = workspace.fixtures.find((item) => item.id === fixtureId);
   const name = (id: string) => workspace.teams.find((item) => item.id === id)?.name ?? "Team";
   const match = fixture && workspace.matches[fixture.id];
@@ -768,6 +784,8 @@ function MatchesDesk({
             {workspace.fixtures.map((item) => (
               <option key={item.id} value={item.id}>
                 {name(item.home)} v {name(item.away)}
+                {item.roundName ? " — " + item.roundName : ""}
+                {item.startsAt ? " — " + new Date(item.startsAt).toLocaleDateString() : " — draft"}
               </option>
             ))}
           </select>
@@ -816,6 +834,76 @@ function MatchesDesk({
             </button>
           </form>
         )}
+      </section>
+      {can(role, "bookings.manage") && (
+        <form
+          className={panel}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (dispatch("ground", "", groundName)) setGroundName("");
+          }}
+        >
+          <h2 className="font-semibold">Practice grounds</h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {workspace.grounds.map((ground) => (
+              <div key={ground.id} className="break-words rounded-lg border border-border p-3">
+                {ground.name}
+              </div>
+            ))}
+          </div>
+          <label className="block">
+            <span className="office-label">New fictional ground</span>
+            <input
+              className="scorer-input"
+              maxLength={80}
+              required
+              value={groundName}
+              onChange={(event) => setGroundName(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="action-primary min-h-11">
+            Add practice ground
+          </button>
+        </form>
+      )}
+      {can(role, "fixtures.manage") && (
+        <FixtureBuilderView
+          data={builderData}
+          maxFixtures={Math.max(0, demoFixtureLimit - workspace.fixtures.length)}
+          onCreate={createFixtures}
+        />
+      )}
+      <section className={panel}>
+        <h2 className="font-semibold">Fixture schedule</h2>
+        <div className="grid gap-2 xl:grid-cols-2">
+          {workspace.fixtures.map((item) => (
+            <article
+              id={"fixture-" + item.id}
+              key={item.id}
+              className="scroll-mt-24 space-y-1 rounded-lg border border-border p-3"
+            >
+              <p className="office-label">{item.roundName ?? "Practice fixture"}</p>
+              <h3 className="break-words font-semibold">
+                {name(item.home)} v {name(item.away)}
+              </h3>
+              <p className="office-meta">
+                {item.startsAt ? new Date(item.startsAt).toLocaleString() : "Undated draft"}
+              </p>
+              <p className="office-meta">
+                {workspace.grounds.find((ground) => ground.id === item.groundId)?.name ??
+                  "Ground not assigned"}
+              </p>
+              <button
+                type="button"
+                className={button}
+                aria-pressed={fixtureId === item.id}
+                onClick={() => setFixtureId(item.id)}
+              >
+                Open fixture
+              </button>
+            </article>
+          ))}
+        </div>
       </section>
       {fixture && !match && (
         <section className={panel}>

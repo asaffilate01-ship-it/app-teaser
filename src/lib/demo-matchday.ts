@@ -232,7 +232,8 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     const home = teams.find((team) => team.id === fixture.home);
     const away = teams.find((team) => team.id === fixture.away);
     if (!home || !away || (!manager && (!linked || !home.playerIds.includes(linked)))) return [];
-    const starts = now + (index + 2) * 86_400_000;
+    if (!fixture.startsAt && !["fixture-1", "fixture-2"].includes(fixture.id)) return [];
+    const starts = fixture.startsAt ? Date.parse(fixture.startsAt) : now + (index + 2) * 86_400_000;
     return [
       {
         id: fixture.id,
@@ -241,7 +242,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
         kind: "match",
         team_id: home.id,
         match_id: null,
-        location: "Fictional practice ground",
+        location: workspace.grounds.find((ground) => ground.id === fixture.groundId)?.name ?? null,
         starts_at: new Date(starts).toISOString(),
         ends_at: new Date(starts + 3 * 3_600_000).toISOString(),
         reply_by: new Date(starts - 86_400_000).toISOString(),
@@ -282,7 +283,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
         consent: null,
       })),
     ),
-    grounds: [],
+    grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),
     competitions: [],
     fixtures: [],
     matches: [],

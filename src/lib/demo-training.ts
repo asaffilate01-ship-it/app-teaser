@@ -32,6 +32,16 @@ import {
   seedDemoMatchday,
   type DemoMatchday,
 } from "./demo-matchday.ts";
+import type { ProposedFixture } from "./fixture-builder.ts";
+import {
+  demoCompetitionId,
+  demoFixtureMetadata,
+  demoFixtureLimit,
+  validateDemoFixture,
+  type DemoFixture,
+  type DemoGround,
+} from "./demo-fixtures.ts";
+export type { DemoFixture } from "./demo-fixtures.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
@@ -51,7 +61,6 @@ type SupplierCategory = (typeof supplierCategories)[number];
 export type DemoPlayer = { id: string; name: string };
 export type DemoTeam = { id: string; name: string; players: DemoPlayer[] };
 export type DemoSupplier = { id: string; name: string; category: SupplierCategory };
-export type DemoFixture = { id: string; home: string; away: string };
 export type DemoReply = "unanswered" | "available" | "maybe" | "unavailable";
 export type DemoSelectionResponse = "pending" | "accepted" | "declined" | "withdrawn";
 
@@ -217,6 +226,7 @@ export type DemoWorkspace = {
   finance: DemoFinance;
   matchday: DemoMatchday;
   fixtures: DemoFixture[];
+  grounds: DemoGround[];
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -269,6 +279,10 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     suppliers,
     commerce: seedDemoCommerce(suppliers),
     finance: seedDemoFinance(),
+    grounds: [
+      { id: "ground-1", name: "Practice Pavilion" },
+      { id: "ground-2", name: "Practice Oval" },
+    ],
     fixtures,
     matchday: seedDemoMatchday(id, teams, fixtures),
     matches: {},
@@ -334,9 +348,11 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
       oversPerInnings: 2,
       inningsPerSide: 1,
       ballsPerOver: 6,
-      ground: "Practice ground",
+      ground:
+        workspace.grounds.find((ground) => ground.id === fixture.groundId)?.name ??
+        "Practice ground",
       weather: "Dry",
-      startTime: new Date().toISOString(),
+      startTime: fixture.startsAt ?? new Date().toISOString(),
       rules: { freeHit: true },
     },
   });
@@ -437,26 +453,25 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         },
       });
     }
-    case "fixture":
-      if (
-        !can(role, "fixtures.manage") ||
-        workspace.fixtures.length >= 50 ||
-        command.target === command.other
-      )
-        return state;
-      if (
-        ![command.target, command.other].every((teamId) =>
-          workspace.teams.some((team) => team.id === teamId),
-        )
-      )
-        return state;
+    case "ground":
+      if (!can(role, "bookings.manage") || !value || workspace.grounds.length >= 20) return state;
+      if (workspace.grounds.some((ground) => sameName(ground.name, value))) return state;
       return commit({
         ...workspace,
-        fixtures: [
-          ...workspace.fixtures,
-          { id: "fixture-new-" + id, home: command.target, away: command.other },
-        ],
+        grounds: [...workspace.grounds, { id: "ground-new-" + id, name: value }],
       });
+    case "fixture": {
+      if (!can(role, "fixtures.manage")) return state;
+      const fixture = validateDemoFixture(
+        workspace,
+        command.target,
+        command.other,
+        command.value,
+        "fixture-new-" + id,
+      );
+      if (!fixture) return state;
+      return commit({ ...workspace, fixtures: [...workspace.fixtures, fixture] });
+    }
     case "step": {
       const step = demoSteps.find((item) => item.id === command.target);
       if (!step || !demoStepAllowed(role, step) || workspace.steps.includes(step.id)) return state;
@@ -620,4 +635,34 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
       rules,
     ),
   };
+}
+
+/** Stage all fixtures in memory; the caller saves only a completely valid batch. */
+export function applyDemoFixtureBatch(
+  state: DemoState,
+  workspaceId: string,
+  role: DemoRole,
+  competitionId: string,
+  fixtures: readonly ProposedFixture[],
+): DemoState | null {
+  if (
+    competitionId !== demoCompetitionId(workspaceId) ||
+    !fixtures.length ||
+    fixtures.length > demoFixtureLimit
+  )
+    return null;
+  let next = state;
+  for (const fixture of fixtures) {
+    const updated = applyDemoCommand(next, {
+      workspaceId,
+      role,
+      action: "fixture",
+      target: fixture.homeTeamId,
+      other: fixture.awayTeamId,
+      value: demoFixtureMetadata(fixture),
+    });
+    if (updated === next) return null;
+    next = updated;
+  }
+  return next;
 }
