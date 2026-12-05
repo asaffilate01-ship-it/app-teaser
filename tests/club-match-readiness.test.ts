@@ -88,3 +88,16 @@ test("confirmed outbound and return lift counts exclude cancelled rides and othe
   assert.equal(result.outbound, 1);
   assert.equal(result.inbound, 1);
 });
+
+test("conflicting availability cannot count as confirmed readiness", () => {
+  const response = base.availability[0]!;
+  const result = clubMatchReadiness(
+    event,
+    ["a", "b"],
+    { ...base, availability: [...base.availability, { ...response, status: "unavailable" }] },
+    "2027-01-09",
+  );
+  assert.equal(result.availability.available, 0);
+  assert.deepEqual(result.availability.noReply, ["a", "b"]);
+  assert.deepEqual(result.selectedWithoutYes, ["a", "b"]);
+});

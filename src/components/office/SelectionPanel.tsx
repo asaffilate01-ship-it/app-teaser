@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { can } from "@/lib/platform";
 import { selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
 import { office } from "@/lib/club-office-cloud";
+import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
 import { battingOrderIssues, freeBattingPositions, orderTeamSheet } from "@/lib/team-sheet";
 import {
@@ -22,7 +23,9 @@ const slots = [
   ["reserve", "Reserve"],
 ] as const;
 
-export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean }) {
+export function SelectionPanel(
+  props: OfficeProps & { writesDisabled: boolean; initialEventId?: string | undefined },
+) {
   const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
   const events = upcoming(data.events).filter(
@@ -30,7 +33,9 @@ export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean })
       event.organisation_id === organisationId &&
       (event.kind === "match" || event.kind === "tournament"),
   );
-  const [eventId, setEventId] = useState(events[0]?.id ?? "");
+  const [eventId, setEventId] = useState(props.initialEventId ?? events[0]?.id ?? "");
+  const [playerSearch, setPlayerSearch] = useState("");
+  const [responseFilter, setResponseFilter] = useState("all");
   const [sideSize, setSideSize] = useState(11);
   const [publishing, setPublishing] = useState(false);
   const publishLock = useRef(false);
@@ -82,11 +87,9 @@ export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean })
   const picks = data.selections.filter(
     (row) => row.organisation_id === organisationId && row.event_id === event.id,
   );
-  const answers = new Map<string, Availability>(
-    data.availability
-      .filter((row) => row.organisation_id === organisationId && row.event_id === event.id)
-      .map((row) => [row.player_id, row.status as Availability]),
-  );
+  const answers =
+    verifiedClubAvailability(organisationId, data.availability).get(event.id) ??
+    new Map<string, Availability>();
   const warnings = selectionWarnings(
     picks.map((pick): SelectionLike => ({
       playerId: pick.player_id,
@@ -98,9 +101,19 @@ export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean })
     sideSize,
   );
   const squad = [...squadFor(event, club)].sort((a, b) => {
-    const rank = (id: string) =>
-      ({ available: 0, maybe: 1, waitlist: 1, unavailable: 3 })[answers.get(id) ?? "maybe"] ?? 2;
+    const rank = (id: string) => {
+      const status = answers.get(id);
+      return status ? { available: 0, maybe: 1, waitlist: 1, unavailable: 3 }[status] : 2;
+    };
     return rank(a) - rank(b);
+  });
+  const query = playerSearch.trim().toLowerCase();
+  const visibleSquad = squad.filter((id) => {
+    const status = answers.get(id);
+    const matchesResponse =
+      responseFilter === "all" ||
+      (responseFilter === "unanswered" ? !status : status === responseFilter);
+    return matchesResponse && nameOfPlayer(club, id).toLowerCase().includes(query);
   });
   const readiness = clubMatchReadiness(event, squad, data, new Date().toISOString().slice(0, 10));
   const readinessCards = [
@@ -297,8 +310,37 @@ export function SelectionPanel(props: OfficeProps & { writesDisabled: boolean })
             ))}
           </ul>
         )}
-        <div className="grid gap-1.5 md:grid-cols-2">
-          {squad.map((playerId) => {
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <OfficeField label="Find player">
+            <input
+              type="search"
+              className="scorer-input"
+              value={playerSearch}
+              onChange={(item) => setPlayerSearch(item.target.value)}
+              placeholder="Player name"
+            />
+          </OfficeField>
+          <OfficeField label="Availability filter">
+            <select
+              className="scorer-input"
+              value={responseFilter}
+              onChange={(item) => setResponseFilter(item.target.value)}
+            >
+              <option value="all">All responses</option>
+              <option value="available">Available</option>
+              <option value="maybe">Maybe</option>
+              <option value="unavailable">Unavailable</option>
+              <option value="waitlist">Waiting list</option>
+              <option value="unanswered">No reply</option>
+            </select>
+          </OfficeField>
+        </div>
+        <p className="office-meta mb-3" role="status">
+          Showing {visibleSquad.length} of {squad.length} eligible players
+        </p>
+        {visibleSquad.length === 0 && <Empty>No players match these filters.</Empty>}
+        <div className="grid gap-2 xl:grid-cols-2">
+          {visibleSquad.map((playerId) => {
             const pick = picks.find((row) => row.player_id === playerId);
             const answer = answers.get(playerId);
             const positions = freeBattingPositions(picks, playerId, sideSize);
