@@ -21,6 +21,9 @@ import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
 import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
+import { DemoTrainingEvidence } from "@/components/demo/DemoTrainingEvidence";
+import { demoAssessments } from "@/lib/demo-assessments";
+import { localPaymentDay } from "@/lib/club-office";
 import { FixtureBuilderView, type FixtureBatchInput } from "@/components/league/FixtureBuilderView";
 import { demoFixtureBuilderData, demoFixtureLimit } from "@/lib/demo-fixtures";
 import { demoMatchdayEnabled } from "@/lib/demo-matchday";
@@ -33,8 +36,6 @@ import {
   demoCode,
   demoCommandLimit,
   demoKinds,
-  demoStepAllowed,
-  demoSteps,
   demoStorageKey,
   restoreDemo,
   supplierCategories,
@@ -214,6 +215,7 @@ function DemoWorkspaceView({
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
+  const assessments = demoAssessments(workspace, role, state.journal, localPaymentDay(), activeSupplier);
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
     const command: DemoCommand = {
       workspaceId: workspace.id,
@@ -335,14 +337,17 @@ function DemoWorkspaceView({
         </p>
       )}
       {role === "supplier" ? (
-        <DemoCommerceDesk
-          key={workspace.id + role}
-          workspace={workspace}
-          role={role}
-          supplierId={activeSupplier}
-          onSelectSupplier={setSupplierId}
-          dispatch={dispatch}
-        />
+        <>
+          <DemoCommerceDesk
+            key={workspace.id + role}
+            workspace={workspace}
+            role={role}
+            supplierId={activeSupplier}
+            onSelectSupplier={setSupplierId}
+            dispatch={dispatch}
+          />
+          <DemoTrainingEvidence tasks={assessments} />
+        </>
       ) : (
         <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
           <SectionNavigation
@@ -372,7 +377,7 @@ function DemoWorkspaceView({
                         "Players",
                         workspace.teams.reduce((sum, team) => sum + team.players.length, 0),
                       ],
-                      ["Walkthroughs completed", workspace.steps.length],
+                      ["Practical tasks complete", assessments.filter((item) => item.complete).length + "/" + assessments.length],
                     ].map(([label, value]) => (
                       <div className="office-stat" key={label}>
                         <span className="office-label">{label}</span>
@@ -516,13 +521,18 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "training" && (
-              <TrainingDesk
-                workspace={workspace}
-                role={role}
-                dispatch={dispatch}
-                onMatchday={() => setTab("matchday")}
-                onFees={() => setTab("fees")}
-              />
+              <>
+                <DemoTrainingEvidence tasks={assessments} onNavigate={setTab} />
+                <section className={panel}>
+                  <h3 className="font-semibold">Production coverage still to complete</h3>
+                  <p className="office-meta">
+                    Academy management, full consent and evidence records, live cameras,
+                    notifications, website publishing, umpire payments and AI/MCP integrations
+                    are not practical training modules yet. The old walkthrough buttons have
+                    been removed rather than counting them as completed workflows.
+                  </p>
+                </section>
+              </>
             )}
           </div>
         </div>
@@ -1015,77 +1025,3 @@ function MatchesDesk({
   );
 }
 
-function TrainingDesk({
-  workspace,
-  role,
-  dispatch,
-  onMatchday,
-  onFees,
-}: {
-  workspace: DemoWorkspace;
-  role: PlatformRole;
-  dispatch: Dispatch;
-  onMatchday: () => void;
-  onFees: () => void;
-}) {
-  const steps = demoSteps.filter(
-    (step) => demoStepAllowed(role, step) && step.id !== "selection" && step.id !== "fee",
-  );
-  return (
-    <>
-      <section className={panel}>
-        <h2 className="font-display text-xl font-bold">{roleLabels[role]} exercises</h2>
-        <p className="office-meta">
-          Use the connected practice workspaces for actual record changes. The remaining cards below
-          are limited walkthroughs, not full production workflows.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {demoMatchdayEnabled(role) && (
-            <button type="button" className="action-primary min-h-11" onClick={onMatchday}>
-              Practise in the real match-day screens
-            </button>
-          )}
-          {canViewDemoFinance(role) && (
-            <button type="button" className={button} onClick={onFees}>
-              Open the practice fee ledger
-            </button>
-          )}
-        </div>
-        {role === "scorer" && (
-          <p className="text-sm">Open Matches to practise the real scoring engine and undo.</p>
-        )}
-      </section>
-      <div className="grid gap-3 xl:grid-cols-2">
-        {steps.map((step) => {
-          const done = workspace.steps.includes(step.id);
-          const blocked = Boolean(
-            step.prerequisite && !workspace.steps.includes(step.prerequisite),
-          );
-          return (
-            <section key={step.id} className={panel}>
-              <h3 className="font-semibold">{step.title}</h3>
-              <p className="office-meta">{step.description}</p>
-              <p className="text-sm font-semibold">{done ? step.after : step.before}</p>
-              {blocked && <p className="office-meta">Complete the prerequisite exercise first.</p>}
-              <button
-                type="button"
-                className={button}
-                disabled={done || blocked}
-                onClick={() => dispatch("step", step.id)}
-              >
-                {done ? "Completed" : step.action}
-              </button>
-            </section>
-          );
-        })}
-      </div>
-      <section className={panel}>
-        <h3 className="font-semibold">Provider training boundaries</h3>
-        <p className="office-meta">
-          No actual payments, email, messaging, camera transport, AI model runs or MCP tools are
-          connected here. Practice receipts and reviews are local simulations.
-        </p>
-      </section>
-    </>
-  );
-}
