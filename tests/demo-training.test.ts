@@ -7,6 +7,7 @@ import {
   createDemoState,
   demoStepAllowed,
   demoSteps,
+  demoLeagueTable,
   restoreDemo,
   validDemoCode,
   type DemoCommand,
@@ -110,4 +111,52 @@ test("practice scorer uses actual cricket rules, extras, undo and replay", () =>
   assert.equal(restoreDemo('[{"role":"viewer","action":"ball"}]'), null);
   assert.equal(restoreDemo(JSON.stringify([{ ...state.journal[0], role: "viewer" }])), null);
   assert.equal(createDemoState().workspaces[0]?.matches["fixture-1"], undefined);
+});
+
+test("added players are used in new practice matches without rewriting an existing scorecard", () => {
+  let state = createDemoState();
+  assert.equal(
+    command(state, { role: "viewer", action: "player", target: "team-1", value: "New player" }),
+    state,
+  );
+  state = command(state, { role: "coach", action: "player", target: "team-1", value: "New player" });
+  state = command(state, { role: "scorer", action: "start", target: "fixture-1" });
+  const original = state.workspaces[0]!.matches["fixture-1"]!;
+  assert.equal(original.teams[0].players.length, 7);
+  assert.ok(original.teams[0].players.some((player) => player.name === "New player"));
+  state = command(state, { role: "coach", action: "player", target: "team-1", value: "Later player" });
+  assert.equal(state.workspaces[0]!.teams[0]!.players.length, 8);
+  assert.equal(state.workspaces[0]!.matches["fixture-1"], original);
+  assert.equal(restoreDemo(JSON.stringify(state.journal))?.workspaces[0]?.teams[0]?.players.length, 8);
+});
+
+test("actual completed scoring results count only after organiser review and reopen removes them", () => {
+  let state = createDemoState();
+  const score = (action: string, value = "") => {
+    state = command(state, { role: "scorer", action, target: "fixture-1", value });
+  };
+  score("start");
+  assert.equal(command(state, { action: "result:review", target: "fixture-1" }), state);
+  for (let i = 0; i < 12; i++) score("ball", "0");
+  score("next");
+  score("ball", "1");
+  score("next");
+  assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "completed");
+  assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 0);
+  assert.equal(command(state, { role: "scorer", action: "result:review", target: "fixture-1" }), state);
+  state = command(state, { role: "league_admin", action: "result:review", target: "fixture-1" });
+  const table = demoLeagueTable(state.workspaces[0]!);
+  assert.equal(table.counted, 1);
+  assert.equal(table.rows[0]?.teamId, "team-2");
+  assert.equal(table.rows[0]?.points, 2);
+  const reviewed = state;
+  score("undo");
+  assert.equal(state, reviewed);
+  const restored = restoreDemo(JSON.stringify(state.journal));
+  assert.ok(restored);
+  assert.equal(demoLeagueTable(restored!.workspaces[0]!).counted, 1);
+  state = command(state, { role: "league_admin", action: "result:reopen", target: "fixture-1" });
+  assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 0);
+  score("undo");
+  assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "live");
 });

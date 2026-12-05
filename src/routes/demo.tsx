@@ -374,7 +374,10 @@ function DemoWorkspaceView({
                   .reverse()
                   .map((item, index) => (
                     <div className="office-row flex-wrap" key={index}>
-                      <strong className="text-sm">{demoRoleLabels[item.role]}</strong>
+                      <strong className="text-sm">
+                        {demoRoleLabels[item.role]}
+                        {item.supplierId ? " · " + (workspace.suppliers.find((supplier) => supplier.id === item.supplierId)?.name ?? "Practice supplier") : ""}
+                      </strong>
                       <span className="break-words text-sm">
                         {item.action} {item.target} {item.value}
                       </span>
