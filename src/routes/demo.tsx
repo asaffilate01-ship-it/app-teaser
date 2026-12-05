@@ -23,6 +23,7 @@ import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
 import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
 import { DemoBookingsDesk } from "@/components/demo/DemoBookingsDesk";
 import { DemoCoachingDesk } from "@/components/demo/DemoCoachingDesk";
+import { DemoFamilyDesk } from "@/components/demo/DemoFamilyDesk";
 import { AcademyDashboard } from "@/components/AcademyDashboard";
 import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace";
 import { canViewDemoCoaching } from "@/lib/demo-coaching";
@@ -72,6 +73,7 @@ const destinations = [
   ["academy", Building2, "Academy"],
   ["coaching", ClipboardCheck, "Coaching & sessions"],
   ["safety", ClipboardCheck, "Safeguarding"],
+  ["access", Building2, "Family access"],
   ["suppliers", Package, "Suppliers"],
   ["store", Package, "Club shop & kit"],
   ["travel", CalendarDays, "Travel & lifts"],
@@ -417,7 +419,7 @@ function DemoWorkspaceView({
             groups={[
               {
                 label: "People & coaching",
-                sections: ["academy", "coaching", "safety", "training"],
+                sections: ["academy", "coaching", "safety", "access", "training"],
               },
               {
                 label: "Club operations",
@@ -470,6 +472,9 @@ function DemoWorkspaceView({
                         Coaching &amp; player development
                       </button>
                     )}
+                    <button type="button" className={button} onClick={() => setTab("access")}>
+                      Family access
+                    </button>
                     {canViewDemoSafety(role) && (
                       <button type="button" className={button} onClick={() => setTab("safety")}>
                         Consent register
@@ -536,7 +541,7 @@ function DemoWorkspaceView({
                             : ""}
                         </strong>
                         <span className="break-words text-sm">
-                          {item.action} {item.target} {item.value}
+                          {item.action} {can(role, "audit.review") ? item.target + " " + item.value : ""}
                         </span>
                       </div>
                     ))}
@@ -588,6 +593,9 @@ function DemoWorkspaceView({
                 onStore={() => setTab("store")}
                 onTravel={() => setTab("travel")}
               />
+            )}
+            {tab === "access" && (
+              <DemoFamilyDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
             )}
             {tab === "academy" && academyClub && can(role, "player.manage") && (
               <AcademyDashboard
@@ -671,7 +679,7 @@ function DemoWorkspaceView({
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
-                    Guardian-link changes, full safeguarding evidence, live cameras, notifications,
+                    Guardian account invitations, full safeguarding evidence, live cameras, notifications,
                     website publishing, umpire payments and AI/MCP integrations are not practical
                     training modules yet. The old walkthrough buttons have been removed rather than
                     counting them as completed workflows.
@@ -698,6 +706,7 @@ function TeamsDesk({
   const [teamName, setTeamName] = useState("");
   const [rosterTeamId, setRosterTeamId] = useState(workspace.teams[0]!.id);
   const [playerName, setPlayerName] = useState("");
+  const [junior, setJunior] = useState(false);
   const roster = workspace.teams.find((team) => team.id === rosterTeamId);
   const [clubName, setClubName] = useState("");
   const [kind, setKind] = useState<string>("club");
@@ -765,7 +774,7 @@ function TeamsDesk({
               key={player.id}
               className="break-words rounded-lg border border-border p-3 text-sm"
             >
-              {player.name}
+              {player.name}{player.isJunior ? " (junior)" : ""}
             </div>
           ))}
         </div>
@@ -774,7 +783,10 @@ function TeamsDesk({
             className="space-y-2"
             onSubmit={(event) => {
               event.preventDefault();
-              if (dispatch("player", rosterTeamId, playerName)) setPlayerName("");
+              if (dispatch("player", rosterTeamId, playerName, junior ? "junior" : "")) {
+                setPlayerName("");
+                setJunior(false);
+              }
             }}
           >
             <label className="block">
@@ -786,6 +798,9 @@ function TeamsDesk({
                 value={playerName}
                 onChange={(event) => setPlayerName(event.target.value)}
               />
+            </label>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={junior} onChange={(event) => setJunior(event.target.checked)} /> Fictional junior player
             </label>
             <button type="submit" className="action-primary min-h-11">
               Add player
