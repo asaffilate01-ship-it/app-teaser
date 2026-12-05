@@ -49,7 +49,10 @@ export function WorkspaceLauncher<T extends string>({
           </DialogDescription>
         </DialogHeader>
         {open && (
-          <Command label="Workspace destinations" className="rounded-xl border border-border bg-card">
+          <Command
+            label="Workspace destinations"
+            className="rounded-xl border border-border bg-card"
+          >
             <CommandInput placeholder="Try fixtures, fees or camera" aria-label="Search sections" />
             <CommandList className="max-h-[min(50dvh,24rem)] overscroll-contain p-1">
               <CommandEmpty>No available section matches your search.</CommandEmpty>
