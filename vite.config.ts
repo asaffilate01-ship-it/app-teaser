@@ -45,7 +45,10 @@ export default defineConfig({
           skipWaiting: true,
           importScripts: ["/sw-extras.js"],
           // The scorer page itself, fetched fresh from this build when the worker installs.
-          additionalManifestEntries: [{ url: "/app", revision: buildId }],
+          additionalManifestEntries: [
+            { url: "/app", revision: buildId },
+            { url: "/demo", revision: buildId },
+          ],
           runtimeCaching: [
             {
               // App images (logo, icons) served by hosting under fixed per-file addresses: keep for offline.
@@ -60,7 +63,7 @@ export default defineConfig({
             {
               // Scorer: always try the network first; offline, use the last copy or the installed one.
               urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && url.pathname === "/app",
+                request.mode === "navigate" && ["/app", "/demo"].includes(url.pathname),
               handler: "NetworkFirst",
               options: {
                 cacheName: `criclume-scorer-${buildId}`,
@@ -69,12 +72,12 @@ export default defineConfig({
                 plugins: [
                   {
                     // Fall back to the copy saved when this version installed (never an older version's).
-                    handlerDidError: async () => {
+                    handlerDidError: async ({ request }) => {
                       const name = (await caches.keys()).find((key) =>
                         key.startsWith("workbox-precache"),
                       );
                       const installed = name
-                        ? await (await caches.open(name)).match("/app", { ignoreSearch: true })
+                        ? await (await caches.open(name)).match(new URL(request.url).pathname, { ignoreSearch: true })
                         : undefined;
                       return (
                         installed ??

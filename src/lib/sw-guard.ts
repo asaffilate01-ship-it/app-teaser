@@ -46,7 +46,7 @@ export function appServiceWorkerAction(
   pathname: string,
 ): "register" | "unregister" | "none" {
   if (!allowed) return "unregister";
-  return /^\/(app|platform)(\/|$)/.test(pathname) ? "register" : "none";
+  return /^\/(app|platform|demo)(\/|$)/.test(pathname) ? "register" : "none";
 }
 
 /** Match only our worker, including one that has not activated yet. */

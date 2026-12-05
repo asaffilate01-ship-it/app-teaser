@@ -6,26 +6,112 @@
   "start_url": "/app?source=installed",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#141a2e",
   "theme_color": "#141a2e",
-  "categories": ["sports", "productivity"],
+  "categories": [
+    "sports",
+    "productivity"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ],
   "shortcuts": [
-    { "name": "Score a match", "short_name": "Score", "url": "/app?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Club workspace", "short_name": "Club", "url": "/platform?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "Score a match",
+      "short_name": "Score",
+      "url": "/app?source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Club workspace",
+      "short_name": "Club",
+      "url": "/platform?source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Demo and training",
+      "short_name": "Training",
+      "url": "/demo",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ],
   "screenshots": [
-    { "src": "/screenshots/phone-scoring.jpg", "sizes": "860x1864", "type": "image/jpeg", "form_factor": "narrow", "label": "Ball-by-ball scoring" },
-    { "src": "/screenshots/phone-league.jpg", "sizes": "768x1408", "type": "image/jpeg", "form_factor": "narrow", "label": "Live league table" },
-    { "src": "/screenshots/desktop-dashboard.jpg", "sizes": "1600x1000", "type": "image/jpeg", "form_factor": "wide", "label": "Match centre with win predictor" },
-    { "src": "/screenshots/desktop-scoreboard.jpg", "sizes": "1600x900", "type": "image/jpeg", "form_factor": "wide", "label": "Ground big screen" }
+    {
+      "src": "/screenshots/phone-scoring.jpg",
+      "sizes": "860x1864",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Ball-by-ball scoring"
+    },
+    {
+      "src": "/screenshots/phone-league.jpg",
+      "sizes": "768x1408",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Live league table"
+    },
+    {
+      "src": "/screenshots/desktop-dashboard.jpg",
+      "sizes": "1600x1000",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Match centre with win predictor"
+    },
+    {
+      "src": "/screenshots/desktop-scoreboard.jpg",
+      "sizes": "1600x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Ground big screen"
+    }
   ]
 }
