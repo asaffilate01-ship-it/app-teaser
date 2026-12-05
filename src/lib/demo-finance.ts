@@ -107,10 +107,7 @@ export function applyDemoFinance(
     if (!teams.some((team) => team.players.some((player) => player.id === target))) return null;
     return {
       ...finance,
-      fees: [
-        ...finance.fees,
-        { id: "fee-new-" + sequence, playerId: target, title, amountMinor },
-      ],
+      fees: [...finance.fees, { id: "fee-new-" + sequence, playerId: target, title, amountMinor }],
     };
   }
   if (action === "finance:review") {
