@@ -98,7 +98,13 @@ test("publication requires structurally valid picks without inventing a full pla
     captain: false,
     batting_order: null,
   }));
-  assert.ok(teamSheetPublicationIssues(crowded, crowded.map((pick) => pick.player_id), 4).length);
+  assert.ok(
+    teamSheetPublicationIssues(
+      crowded,
+      crowded.map((pick) => pick.player_id),
+      4,
+    ).length,
+  );
 });
 
 test("publication receipt must match event, club, active status and exact timestamp", () => {
@@ -112,8 +118,17 @@ test("publication receipt must match event, club, active status and exact timest
   assert.equal(confirmedTeamSheetPublication(event, event, expected), true);
   assert.equal(confirmedTeamSheetPublication(null, event, expected), false);
   assert.equal(confirmedTeamSheetPublication({ ...event, id: "other" }, event, expected), false);
-  assert.equal(confirmedTeamSheetPublication({ ...event, organisation_id: "other" }, event, expected), false);
-  assert.equal(confirmedTeamSheetPublication({ ...event, cancelled_at: expected }, event, expected), false);
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, organisation_id: "other" }, event, expected),
+    false,
+  );
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, cancelled_at: expected }, event, expected),
+    false,
+  );
   assert.equal(confirmedTeamSheetPublication(event, event, null), false);
-  assert.equal(confirmedTeamSheetPublication({ ...event, selection_published_at: null }, event, null), true);
+  assert.equal(
+    confirmedTeamSheetPublication({ ...event, selection_published_at: null }, event, null),
+    true,
+  );
 });

@@ -122,7 +122,9 @@ export function sameReviewedTeamSheet(
     new Set(expected.map((pick) => pick.id)).size !== expected.length
   )
     return false;
-  return expected.every((pick) => confirmedTeamPick(byId.get(pick.id) ?? null, pick, pick, pick.id));
+  return expected.every((pick) =>
+    confirmedTeamPick(byId.get(pick.id) ?? null, pick, pick, pick.id),
+  );
 }
 
 /** Structural errors must be corrected; incomplete sides and missing roles remain review warnings. */
@@ -145,8 +147,7 @@ export function teamSheetPublicationIssues(
     issues.push("Resolve invalid selection slots.");
   if (picks.some((pick) => pick.slot !== "playing" && (pick.captain || pick.wicketkeeper)))
     issues.push("Playing duties must belong to playing members.");
-  if (playing.filter((pick) => pick.captain).length > 1)
-    issues.push("Choose only one captain.");
+  if (playing.filter((pick) => pick.captain).length > 1) issues.push("Choose only one captain.");
   if (playing.filter((pick) => pick.wicketkeeper).length > 1)
     issues.push("Choose only one wicketkeeper.");
   return issues;

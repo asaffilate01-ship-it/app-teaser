@@ -5,11 +5,7 @@ import { office } from "@/lib/club-office-cloud";
 import { changeTeamSheetPublication } from "@/lib/club-event-cloud";
 import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
-import {
-  freeBattingPositions,
-  orderTeamSheet,
-  teamSheetPublicationIssues,
-} from "@/lib/team-sheet";
+import { freeBattingPositions, orderTeamSheet, teamSheetPublicationIssues } from "@/lib/team-sheet";
 import {
   Empty,
   OfficeCard,
@@ -81,9 +77,7 @@ export function SelectionPanel(
             </p>
           )}
         </OfficeCard>
-        {visible.length === 0 && (
-          <Empty>No published team sheet is available for this view.</Empty>
-        )}
+        {visible.length === 0 && <Empty>No published team sheet is available for this view.</Empty>}
         {visible.map((item) => {
           const picks = data.selections.filter(
             (row) => row.organisation_id === organisationId && row.event_id === item.id,
@@ -312,8 +306,8 @@ export function SelectionPanel(
           </section>
         ) : (
           <p className="office-meta mb-3">
-            Review the playing side and warnings before publishing. The lineup and selected
-            players' availability are checked again before the publication request.
+            Review the playing side and warnings before publishing. The lineup and selected players'
+            availability are checked again before the publication request.
           </p>
         )}
         {publicationIssues.length > 0 && !event.selection_published_at && (
@@ -555,7 +549,9 @@ function TeamSheet({
                     <div className="flex flex-wrap gap-1">
                       {pick.captain && <Pill>Captain</Pill>}
                       {pick.wicketkeeper && <Pill>Wicketkeeper</Pill>}
-                      {myPlayerIds.includes(pick.player_id) && <Pill tone="good">Linked player</Pill>}
+                      {myPlayerIds.includes(pick.player_id) && (
+                        <Pill tone="good">Linked player</Pill>
+                      )}
                     </div>
                   </div>
                 </div>
