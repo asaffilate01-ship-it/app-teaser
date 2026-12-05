@@ -3,7 +3,7 @@ import { StoreWorkspace, type StoreOperations } from "@/components/office/StoreW
 import type { OfficeProps } from "@/components/office/ui";
 import { localPaymentDay } from "@/lib/club-office";
 import { projectDemoOffice } from "@/lib/demo-matchday";
-import { reservedDemoStoreUnits } from "@/lib/demo-store";
+import { demoStoreFree, reservedDemoStoreUnits } from "@/lib/demo-store";
 import type { PlatformRole } from "@/lib/platform";
 import type { DemoWorkspace } from "@/lib/demo-training";
 
@@ -73,6 +73,7 @@ export function DemoStoreDesk({
         writesDisabled={false}
         operations={operations}
         reservedUnits={reservedDemoStoreUnits(workspace.store)}
+        freeUnits={Object.fromEntries(workspace.store.items.map((item) => [item.id, demoStoreFree(workspace.store, item)]))}
         practice
       />
     </div>

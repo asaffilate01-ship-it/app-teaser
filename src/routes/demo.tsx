@@ -20,6 +20,7 @@ import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
 import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
+import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
 import { FixtureBuilderView, type FixtureBatchInput } from "@/components/league/FixtureBuilderView";
 import { demoFixtureBuilderData, demoFixtureLimit } from "@/lib/demo-fixtures";
 import { demoMatchdayEnabled } from "@/lib/demo-matchday";
@@ -61,6 +62,7 @@ const destinations = [
   ["training", ClipboardCheck, "Training"],
   ["suppliers", Package, "Suppliers"],
   ["store", Package, "Club shop & kit"],
+  ["travel", CalendarDays, "Travel & lifts"],
   ["fees", CircleDollarSign, "Fees"],
 ] as const;
 type Destination = (typeof destinations)[number][0];
@@ -353,7 +355,7 @@ function DemoWorkspaceView({
                 (id !== "matchday" || demoMatchdayEnabled(role)),
             )}
             layout="rail"
-            groups={[{ label: "Club operations", sections: ["suppliers", "fees", "store"] }]}
+            groups={[{ label: "Club operations", sections: ["suppliers", "fees", "store", "travel"] }]}
           />
           <div className="min-w-0 space-y-4">
             {tab === "overview" && (
@@ -496,7 +498,11 @@ function DemoWorkspaceView({
                 dispatch={dispatch}
                 onFees={() => setTab("fees")}
                 onStore={() => setTab("store")}
+                onTravel={() => setTab("travel")}
               />
+            )}
+            {tab === "travel" && (
+              <DemoTravelDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
             )}
             {tab === "store" && (
               <DemoStoreDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />

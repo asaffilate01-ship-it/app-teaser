@@ -15,6 +15,8 @@ import {
 } from "./team-sheet.ts";
 import { demoFeePlayer } from "./demo-finance.ts";
 import { visibleDemoStore } from "./demo-store.ts";
+import { demoMembers, visibleDemoTravel } from "./demo-travel.ts";
+import { localPaymentDay } from "./club-office.ts";
 import type { DemoCommand, DemoFixture, DemoTeam, DemoWorkspace } from "./demo-training.ts";
 
 type Response = "accepted" | "declined" | "withdrawn";
@@ -219,7 +221,7 @@ export function applyDemoMatchday(
 }
 
 /** Complete typed projections for the shared screens, with empty unrelated modules. */
-export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, now: number) {
+export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, now: number, travelView = false) {
   const linked = demoFeePlayer(role);
   const manager = can(role, "events.manage");
   const teams = workspace.teams.map((team) => ({
@@ -232,7 +234,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
   const events: ClubEvent[] = workspace.fixtures.flatMap((fixture, index) => {
     const home = teams.find((team) => team.id === fixture.home);
     const away = teams.find((team) => team.id === fixture.away);
-    if (!home || !away || (!manager && (!linked || !home.playerIds.includes(linked)))) return [];
+    if (!home || !away || (!manager && !(travelView && !linked) && (!linked || !home.playerIds.includes(linked)))) return [];
     if (!fixture.startsAt && !["fixture-1", "fixture-2"].includes(fixture.id)) return [];
     const starts = fixture.startsAt ? Date.parse(fixture.startsAt) : now + (index + 2) * 86_400_000;
     return [
@@ -251,9 +253,9 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
         squad_cap: null,
         cancelled_at: null,
         selection_published_at: workspace.matchday.published[fixture.id] ?? null,
-        travel_meet_at: null,
-        travel_meet_point: null,
-        travel_notes: null,
+        travel_meet_at: workspace.travel.meetings[fixture.id]?.at ?? null,
+        travel_meet_point: workspace.travel.meetings[fixture.id]?.point ?? null,
+        travel_notes: workspace.travel.meetings[fixture.id]?.notes ?? null,
         notes: null,
         created_by: null,
         created_at: epoch,
@@ -288,7 +290,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     competitions: [],
     fixtures: [],
     matches: [],
-    members: [],
+    members: demoMembers(),
     videoCounts: { total: 0, processing: 0, ready: 0, retentionDue: 0 },
     aiCounts: { queued: 0, reviewRequired: 0, completed: 0 },
     subscription: null,
@@ -297,6 +299,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     loadedAt: new Date(now).toISOString(),
   };
   const store = visibleDemoStore(workspace.store, role, workspace.id);
+  const travel = visibleDemoTravel(workspace.travel, role, visibleIds, localPaymentDay(new Date(now)));
   const data: ClubOfficeData = {
     userId: "practice-" + role,
     myPlayerIds: linked ? [linked] : [],
@@ -309,10 +312,7 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
         visibleIds.has(pick.event_id) &&
         (manager || Boolean(workspace.matchday.published[pick.event_id])),
     ),
-    rides: [],
-    rideBookings: [],
-    drivers: [],
-    approvedDriverIds: [],
+    ...travel,
     schedules: [],
     charges: [],
     payments: [],
@@ -324,7 +324,6 @@ export function projectDemoOffice(workspace: DemoWorkspace, role: PlatformRole, 
     items: store.items,
     orders: store.orders,
     loans: store.loans,
-    guardians: [],
   };
   return { club, data };
 }

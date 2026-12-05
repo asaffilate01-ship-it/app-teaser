@@ -21,12 +21,14 @@ export function DemoMatchdayDesk({
   dispatch,
   onFees,
   onStore,
+  onTravel,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
   onFees: () => void;
   onStore: () => void;
+  onTravel: () => void;
 }) {
   const manager = can(role, "events.manage");
   const [now] = useState(Date.now);
@@ -85,7 +87,7 @@ export function DemoMatchdayDesk({
         <h2 className="font-display text-xl font-bold">Practice match-day office</h2>
         <p className="office-meta">
           These are the actual availability, team selection and My Cricket components. Their writes
-          are connected only to fictional session records. Kit records are connected; travel data is not available in this scenario yet.
+          are connected only to fictional session records. Travel and kit records are also connected to their shared workspaces.
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -118,13 +120,14 @@ export function DemoMatchdayDesk({
           <MyMatchdayWorkspace
             {...props}
             writesDisabled={false}
-            allowedDestinations={["events", "selection", "fees", "store"]}
+            allowedDestinations={["events", "selection", "fees", "store", "travel"]}
             answerPersonal={({ eventId: id, playerId, status }) =>
               write("matchday:reply", id, playerId, status)
             }
             onNavigate={(destination, id) => {
               if (destination === "fees") onFees();
               else if (destination === "store") onStore();
+              else if (destination === "travel") onTravel();
               else if (destination === "selection") {
                 setEventId(id);
                 setView("selection");

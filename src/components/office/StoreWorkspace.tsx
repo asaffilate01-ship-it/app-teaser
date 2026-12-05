@@ -40,6 +40,7 @@ export type StoreProps = OfficeProps & {
   writesDisabled: boolean;
   operations: StoreOperations;
   reservedUnits?: Record<string, number>;
+  freeUnits?: Record<string, number>;
   practice?: boolean;
 };
 
@@ -81,12 +82,13 @@ function ItemCard({
   writesDisabled,
   operations,
   reservedUnits,
+  freeUnits,
 }: StoreProps & { item: ClubItem }) {
   const manager = can(role, "store.manage");
   const [size, setSize] = useState(item.sizes[0] ?? "");
   const [quantity, setQuantity] = useState(1);
   const [playerId, setPlayerId] = useState(data.myPlayerIds[0] ?? "");
-  const free = availableToLend(
+  const free = freeUnits?.[item.id] ?? availableToLend(
     Math.max(0, item.stock - (reservedUnits?.[item.id] ?? 0)),
     data.loans
       .filter((loan) => loan.item_id === item.id)

@@ -33,6 +33,7 @@ import {
   type DemoMatchday,
 } from "./demo-matchday.ts";
 import { applyDemoStore, seedDemoStore, type DemoStore } from "./demo-store.ts";
+import { applyDemoTravel, seedDemoTravel, type DemoTravel } from "./demo-travel.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -227,6 +228,7 @@ export type DemoWorkspace = {
   finance: DemoFinance;
   matchday: DemoMatchday;
   store: DemoStore;
+  travel: DemoTravel;
   fixtures: DemoFixture[];
   grounds: DemoGround[];
   matches: Record<string, CricketMatch>;
@@ -288,6 +290,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     fixtures,
     matchday: seedDemoMatchday(id, teams, fixtures),
     store: seedDemoStore(id),
+    travel: seedDemoTravel(id),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -409,6 +412,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("store:")) {
     const store = applyDemoStore(workspace, command, id);
     return store ? commit({ ...workspace, store }) : state;
+  }
+  if (command.action.startsWith("travel:")) {
+    const travel = applyDemoTravel(workspace, command, id);
+    return travel ? commit({ ...workspace, travel }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
@@ -561,7 +568,7 @@ function parseCommand(value: unknown): DemoCommand | null {
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
   if (!fields.every((key) => {
     const field = row[key];
-    const limit = row["action"] === "store:add" && key === "value" ? 1600 :
+    const limit = (row["action"] === "store:add" || ["travel:plan", "travel:offer", "travel:approve"].includes(String(row["action"]))) && key === "value" ? 1600 :
       row["action"] === "store:return" && key === "value" ? 1000 : 160;
     return typeof field === "string" && field.length <= limit;
   })) return null;
