@@ -98,10 +98,7 @@ export function validateDemoFixture(
     if (!Array.isArray(parsed) || parsed.length !== 3) return null;
     const [start, ground, round] = parsed;
     if (start !== null) {
-      if (
-        typeof start !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(start)
-      )
+      if (typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(start))
         return null;
       const time = Date.parse(start);
       if (!Number.isFinite(time) || new Date(time).toISOString() !== start) return null;
