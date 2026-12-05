@@ -276,6 +276,7 @@ export function projectDemoOffice(
     ];
   });
   const visibleIds = new Set(events.map((event) => event.id));
+  const fixtureData = demoFixtureBuilderData(workspace);
   const club: PlatformDashboardData = {
     organisationId: workspace.id,
     teams,
@@ -299,8 +300,8 @@ export function projectDemoOffice(
       })),
     ),
     grounds: workspace.grounds.map((ground) => ({ ...ground, timezone: "Europe/London" })),
-    competitions: demoFixtureBuilderData(workspace).competitions,
-    fixtures: demoFixtureBuilderData(workspace).fixtures,
+    competitions: fixtureData.competitions,
+    fixtures: fixtureData.fixtures,
     matches: [],
     members: demoMembers(),
     videoCounts: { total: 0, processing: 0, ready: 0, retentionDue: 0 },

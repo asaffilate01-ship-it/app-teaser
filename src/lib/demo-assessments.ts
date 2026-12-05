@@ -4,6 +4,7 @@ import { demoSeatCounts, approvedDemoDrivers } from "./demo-travel.ts";
 import type { DemoRole } from "./demo-commerce.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
 import type { GroundBooking } from "./club-office-cloud.ts";
+import { trainingSquad } from "./training-workspace.ts";
 
 export type TrainingDestination =
   "teams" | "matches" | "matchday" | "suppliers" | "fees" | "store" | "travel" | "bookings" | "coaching" | "safety";
@@ -126,13 +127,22 @@ export function demoAssessments(
   }
   if (allowed("events.manage")) {
     add("coaching-session", "Plan and register a coaching session", "coaching",
-      "Create a past or started practice session with drills. Record attendance for its eligible players.",
+      "Create a past or started practice session with drills. Complete the register for every eligible player.",
       workspace.coaching.sessions.some((session) =>
         !session.cancelled_at && session.starts_at.slice(0, 10) <= today && session.plan.length > 0 &&
         created("coaching:session", "coaching-session-", session.id) &&
-        workspace.coaching.attendance.some((mark) => mark.session_id === session.id &&
-          activity.some((item) => item.action === "coaching:mark" && item.target === session.id &&
-            item.value === mark.player_id && item.other === mark.status))));
+        (() => {
+          const squad = trainingSquad(
+            workspace.teams.flatMap((team) => team.players),
+            workspace.teams.map((team) => ({ id: team.id, playerIds: team.players.map((player) => player.id) })),
+            session.team_id,
+          );
+          return Boolean(squad?.length && squad.every((player) =>
+            workspace.coaching.attendance.some((mark) =>
+              mark.session_id === session.id && mark.player_id === player.id &&
+              activity.some((item) => item.action === "coaching:mark" && item.target === session.id &&
+                item.value === mark.player_id && item.other === mark.status))));
+        })()));
   }
   if (allowed("events.manage") || linked) {
     add("development", "Record player development", "coaching",

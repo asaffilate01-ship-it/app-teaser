@@ -50,7 +50,7 @@ export type { DemoFixture } from "./demo-fixtures.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
-export const demoCommandLimit = 500;
+export const demoCommandLimit = 1000;
 export const demoKinds = ["club", "multi-team club", "league", "school", "academy"] as const;
 export const supplierCategories = [
   "Equipment",
@@ -632,7 +632,7 @@ function parseCommand(value: unknown): DemoCommand | null {
 
 /** Replay bounded local commands rather than trust serialized match state. */
 export function restoreDemo(raw: string | null): DemoState | null {
-  if (!raw || raw.length > 1_000_000) return null;
+  if (!raw || raw.length > 2_000_000) return null;
   try {
     const stored: unknown = JSON.parse(raw);
     if (!Array.isArray(stored) || stored.length > demoCommandLimit) return null;

@@ -136,7 +136,7 @@ export function TrainingWorkspace({ organisationId, role, club, operations }: Tr
           </button>
         </div>
       </div>
-      <div className="office-tabs" role="tablist" aria-label="Training">
+      <div className="office-tabs" role="tablist" aria-label="Coaching and player development">
         <button
           type="button"
           role="tab"
@@ -487,6 +487,11 @@ function SessionCard({
       }
     >
       {!squad && <p className="office-meta">Team unavailable; attendance register is locked.</p>}
+      {coach && squad && !session.cancelled_at && (
+        <p className="office-meta mb-2">
+          {squad.filter((player) => attendance.some((mark) => mark.player_id === player.id)).length} of {squad.length} eligible players marked. Unmarked players are not counted as absent.
+        </p>
+      )}
       {session.focus && <p className="office-meta mb-2">Focus: {session.focus}</p>}
       {session.plan.length > 0 && (
         <ol className="mb-3 flex flex-wrap gap-1.5">
