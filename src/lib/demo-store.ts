@@ -1,7 +1,6 @@
 import type { ClubItem, EquipmentLoan, ItemOrder } from "./club-office-cloud.ts";
 import { availableToLend } from "./club-office.ts";
 import { equipmentIssue, returnCondition } from "./equipment-loans.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
 import { demoLinkedPlayers } from "./demo-family.ts";
 import { can, type PlatformRole } from "./platform.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
@@ -117,7 +116,7 @@ export function visibleDemoStore(
   store: DemoStore,
   role: PlatformRole,
   organisationId: string,
-  linked: readonly string[] = demoFeePlayer(role) ? [demoFeePlayer(role)!] : [],
+  linked: readonly string[],
 ): DemoStore {
   const manager = can(role, "store.manage");
   const userId = "practice-" + role;

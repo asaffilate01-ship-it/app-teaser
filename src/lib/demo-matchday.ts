@@ -13,7 +13,7 @@ import {
   teamSheetPublicationIssues,
   validBattingPosition,
 } from "./team-sheet.ts";
-import { demoLinkedPlayers, demoIsJunior, isFamilyPersona } from "./demo-family.ts";
+import { demoLinkedPlayers, isFamilyPersona } from "./demo-family.ts";
 import { demoConsentFor } from "./demo-consent.ts";
 import { demoFixtureBuilderData } from "./demo-fixtures.ts";
 import { visibleDemoStore } from "./demo-store.ts";
@@ -284,7 +284,7 @@ export function projectDemoOffice(
       team.players.map((player) => ({
         id: player.id,
         name: player.name,
-        isJunior: demoIsJunior(workspace, player.id),
+        isJunior: player.isJunior === true,
         publicProfile: false,
         teamIds: [team.id],
         career: {

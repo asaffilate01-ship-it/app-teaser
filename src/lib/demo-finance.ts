@@ -78,7 +78,7 @@ export function demoFeeBalance(finance: DemoFinance, fee: DemoFee) {
   };
 }
 
-export function visibleDemoFinance(finance: DemoFinance, role: DemoRole, linked: readonly string[] = demoFeePlayer(role) ? [demoFeePlayer(role)!] : []): DemoFinance {
+export function visibleDemoFinance(finance: DemoFinance, role: DemoRole, linked: readonly string[]): DemoFinance {
   if (managesDemoFinance(role)) return finance;
   const fees = finance.fees.filter((fee) => linked.includes(fee.playerId));
   const ids = new Set(fees.map((fee) => fee.id));
@@ -95,7 +95,7 @@ export function applyDemoFinance(
   teams: readonly TeamRef[],
   command: Command,
   sequence: string,
-  linked: readonly string[] = demoFeePlayer(command.role) ? [demoFeePlayer(command.role)!] : [],
+  linked: readonly string[],
 ): DemoFinance | null {
   const { role, action, target, value, other } = command;
   const manager = managesDemoFinance(role);

@@ -186,7 +186,7 @@ export function demoAssessments(
       "Create a goal, record progress, and add feedback and a fictional fitness result for the same player.",
       workspace.coaching.goals.some(
         (goal) =>
-          goal.progress > 0 &&
+          (!member || linked.includes(goal.player_id)) && goal.progress > 0 &&
           created("coaching:goal", "coaching-goal-", goal.id) &&
           did("coaching:progress", goal.id, String(goal.progress)) &&
           workspace.coaching.feedback.some(
@@ -210,7 +210,7 @@ export function demoAssessments(
       "Record a fictional consent decision for the junior, then withdraw recording consent. Verify biometrics remain denied.",
       workspace.consents.some(
         (row) =>
-          row.playerId === "team-2-player-1" &&
+          demoIsJunior(workspace, row.playerId) &&
           row.validUntil === null &&
           row.recording === "withdrawn" &&
           row.biometricAnalysis === "denied" &&

@@ -6,7 +6,6 @@ import {
   seatTransitionAllowed,
   validTravelOffer,
 } from "./club-travel.ts";
-import { demoFeePlayer } from "./demo-finance.ts";
 import { demoLinkedPlayers, demoIsJunior, isFamilyPersona } from "./demo-family.ts";
 import { can, platformRoles, roleLabels, type PlatformRole } from "./platform.ts";
 import type { DemoCommand, DemoWorkspace } from "./demo-training.ts";
@@ -114,7 +113,7 @@ export function visibleDemoTravel(
   role: PlatformRole,
   eventIds: ReadonlySet<string>,
   today: string,
-  linked: readonly string[] = demoFeePlayer(role) ? [demoFeePlayer(role)!] : [],
+  linked: readonly string[],
 ) {
   const manager = can(role, "travel.manage");
   const rides = travel.rides.filter((ride) => eventIds.has(ride.event_id));

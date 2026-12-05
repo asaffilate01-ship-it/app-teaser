@@ -217,3 +217,31 @@ invitations or reminders are sent. A future Omniqora tutor should read only synt
 scoped evidence and consent readiness, not award credit or make safeguarding decisions.
 Guardian administration, media, notifications and AI-provider parity remain outstanding.
 The local journal limit is increased to 1,000 commands for longer practical training.
+
+## Connected family access training
+
+The Family access tab shares the production AccessWorkspace and guardian register. The live
+wrapper preserves the authenticated guardian-link API; the demo adapter only updates its
+fictional local journal. Club admins and safeguarding officers can link or remove the
+existing Parent or Player persona. Add another fictional junior from Clubs & teams and link
+that junior to the parent, or link both fictional member personas to the same dependant.
+Other synthetic roles are staff personas, not additional family logins. No identity check,
+real invitation or membership provisioning is performed by the practice code.
+
+My Cricket, fixture replies and published selection responses, coaching records, fee
+claims, equipment loans/orders and travel all derive family access from current links.
+The Player persona keeps their own adult identity; the Parent persona has no default
+child when the last link is removed. A removed link hides that dependant's personal
+records and blocks subsequent writes; historical club records remain. Consent-backed
+active lift bookings made by a removed guardian are cancelled in the local model and
+confirmation checks the current guardian link. Other guardians retain their access.
+All newly created juniors are subject to the same biometric denial and travel rules.
+These are demo-specific local safety transitions, not new production database policies.
+
+The assessment uses a saved new junior link, not a manual completion flag. The production
+family register gains touch-friendly controls and responsive form layout. Pitchero's parent
+role and Teamo's multiple-dependant/multiple-guardian workflows provide useful benchmarks:
+https://help.pitchero.com/knowledge/manage-parents-and-children and
+https://sites.teamo.chat/teamo/parentGuardianAccess. Further work includes real registration
+and invitation lifecycles, multiple separately authenticated practice accounts, and verified
+browser/device tests. No live account, database migration or provider call is introduced.
