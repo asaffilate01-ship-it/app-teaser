@@ -32,7 +32,10 @@ const statusLabel: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-export type StoreOperations = Pick<typeof office, "addItem" | "updateItem" | "order" | "setOrder"> & {
+export type StoreOperations = Pick<
+  typeof office,
+  "addItem" | "updateItem" | "order" | "setOrder"
+> & {
   issueEquipment: typeof issueEquipment;
   returnEquipment: typeof returnEquipment;
 };
@@ -53,7 +56,11 @@ export function StoreWorkspace(props: StoreProps) {
       {manager && <NewItem {...props} />}
       <OfficeCard
         title="Club shop and kit"
-        description={props.practice ? "Practise ordering, collection and equipment loans. No money changes hands." : "Order kit here and pay the club in person. Online card payments aren't switched on yet."}
+        description={
+          props.practice
+            ? "Practise ordering, collection and equipment loans. No money changes hands."
+            : "Order kit here and pay the club in person. Online card payments aren't switched on yet."
+        }
       >
         {items.length === 0 ? (
           <Empty>No items yet.</Empty>
@@ -88,12 +95,14 @@ function ItemCard({
   const [size, setSize] = useState(item.sizes[0] ?? "");
   const [quantity, setQuantity] = useState(1);
   const [playerId, setPlayerId] = useState(data.myPlayerIds[0] ?? "");
-  const free = freeUnits?.[item.id] ?? availableToLend(
-    Math.max(0, item.stock - (reservedUnits?.[item.id] ?? 0)),
-    data.loans
-      .filter((loan) => loan.item_id === item.id)
-      .map((loan) => ({ quantity: loan.quantity, returnedAt: loan.returned_at })),
-  );
+  const free =
+    freeUnits?.[item.id] ??
+    availableToLend(
+      Math.max(0, item.stock - (reservedUnits?.[item.id] ?? 0)),
+      data.loans
+        .filter((loan) => loan.item_id === item.id)
+        .map((loan) => ({ quantity: loan.quantity, returnedAt: loan.returned_at })),
+    );
   return (
     <div className="office-row flex-col items-stretch">
       <div className="flex items-start justify-between gap-2">
@@ -169,7 +178,10 @@ function ItemCard({
               ))}
             </select>
           )}
-          <button className="action-secondary min-h-11" disabled={writesDisabled || Boolean(reservedUnits && quantity > free)}>
+          <button
+            className="action-secondary min-h-11"
+            disabled={writesDisabled || Boolean(reservedUnits && quantity > free)}
+          >
             <ShoppingBag className="size-4" /> Order
           </button>
         </form>
@@ -328,7 +340,10 @@ function NewItem({ data, organisationId, act, operations, writesDisabled }: Stor
               Can be lent
             </label>
           )}
-          <button className="action-primary min-h-11 flex-1" disabled={writesDisabled || Boolean(price && toMinor(price, currency) === null)}>
+          <button
+            className="action-primary min-h-11 flex-1"
+            disabled={writesDisabled || Boolean(price && toMinor(price, currency) === null)}
+          >
             <PackagePlus className="size-4" /> Add
           </button>
         </div>
@@ -346,7 +361,19 @@ function Orders({ data, club, role, act, operations, writesDisabled, practice }:
   const visible = history ? data.orders : open;
   if (!data.orders.length) return null;
   return (
-    <OfficeCard title={manager ? "Orders to handle" : "My orders"} action={<button type="button" className="app-chip-button min-h-11" aria-pressed={history} onClick={() => setHistory(!history)}>{history ? "Open orders" : "All orders"}</button>}>
+    <OfficeCard
+      title={manager ? "Orders to handle" : "My orders"}
+      action={
+        <button
+          type="button"
+          className="app-chip-button min-h-11"
+          aria-pressed={history}
+          onClick={() => setHistory(!history)}
+        >
+          {history ? "Open orders" : "All orders"}
+        </button>
+      }
+    >
       {visible.length === 0 && <Empty>No open orders.</Empty>}
       <div className="space-y-2">
         {visible.map((order) => {
@@ -381,10 +408,16 @@ function Orders({ data, club, role, act, operations, writesDisabled, practice }:
                       )
                     }
                   >
-                    {practice && next === "paid" ? "Record practice payment" : `Mark ${statusLabel[next]?.toLowerCase()}`}
+                    {practice && next === "paid"
+                      ? "Record practice payment"
+                      : `Mark ${statusLabel[next]?.toLowerCase()}`}
                   </button>
                 )}
-                {((manager && (order.status === "requested" || order.status === "approved" || (!practice && order.status !== "collected" && order.status !== "cancelled"))) || order.status === "requested") && (
+                {((manager &&
+                  (order.status === "requested" ||
+                    order.status === "approved" ||
+                    (!practice && order.status !== "collected" && order.status !== "cancelled"))) ||
+                  order.status === "requested") && (
                   <button
                     type="button"
                     className="app-chip-button min-h-11"
@@ -458,7 +491,8 @@ function Loans({
             if (writesDisabled || issue || !club.players.some((player) => player.id === playerId))
               return;
             void act(
-              () => operations.issueEquipment(scope, { itemId, playerId, quantity, due: due || null }),
+              () =>
+                operations.issueEquipment(scope, { itemId, playerId, quantity, due: due || null }),
               "Loan recorded",
             );
           }}
@@ -577,7 +611,10 @@ function Loans({
                             ),
                           );
                           if (note === null) return;
-                          void act(() => operations.returnEquipment(scope, loan, note), "Return recorded");
+                          void act(
+                            () => operations.returnEquipment(scope, loan, note),
+                            "Return recorded",
+                          );
                         }}
                       >
                         Record return
