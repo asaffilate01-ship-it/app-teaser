@@ -107,8 +107,8 @@ export function DemoCommerceDesk({
             >
               {workspace.suppliers.map((item) => (
                 <option key={item.id} value={item.id}>
- ·  ·  ·  ·  ·  · {item.name} · {item.category}
- ·  ·  ·  ·  ·  </option>
+                  {item.name} · {item.category}
+                </option>
               ))}
             </select>
           </label>
@@ -289,13 +289,13 @@ export function DemoCommerceDesk({
             {[...orders].reverse().map((order) => (
               <div key={order.id} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
                 <p className="office-label">
- ·  ·  ·  ·  ·  · {order.id} · {supplierName(order.supplierId)}
- ·  ·  ·  ·  ·  </p>
+                  {order.id} · {supplierName(order.supplierId)}
+                </p>
                 <h4 className="break-words font-semibold">{order.title}</h4>
                 <p className="text-sm">
- ·  ·  ·  ·  ·  · {order.quantity} × {demoMoney(order.unitMinor)} ·{" "}
- ·  ·  ·  ·  ·  · <strong>{demoMoney(orderTotalMinor(order))}</strong>
- ·  ·  ·  ·  ·  </p>
+                  {order.quantity} × {demoMoney(order.unitMinor)} ·{" "}
+                  <strong>{demoMoney(orderTotalMinor(order))}</strong>
+                </p>
                 <p className="text-sm font-semibold">{statusLabels[order.status]}</p>
                 <p className="office-meta">Requested by {demoRoleLabels[order.requestedBy]}</p>
                 <p className="office-meta">Next: {nextRole[order.status]}</p>
@@ -360,8 +360,8 @@ function OfferCard({
       <p className="office-label">{supplierName}</p>
       <h4 className="break-words font-semibold">{offer.title}</h4>
       <p className="text-sm">
- ·  ·   {demoMoney(offer.unitMinor)} per unit · {available} available
- ·    </p>
+        {demoMoney(offer.unitMinor)} per unit · {available} available
+      </p>
       {(allowed || role === "supplier") && (
         <form
           className="space-y-2"

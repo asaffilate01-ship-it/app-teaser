@@ -74,9 +74,9 @@ export function DemoResultsDesk({
             <div className="min-w-0">
               <p className="break-words font-semibold">{name(row.teamId)}</p>
               <p className="office-meta">
- ·  ·  ·  ·  ·  {row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost  {" "}
- ·  ·  ·  ·  ·  {row.noResult} NR
- ·  ·  ·  ·   </p>
+                {row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost{" "}
+                {row.noResult} NR
+              </p>
             </div>
             <span className="text-right font-bold tabular-nums">{row.points} pts</span>
           </div>
