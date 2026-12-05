@@ -101,3 +101,17 @@ test("conflicting availability cannot count as confirmed readiness", () => {
   assert.deepEqual(result.availability.noReply, ["a", "b"]);
   assert.deepEqual(result.selectedWithoutYes, ["a", "b"]);
 });
+
+test("readiness distinguishes known clashes from missing fixture timing", () => {
+  const other = { ...event, id: "later", starts_at: "2027-01-10T16:00:00Z", ends_at: null };
+  const current = { ...event, ends_at: null };
+  const picks = [...base.selections, { ...base.selections[0]!, event_id: other.id }];
+  const result = clubMatchReadiness(
+    current,
+    ["a", "b"],
+    { ...base, events: [current, other], selections: picks },
+    "2027-01-09",
+  );
+  assert.deepEqual(result.conflicting, []);
+  assert.deepEqual(result.timingUnverified, ["a"]);
+});

@@ -5,6 +5,8 @@ import { office } from "@/lib/club-office-cloud";
 import { changeTeamSheetPublication } from "@/lib/club-event-cloud";
 import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
+import { buildSquadCover } from "@/lib/squad-cover";
+import { SquadCoverDesk } from "./SquadCoverDesk";
 import { freeBattingPositions, orderTeamSheet, teamSheetPublicationIssues } from "@/lib/team-sheet";
 import {
   Empty,
@@ -36,6 +38,8 @@ export function SelectionPanel(
   );
   const [eventId, setEventId] = useState(props.initialEventId ?? events[0]?.id ?? "");
   const [playerSearch, setPlayerSearch] = useState("");
+  const [focusedPlayerId, setFocusedPlayerId] = useState<string | null>(null);
+  const rosterRef = useRef<HTMLDivElement>(null);
   const [responseFilter, setResponseFilter] = useState("all");
   const [sideSize, setSideSize] = useState(11);
   const [publishing, setPublishing] = useState(false);
@@ -150,7 +154,11 @@ export function SelectionPanel(
     const matchesResponse =
       responseFilter === "all" ||
       (responseFilter === "unanswered" ? !status : status === responseFilter);
-    return matchesResponse && nameOfPlayer(club, id).toLowerCase().includes(query);
+    return (
+      (!focusedPlayerId || id === focusedPlayerId) &&
+      matchesResponse &&
+      nameOfPlayer(club, id).toLowerCase().includes(query)
+    );
   });
   const readiness = clubMatchReadiness(event, squad, data, new Date().toISOString().slice(0, 10));
   const readinessCards = [
@@ -163,6 +171,14 @@ export function SelectionPanel(
     ["Outbound lift confirmed", readiness.outbound],
     ["Return lift confirmed", readiness.inbound],
   ] as const;
+  const cover = buildSquadCover({
+    event,
+    events: data.events,
+    picks: data.selections,
+    replies: data.availability,
+    squad,
+    sideSize,
+  });
   const outsideSquad = picks.filter((pick) => !squad.includes(pick.player_id));
   const publicationIssues = teamSheetPublicationIssues(picks, squad, sideSize);
   const canPublish = publicationIssues.length === 0;
@@ -232,7 +248,12 @@ export function SelectionPanel(
               className="scorer-input"
               value={event.id}
               disabled={publishing}
-              onChange={(item) => setEventId(item.target.value)}
+              onChange={(item) => {
+                setEventId(item.target.value);
+                setFocusedPlayerId(null);
+                setPlayerSearch("");
+                setResponseFilter("all");
+              }}
             >
               {events.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -284,6 +305,14 @@ export function SelectionPanel(
               <Pill tone="warn">Selected without an available reply</Pill>
               <p className="office-meta">
                 {readiness.selectedWithoutYes.map((id) => nameOfPlayer(club, id)).join(", ")}
+              </p>
+            </div>
+          )}
+          {readiness.timingUnverified.length > 0 && (
+            <div role="status" className="space-y-1">
+              <Pill tone="warn">Other fixture timing unverified</Pill>
+              <p className="office-meta">
+                {readiness.timingUnverified.map((id) => nameOfPlayer(club, id)).join(", ")}
               </p>
             </div>
           )}
@@ -358,13 +387,42 @@ export function SelectionPanel(
             ))}
           </ul>
         )}
+        <SquadCoverDesk
+          key={event.id}
+          club={club}
+          review={cover}
+          recordsBusy={writesDisabled}
+          onReview={(playerId) => {
+            setFocusedPlayerId(playerId);
+            setPlayerSearch("");
+            setResponseFilter("all");
+            rosterRef.current?.scrollIntoView({ block: "start" });
+          }}
+        />
+        <div ref={rosterRef} className="mb-3 scroll-mt-24 space-y-2">
+          {focusedPlayerId && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Pill>Reviewing {nameOfPlayer(club, focusedPlayerId)}</Pill>
+              <button
+                type="button"
+                className="app-chip-button min-h-11"
+                onClick={() => setFocusedPlayerId(null)}
+              >
+                Clear player focus
+              </button>
+            </div>
+          )}
+        </div>
         <div className="mb-3 grid gap-2 sm:grid-cols-2">
           <OfficeField label="Find player">
             <input
               type="search"
               className="scorer-input"
               value={playerSearch}
-              onChange={(item) => setPlayerSearch(item.target.value)}
+              onChange={(item) => {
+                setFocusedPlayerId(null);
+                setPlayerSearch(item.target.value);
+              }}
               placeholder="Player name"
             />
           </OfficeField>
@@ -372,7 +430,10 @@ export function SelectionPanel(
             <select
               className="scorer-input"
               value={responseFilter}
-              onChange={(item) => setResponseFilter(item.target.value)}
+              onChange={(item) => {
+                setFocusedPlayerId(null);
+                setResponseFilter(item.target.value);
+              }}
             >
               <option value="all">All responses</option>
               <option value="available">Available</option>
@@ -389,11 +450,13 @@ export function SelectionPanel(
         {visibleSquad.length === 0 && <Empty>No players match these filters.</Empty>}
         <div className="grid gap-2 xl:grid-cols-2">
           {visibleSquad.map((playerId) => {
-            const pick = picks.find((row) => row.player_id === playerId);
+            const playerPicks = picks.filter((row) => row.player_id === playerId);
+            const ambiguous = playerPicks.length > 1;
+            const pick = ambiguous ? undefined : playerPicks[0];
             const answer = answers.get(playerId);
             const positions = freeBattingPositions(picks, playerId, sideSize);
             const setOrder = (position: number | null) => {
-              if (editsDisabled || !pick) return;
+              if (editsDisabled || ambiguous || !pick) return;
               if (position !== null && !positions.includes(position)) return;
               void act(() =>
                 office.setTeamBattingOrder({
@@ -409,6 +472,7 @@ export function SelectionPanel(
               <div key={playerId} className="office-row flex-wrap">
                 <span className="min-w-0">
                   <span className="font-bold">{nameOfPlayer(club, playerId)}</span>{" "}
+                  {ambiguous && <Pill tone="warn">Duplicate picks — refresh before editing</Pill>}
                   {answer && (
                     <Pill
                       tone={answer === "available" ? "good" : answer === "maybe" ? "warn" : "bad"}
@@ -423,7 +487,7 @@ export function SelectionPanel(
                       key={slot}
                       type="button"
                       className="office-choice"
-                      disabled={editsDisabled}
+                      disabled={editsDisabled || ambiguous}
                       aria-pressed={pick?.slot === slot}
                       onClick={() =>
                         void act(() =>
@@ -444,7 +508,7 @@ export function SelectionPanel(
                       <button
                         type="button"
                         className="office-choice"
-                        disabled={editsDisabled}
+                        disabled={editsDisabled || ambiguous}
                         aria-pressed={pick.captain}
                         onClick={() =>
                           void act(() => office.setRole(event.id, playerId, "captain"))
@@ -455,7 +519,7 @@ export function SelectionPanel(
                       <button
                         type="button"
                         className="office-choice"
-                        disabled={editsDisabled}
+                        disabled={editsDisabled || ambiguous}
                         aria-pressed={pick.wicketkeeper}
                         onClick={() =>
                           void act(() => office.setRole(event.id, playerId, "wicketkeeper"))
@@ -472,7 +536,7 @@ export function SelectionPanel(
                     <select
                       className="scorer-input min-h-11 w-36"
                       value={pick.batting_order ?? ""}
-                      disabled={editsDisabled}
+                      disabled={editsDisabled || ambiguous}
                       aria-label={`${nameOfPlayer(club, playerId)} batting position`}
                       onChange={(item) =>
                         setOrder(item.target.value === "" ? null : Number(item.target.value))
@@ -496,7 +560,7 @@ export function SelectionPanel(
                   <button
                     type="button"
                     className="app-chip-button"
-                    disabled={editsDisabled}
+                    disabled={editsDisabled || ambiguous}
                     onClick={() => setOrder(null)}
                   >
                     Clear invalid batting position
