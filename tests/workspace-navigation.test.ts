@@ -3,7 +3,10 @@ import test from "node:test";
 import { platformSections } from "../src/lib/navigation.ts";
 import { platformRoles } from "../src/lib/platform.ts";
 import { workspaceGroups, workspacePriority } from "../src/lib/workspace-priority.ts";
-import { groupWorkspaceNavigation } from "../src/lib/workspace-navigation.ts";
+import {
+  groupWorkspaceNavigation,
+  workspaceSearchKeywords,
+} from "../src/lib/workspace-navigation.ts";
 
 test("grouped navigation preserves each supplied destination once across all roles", () => {
   const items = platformSections.map((id) => [id, id] as const);
@@ -53,4 +56,22 @@ test("mobile shortcuts are capped and duplicate or unclassified destinations rem
     { label: "Group", items: [["e", "e"]] },
     { label: "Other sections", items: [["f", "f"]] },
   ]);
+});
+
+test("workspace search uses cricket vocabulary without changing available destinations", () => {
+  assert.ok(workspaceSearchKeywords("office", "Club office", "Operations").includes("equipment"));
+  assert.ok(workspaceSearchKeywords("capture", "Capture", "Match day").includes("camera"));
+  assert.ok(workspaceSearchKeywords("intelligence", "Intelligence", "Coaching").includes("AI"));
+  assert.deepEqual(workspaceSearchKeywords("unknown", "New section", "Other"), [
+    "New section",
+    "Other",
+  ]);
+  assert.deepEqual(workspaceSearchKeywords("constructor", "Example", "Other"), [
+    "Example",
+    "Other",
+  ]);
+  const supplied = [["training", "Training"]] as const;
+  const { primary, secondary } = groupWorkspaceNavigation(supplied, workspaceGroups);
+  assert.deepEqual(primary, supplied);
+  assert.deepEqual(secondary, []);
 });
