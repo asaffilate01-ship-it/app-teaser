@@ -66,8 +66,9 @@ bun run dev
 ## Demo and training
 
 Open `/demo` and enter the public practice code `CRICLUME`. The isolated browser-tab
-workspace contains five fictional organisations, all ten platform role personas,
-practice club/team/fixture/supplier creation, scored matches and guided role handovers.
+workspace contains five fictional organisations, all ten platform role personas and a demo-only supplier persona,
+practice club/team/player/fixture/supplier creation, catalogue and order handovers, scored
+matches, reviewed practice standings and guided role handovers.
 No production account or cloud database is used. See `docs/DEMO_TRAINING.md` for
 coverage and the remaining production-parity gaps.
 

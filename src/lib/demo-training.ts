@@ -2,13 +2,29 @@ import {
   createMatch,
   currentInnings,
   findTeam,
+  matchResult,
   recordDelivery,
   startNextInnings,
   summarizeInnings,
   undoLastDelivery,
   type CricketMatch,
 } from "./cricket.ts";
-import { can, platformRoles, type Permission, type PlatformRole } from "./platform.ts";
+import {
+  calculateCompetitionTable,
+  can,
+  type CompletedFixture,
+  type CompetitionRules,
+  type Permission,
+  type PlatformRole,
+} from "./platform.ts";
+import {
+  applyDemoCommerce,
+  demoRoles,
+  seedDemoCommerce,
+  supplierOffers,
+  type DemoCommerce,
+  type DemoRole,
+} from "./demo-commerce.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
@@ -25,7 +41,8 @@ export const supplierCategories = [
 
 type DemoKind = (typeof demoKinds)[number];
 type SupplierCategory = (typeof supplierCategories)[number];
-export type DemoTeam = { id: string; name: string };
+export type DemoPlayer = { id: string; name: string };
+export type DemoTeam = { id: string; name: string; players: DemoPlayer[] };
 export type DemoSupplier = { id: string; name: string; category: SupplierCategory };
 export type DemoFixture = { id: string; home: string; away: string };
 export type DemoReply = "unanswered" | "available" | "maybe" | "unavailable";
@@ -189,8 +206,10 @@ export type DemoWorkspace = {
   kind: DemoKind;
   teams: DemoTeam[];
   suppliers: DemoSupplier[];
+  commerce: DemoCommerce;
   fixtures: DemoFixture[];
   matches: Record<string, CricketMatch>;
+  reviewedResults: string[];
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
   responses: Record<"player" | "viewer", DemoSelectionResponse>;
@@ -198,7 +217,8 @@ export type DemoWorkspace = {
 
 export type DemoCommand = {
   workspaceId: string;
-  role: PlatformRole;
+  role: DemoRole;
+  supplierId?: string;
   action: string;
   target: string;
   value: string;
@@ -206,27 +226,40 @@ export type DemoCommand = {
 };
 export type DemoState = { workspaces: DemoWorkspace[]; journal: DemoCommand[] };
 
+function seedTeam(id: string, name: string): DemoTeam {
+  return {
+    id,
+    name,
+    players: Array.from({ length: 6 }, (_, index) => ({
+      id: id + "-player-" + (index + 1),
+      name: "Practice player " + (index + 1),
+    })),
+  };
+}
+
 function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace {
+  const suppliers = supplierCategories.flatMap((category, index) =>
+    ["North", "South"].map((region, number) => ({
+      id: "supplier-" + (index * 2 + number + 1),
+      name: "Demo " + region + " " + category + " Partner",
+      category,
+    })),
+  );
   return {
     id,
     name,
     kind,
-    teams: ["First XI", "Second XI", "Development XI"].map((label, index) => ({
-      id: "team-" + (index + 1),
-      name: name + " " + label,
-    })),
-    suppliers: supplierCategories.flatMap((category, index) =>
-      ["North", "South"].map((region, number) => ({
-        id: "supplier-" + (index * 2 + number + 1),
-        name: "Demo " + region + " " + category + " Partner",
-        category,
-      })),
+    teams: ["First XI", "Second XI", "Development XI"].map((label, index) =>
+      seedTeam("team-" + (index + 1), name + " " + label),
     ),
+    suppliers,
+    commerce: seedDemoCommerce(suppliers),
     fixtures: [
       { id: "fixture-1", home: "team-1", away: "team-2" },
       { id: "fixture-2", home: "team-2", away: "team-3" },
     ],
     matches: {},
+    reviewedResults: [],
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
     responses: { player: "pending", viewer: "pending" },
@@ -278,8 +311,8 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
   return createMatch({
     homeTeamName: home.name,
     awayTeamName: away.name,
-    homePlayers: Array.from({ length: 6 }, (_, i) => "Home player " + (i + 1)),
-    awayPlayers: Array.from({ length: 6 }, (_, i) => "Away player " + (i + 1)),
+    homePlayers: home.players.map((player) => player.name),
+    awayPlayers: away.players.map((player) => player.name),
     battingFirst: "home",
     settings: {
       format: "Custom",
@@ -317,8 +350,7 @@ function scoreBall(match: CricketMatch, value: string) {
 }
 
 export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoState {
-  if (state.journal.length >= demoCommandLimit || !platformRoles.includes(command.role))
-    return state;
+  if (state.journal.length >= demoCommandLimit || !demoRoles.includes(command.role)) return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
   if (!workspace) return state;
   const role = command.role;
@@ -328,6 +360,11 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     journal: [...state.journal, command],
   });
   const id = String(state.journal.length + 1);
+  if (command.action.startsWith("commerce:")) {
+    const commerce = applyDemoCommerce(workspace.commerce, workspace.suppliers, command, id);
+    return commerce ? commit({ ...workspace, commerce }) : state;
+  }
+  if (role === "supplier") return state;
   switch (command.action) {
     case "workspace": {
       const kind = demoKinds.find((item) => item === command.other);
@@ -344,8 +381,21 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.teams.some((item) => sameName(item.name, value))) return state;
       return commit({
         ...workspace,
-        teams: [...workspace.teams, { id: "team-new-" + id, name: value }],
+        teams: [...workspace.teams, seedTeam("team-new-" + id, value)],
       });
+    case "player": {
+      const team = workspace.teams.find((item) => item.id === command.target);
+      if (!can(role, "player.manage") || !team || !value || team.players.length >= 30) return state;
+      if (team.players.some((item) => sameName(item.name, value))) return state;
+      return commit({
+        ...workspace,
+        teams: workspace.teams.map((item) =>
+          item.id === team.id
+            ? { ...item, players: [...item.players, { id: "player-new-" + id, name: value }] }
+            : item,
+        ),
+      });
+    }
     case "supplier": {
       const category = supplierCategories.find((item) => item === command.other);
       if (!can(role, "store.manage") || !value || !category || workspace.suppliers.length >= 50)
@@ -354,9 +404,14 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         workspace.suppliers.some((item) => sameName(item.name, value) && item.category === category)
       )
         return state;
+      const supplier = { id: "supplier-new-" + id, name: value, category };
       return commit({
         ...workspace,
-        suppliers: [...workspace.suppliers, { id: "supplier-new-" + id, name: value, category }],
+        suppliers: [...workspace.suppliers, supplier],
+        commerce: {
+          ...workspace.commerce,
+          offers: [...workspace.commerce.offers, ...supplierOffers(supplier)],
+        },
       });
     }
     case "fixture":
@@ -408,13 +463,32 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
+    case "result:review":
+    case "result:reopen": {
+      if (!can(role, "fixtures.manage")) return state;
+      const fixture = workspace.fixtures.find((item) => item.id === command.target);
+      const match = fixture && workspace.matches[fixture.id];
+      if (!fixture || !match || match.status !== "completed" || !matchResult(match)) return state;
+      const reviewed = workspace.reviewedResults.includes(fixture.id);
+      if (command.action === "result:review" && !reviewed)
+        return commit({
+          ...workspace,
+          reviewedResults: [...workspace.reviewedResults, fixture.id],
+        });
+      if (command.action === "result:reopen" && reviewed)
+        return commit({
+          ...workspace,
+          reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
+        });
+      return state;
+    }
     case "start":
     case "ball":
     case "undo":
     case "next": {
       if (!can(role, "match.score")) return state;
       const fixture = workspace.fixtures.find((item) => item.id === command.target);
-      if (!fixture) return state;
+      if (!fixture || workspace.reviewedResults.includes(fixture.id)) return state;
       const previous = workspace.matches[fixture.id];
       if (command.action === "start" && previous) return state;
       if (command.action !== "start" && !previous) return state;
@@ -442,10 +516,14 @@ function parseCommand(value: unknown): DemoCommand | null {
   const fields = ["workspaceId", "role", "action", "target", "value", "other"] as const;
   if (!fields.every((key) => typeof row[key] === "string" && (row[key] as string).length <= 160))
     return null;
-  if (!platformRoles.includes(row["role"] as PlatformRole)) return null;
+  if (!demoRoles.includes(row["role"] as DemoRole)) return null;
+  const supplierId = row["supplierId"];
+  if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))
+    return null;
   return {
     workspaceId: row["workspaceId"] as string,
-    role: row["role"] as PlatformRole,
+    role: row["role"] as DemoRole,
+    ...(typeof supplierId === "string" ? { supplierId } : {}),
     action: row["action"] as string,
     target: row["target"] as string,
     value: row["value"] as string,
@@ -475,4 +553,48 @@ export function restoreDemo(raw: string | null): DemoState | null {
 
 export function demoActivity(state: DemoState, workspaceId: string) {
   return state.journal.filter((item) => item.workspaceId === workspaceId);
+}
+
+/** Practice points table: signed-off completed local matches only, no fabricated NRR. */
+export function demoLeagueTable(workspace: DemoWorkspace) {
+  const fixtures: CompletedFixture[] = [];
+  for (const fixture of workspace.fixtures) {
+    if (!workspace.reviewedResults.includes(fixture.id)) continue;
+    const match = workspace.matches[fixture.id];
+    if (!match || match.status !== "completed") continue;
+    const result = matchResult(match);
+    if (!result) continue;
+    const winner =
+      result.winnerTeamId === match.teams[0].id
+        ? fixture.home
+        : result.winnerTeamId === match.teams[1].id
+          ? fixture.away
+          : undefined;
+    if (!winner && !result.tied && !result.noResult && !result.drawn) continue;
+    fixtures.push({
+      id: fixture.id,
+      homeTeamId: fixture.home,
+      awayTeamId: fixture.away,
+      status: "completed",
+      ...(winner ? { winnerTeamId: winner } : {}),
+      tied: result.tied,
+      noResult: result.noResult || result.drawn,
+    });
+  }
+  const rules: CompetitionRules = {
+    version: 1,
+    ballsPerOver: 6,
+    oversPerInnings: 2,
+    inningsPerSide: 1,
+    points: { win: 2, tie: 1, noResult: 1, loss: 0 },
+    tieBreakers: ["points", "wins"],
+  };
+  return {
+    counted: fixtures.length,
+    rows: calculateCompetitionTable(
+      workspace.teams.map((team) => team.id),
+      fixtures,
+      rules,
+    ),
+  };
 }

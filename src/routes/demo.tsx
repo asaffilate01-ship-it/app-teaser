@@ -5,7 +5,10 @@ import { AppHeader } from "@/components/app-shell/AppHeader";
 import { SectionNavigation } from "@/components/SectionNavigation";
 import { ScorecardView } from "@/components/scorer/ScorecardView";
 import { currentInnings, deliveryLabel, findTeam, summarizeInnings } from "@/lib/cricket";
-import { can, platformRoles, roleLabels, type PlatformRole } from "@/lib/platform";
+import { can, roleLabels, type PlatformRole } from "@/lib/platform";
+import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
+import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
+import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
 import {
   applyDemoCommand,
   createDemoState,
@@ -127,10 +130,10 @@ function DemoRoute() {
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
-          <h1 className="font-display text-4xl font-bold">One code. Ten practice roles.</h1>
+          <h1 className="font-display text-4xl font-bold">One code. Eleven practice roles.</h1>
           <p className="text-muted-foreground">
-            Explore five fictional cricket organisations, try ten roles and practise scoring and
-            club workflows without touching a real account.
+            Explore five fictional cricket organisations, try ten club roles plus the supplier
+            persona, and practise scoring and club workflows without touching a real account.
           </p>
           <form className={panel} onSubmit={enter}>
             <p className="text-sm">
@@ -178,15 +181,26 @@ function DemoWorkspaceView({
   save: (state: DemoState) => void;
   storageFailed: boolean;
 }) {
-  const [role, setRole] = useState<PlatformRole>("owner");
+  const [role, setRole] = useState<DemoRole>("owner");
+  const [supplierId, setSupplierId] = useState("supplier-1");
   const [workspaceId, setWorkspaceId] = useState(state.workspaces[0]!.id);
   const [tab, setTab] = useState<Destination>("overview");
   const [feedback, setFeedback] = useState("");
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
   const activity = demoActivity(state, workspace.id);
+  const activeSupplier =
+    workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
-    const command: DemoCommand = { workspaceId: workspace.id, role, action, target, value, other };
+    const command: DemoCommand = {
+      workspaceId: workspace.id,
+      role,
+      ...(role === "supplier" ? { supplierId: activeSupplier } : {}),
+      action,
+      target,
+      value,
+      other,
+    };
     const next = applyDemoCommand(state, command);
     if (next === state) {
       setFeedback(
@@ -204,6 +218,7 @@ function DemoWorkspaceView({
     save(createDemoState());
     setWorkspaceId("demo-1");
     setRole("owner");
+    setSupplierId("supplier-1");
     setTab("overview");
     setFeedback("Training environment reset.");
   };
@@ -232,6 +247,7 @@ function DemoWorkspaceView({
             value={workspace.id}
             onChange={(event) => {
               setWorkspaceId(event.target.value);
+              setSupplierId("supplier-1");
               setFeedback("");
             }}
           >
@@ -248,16 +264,18 @@ function DemoWorkspaceView({
             className="scorer-input"
             value={role}
             onChange={(event) => {
-              const next = platformRoles.find((item) => item === event.target.value);
+              const next = demoRoles.find((item) => item === event.target.value);
               if (!next) return;
               setRole(next);
-              setTab(next === "scorer" ? "matches" : "overview");
+              setTab(
+                next === "supplier" ? "suppliers" : next === "scorer" ? "matches" : "overview",
+              );
               setFeedback("");
             }}
           >
-            {platformRoles.map((item) => (
+            {demoRoles.map((item) => (
               <option key={item} value={item}>
-                {roleLabels[item]}
+                {demoRoleLabels[item]}
               </option>
             ))}
           </select>
@@ -266,7 +284,7 @@ function DemoWorkspaceView({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="panel-kicker">
-            {workspace.kind} · {roleLabels[role]}
+            {workspace.kind} · {demoRoleLabels[role]}
           </p>
           <h1 className="break-words font-display text-3xl font-bold">{workspace.name}</h1>
         </div>
@@ -279,113 +297,159 @@ function DemoWorkspaceView({
           {feedback}
         </p>
       )}
-      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
-        <SectionNavigation
-          label="Training navigation"
-          value={tab}
-          onChange={setTab}
-          items={[...destinations]}
-          layout="rail"
-          groups={[{ label: "Club operations", sections: ["suppliers"] }]}
+      {role === "supplier" ? (
+        <DemoCommerceDesk
+          key={workspace.id + role}
+          workspace={workspace}
+          role={role}
+          supplierId={activeSupplier}
+          onSelectSupplier={setSupplierId}
+          dispatch={dispatch}
         />
-        <div className="min-w-0 space-y-4">
-          {tab === "overview" && (
-            <>
-              <section className={panel}>
-                <h2 className="font-display text-xl font-bold">{roleLabels[role]} dashboard</h2>
-                <p className="text-sm text-muted-foreground">{objectives[role]}</p>
-                <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-                  {[
-                    ["Teams", workspace.teams.length],
-                    ["Fixtures", workspace.fixtures.length],
-                    ["Suppliers", workspace.suppliers.length],
-                    ["Exercises completed", workspace.steps.length],
-                  ].map(([label, value]) => (
-                    <div className="office-stat" key={label}>
-                      <span className="office-label">{label}</span>
-                      <strong className="tabular-nums">{value}</strong>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="action-primary min-h-11"
-                    onClick={() => setTab(role === "scorer" ? "matches" : "training")}
-                  >
-                    Start role exercise
-                  </button>
-                  <button type="button" className={button} onClick={() => setTab("teams")}>
-                    Explore clubs & teams
-                  </button>
-                </div>
-              </section>
-              <section className={panel}>
-                <h2 className="font-semibold">Shared training handover</h2>
-                <p className="text-sm">
-                  Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}
-                </p>
-                <p className="text-sm">
-                  Player: {workspace.replies.player} · {workspace.responses.player}
-                </p>
-                <p className="text-sm">
-                  Parent: {workspace.replies.viewer} · {workspace.responses.viewer}
-                </p>
-                <p className="text-sm">
-                  Ground:{" "}
-                  {workspace.steps.includes("booking-review")
-                    ? "Confirmed"
-                    : workspace.steps.includes("booking")
-                      ? "Requested"
-                      : "Not requested"}
-                </p>
-                <p className="text-sm">
-                  Match fee: {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}
-                </p>
-              </section>
-              <section className={panel}>
-                <h2 className="font-semibold">Activity history</h2>
-                <p className="office-meta">
-                  {activity.length} practice actions in this organisation
-                </p>
-                {activity
-                  .slice(-8)
-                  .reverse()
-                  .map((item, index) => (
-                    <div className="office-row flex-wrap" key={index}>
-                      <strong className="text-sm">{roleLabels[item.role]}</strong>
-                      <span className="break-words text-sm">
-                        {item.action} {item.target} {item.value}
-                      </span>
-                    </div>
-                  ))}
-              </section>
-            </>
-          )}
-          {tab === "teams" && (
-            <TeamsDesk
-              key={workspace.id + role}
-              workspace={workspace}
-              role={role}
-              dispatch={dispatch}
-            />
-          )}
-          {tab === "suppliers" && (
-            <SuppliersDesk
-              key={workspace.id + role}
-              workspace={workspace}
-              role={role}
-              dispatch={dispatch}
-            />
-          )}
-          {tab === "matches" && (
-            <MatchesDesk key={workspace.id} workspace={workspace} role={role} dispatch={dispatch} />
-          )}
-          {tab === "training" && (
-            <TrainingDesk workspace={workspace} role={role} dispatch={dispatch} />
-          )}
+      ) : (
+        <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
+          <SectionNavigation
+            label="Training navigation"
+            value={tab}
+            onChange={setTab}
+            items={[...destinations]}
+            layout="rail"
+            groups={[{ label: "Club operations", sections: ["suppliers"] }]}
+          />
+          <div className="min-w-0 space-y-4">
+            {tab === "overview" && (
+              <>
+                <section className={panel}>
+                  <h2 className="font-display text-xl font-bold">{roleLabels[role]} dashboard</h2>
+                  <p className="text-sm text-muted-foreground">{objectives[role]}</p>
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+                    {[
+                      ["Teams", workspace.teams.length],
+                      ["Fixtures", workspace.fixtures.length],
+                      ["Suppliers", workspace.suppliers.length],
+                      [
+                        "Players",
+                        workspace.teams.reduce((sum, team) => sum + team.players.length, 0),
+                      ],
+                      ["Exercises completed", workspace.steps.length],
+                    ].map(([label, value]) => (
+                      <div className="office-stat" key={label}>
+                        <span className="office-label">{label}</span>
+                        <strong className="tabular-nums">{value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="action-primary min-h-11"
+                      onClick={() =>
+                        setTab(
+                          role === "scorer" || role === "league_admin" ? "matches" : "training",
+                        )
+                      }
+                    >
+                      Start role exercise
+                    </button>
+                    <button type="button" className={button} onClick={() => setTab("suppliers")}>
+                      Supplier and order desk
+                    </button>
+                    <button type="button" className={button} onClick={() => setTab("teams")}>
+                      Explore clubs & teams
+                    </button>
+                  </div>
+                </section>
+                <section className={panel}>
+                  <h2 className="font-semibold">Shared training handover</h2>
+                  <p className="text-sm">
+                    Team sheet: {workspace.steps.includes("selection") ? "Published" : "Draft"}
+                  </p>
+                  <p className="text-sm">
+                    Player: {workspace.replies.player} · {workspace.responses.player}
+                  </p>
+                  <p className="text-sm">
+                    Parent: {workspace.replies.viewer} · {workspace.responses.viewer}
+                  </p>
+                  <p className="text-sm">
+                    Ground:{" "}
+                    {workspace.steps.includes("booking-review")
+                      ? "Confirmed"
+                      : workspace.steps.includes("booking")
+                        ? "Requested"
+                        : "Not requested"}
+                  </p>
+                  <p className="text-sm">
+                    Match fee:{" "}
+                    {workspace.steps.includes("fee") ? "£12 practice receipt" : "£12 due"}
+                  </p>
+                </section>
+                <section className={panel}>
+                  <h2 className="font-semibold">Activity history</h2>
+                  <p className="office-meta">
+                    {activity.length} practice actions in this organisation
+                  </p>
+                  {activity
+                    .slice(-8)
+                    .reverse()
+                    .map((item, index) => (
+                      <div className="office-row flex-wrap" key={index}>
+                        <strong className="text-sm">
+                          {demoRoleLabels[item.role]}
+                          {item.supplierId
+                            ? " · " +
+                              (workspace.suppliers.find(
+                                (supplier) => supplier.id === item.supplierId,
+                              )?.name ?? "Practice supplier")
+                            : ""}
+                        </strong>
+                        <span className="break-words text-sm">
+                          {item.action} {item.target} {item.value}
+                        </span>
+                      </div>
+                    ))}
+                </section>
+              </>
+            )}
+            {tab === "teams" && (
+              <TeamsDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
+            )}
+            {tab === "suppliers" && (
+              <>
+                <DemoCommerceDesk
+                  key={workspace.id + role}
+                  workspace={workspace}
+                  role={role}
+                  supplierId={activeSupplier}
+                  onSelectSupplier={setSupplierId}
+                  dispatch={dispatch}
+                />
+                <SuppliersDesk
+                  key={"directory-" + workspace.id + role}
+                  workspace={workspace}
+                  role={role}
+                  dispatch={dispatch}
+                />
+              </>
+            )}
+            {tab === "matches" && (
+              <MatchesDesk
+                key={workspace.id}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
+            )}
+            {tab === "training" && (
+              <TrainingDesk workspace={workspace} role={role} dispatch={dispatch} />
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </main>
   );
 }
@@ -400,6 +464,9 @@ function TeamsDesk({
   dispatch: Dispatch;
 }) {
   const [teamName, setTeamName] = useState("");
+  const [rosterTeamId, setRosterTeamId] = useState(workspace.teams[0]!.id);
+  const [playerName, setPlayerName] = useState("");
+  const roster = workspace.teams.find((team) => team.id === rosterTeamId);
   const [clubName, setClubName] = useState("");
   const [kind, setKind] = useState<string>("club");
   return (
@@ -436,6 +503,60 @@ function TeamsDesk({
             </label>
             <button type="submit" className="action-primary min-h-11">
               Add team
+            </button>
+          </form>
+        )}
+      </section>
+      <section className={panel}>
+        <h2 className="font-semibold">Practice player roster</h2>
+        <p className="office-meta">
+          The roster is used when a new practice match starts. Existing match scorecards retain
+          their original players.
+        </p>
+        <label className="block">
+          <span className="office-label">Team squad</span>
+          <select
+            className="scorer-input"
+            value={rosterTeamId}
+            onChange={(event) => setRosterTeamId(event.target.value)}
+          >
+            {workspace.teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {roster?.players.map((player) => (
+            <div
+              key={player.id}
+              className="break-words rounded-lg border border-border p-3 text-sm"
+            >
+              {player.name}
+            </div>
+          ))}
+        </div>
+        {can(role, "player.manage") && (
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (dispatch("player", rosterTeamId, playerName)) setPlayerName("");
+            }}
+          >
+            <label className="block">
+              <span className="office-label">Add fictional player</span>
+              <input
+                className="scorer-input"
+                maxLength={80}
+                required
+                value={playerName}
+                onChange={(event) => setPlayerName(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="action-primary min-h-11">
+              Add player
             </button>
           </form>
         )}
@@ -578,7 +699,8 @@ function MatchesDesk({
   const match = fixture && workspace.matches[fixture.id];
   const innings = match && currentInnings(match);
   const summary = match && innings && summarizeInnings(innings, match.settings.ballsPerOver);
-  const scorer = can(role, "match.score");
+  const reviewed = fixture ? workspace.reviewedResults.includes(fixture.id) : false;
+  const scorer = can(role, "match.score") && !reviewed;
   return (
     <>
       <section className={panel}>
@@ -646,7 +768,8 @@ function MatchesDesk({
         <section className={panel}>
           <h2 className="font-semibold">Two-over scoring exercise</h2>
           <p className="office-meta">
-            Real scoring engine, six fictional players per side, no external score publication.
+            Real scoring engine with the current fictional team rosters, no external score
+            publication.
           </p>
           {scorer ? (
             <button
@@ -665,6 +788,11 @@ function MatchesDesk({
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <section className={panel}>
             <p className="panel-kicker">Practice innings {innings.number}</p>
+            {reviewed && (
+              <p className="office-meta">
+                Result signed off. An organiser must reopen it before corrections.
+              </p>
+            )}
             <h2 className="break-words font-semibold">
               {findTeam(match, innings.battingTeamId).name}
             </h2>
@@ -729,6 +857,7 @@ function MatchesDesk({
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
       )}
+      <DemoResultsDesk workspace={workspace} role={role} dispatch={dispatch} />
     </>
   );
 }

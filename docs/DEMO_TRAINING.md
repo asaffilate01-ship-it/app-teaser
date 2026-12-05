@@ -7,9 +7,10 @@ Public practice code: **CRICLUME**. It is deliberately public, not a production 
 No sign-in, payment or external provider is used by the practice workspace.
 
 Five fictional organisations cover a single club, multi-team club, league, school and academy.
-Switch between all ten production role labels. Roles use existing client permission definitions
+Switch between all ten production role labels plus a supplier-only practice persona. Club roles use existing client permission definitions
 for practice actions, not real account impersonation. Each scenario has three sample teams,
-two fixtures, twelve fictional suppliers in six categories and guided exercises. An owner or
+two fixtures, eighteen fictional players, twelve suppliers, twenty-four catalogue offers,
+two sample orders and guided exercises. An owner or
 league administrator can create more organisations; authorised roles can add teams, suppliers
 and fixtures. New fixtures are playable through the real cricket scoring engine.
 
@@ -17,19 +18,41 @@ and fixtures. New fixtures are playable through the real cricket scoring engine.
 
 | Area | Demo implementation | Production parity remaining |
 | --- | --- | --- |
-| Owner / league / club | Add organisation, team, fixture; competition and member exercises | Real tenancy provisioning, membership, competition generator, league tables |
+| Owner / league / club | Add organisation, team, player and fixture; review completed scores and calculate practice points table | Real tenancy provisioning, membership, competition generator and full competition rules |
 | Scorer / player | Actual two-over scoring, extras, wickets, undo, innings, scorecard | Full production setup, scoring duties, live sync, camera, offline recovery and result publishing |
 | Team manager / player / guardian | Practice availability, publish, accept, decline, withdraw and role handover | Real roster editing and versioned server-side selection responses |
 | Treasurer | Fictional receipt and equipment review | Full ledger, fee claims, reconciliation, Stripe |
 | Safeguarding | Sample consent and media review prerequisites | Real guardian linking, restricted evidence, consent changes and audit |
 | Coach | Practice session and deterministic score briefing | Full academy, annotated video and player-development tools |
-| Supplier directory | Add/filter local fictional suppliers | Real supplier access, catalogue, quotes, purchasing and fulfilment |
+| Supplier and procurement | Supplier-scoped catalogue, capacity, request, acceptance, fulfilment, receipt, simulated settlement | Real supplier identities, quotes, multiple order lines, timed bookings, tax, payment and reconciliation |
 | Other operations | Ground request and confirmation, umpire allocation, kit loan, travel, announcement and audit exercises | Full production panels, integrations, record forms and permissions |
 
 Practice actions are state transitions, not calls to production services. No real payments,
 messages, streams, medical records, publication or model calls are performed. The demo does
-not implement all production dashboards or promise feature parity. Supplier and umpire exercises
-are part of existing roles, not new production authentication roles.
+not implement all production dashboards or promise feature parity. The supplier persona is demo-only; umpire allocation remains an existing club-role exercise. No
+new production authentication role is created.
+
+## Practical cross-role handovers
+
+### Procurement
+
+1. As a club admin or team manager, open Suppliers, find a catalogue item and request units.
+2. Switch to Supplier (practice), select the matching supplier, accept and fulfil the order.
+3. Switch to a club admin or team manager and record receipt.
+4. Switch to treasurer and record fictional settlement. No payment gateway is invoked.
+
+Supplier personas see their own offers and orders. Adding a supplier seeds two offers; acting
+as that supplier allows adding and restocking more. A request reserves the quantity and captures
+its price in integer pence. Cancelling or declining before fulfilment releases units. This is a
+single-line order and unit-capacity model, not a real service calendar or invoicing system.
+
+### Scoring to standings
+
+Add a fictional player to a team and start a new fixture. The scorer uses the team's recorded
+roster at match creation. Finish both innings and continue to the completed result. Switch to an
+organiser to approve the result in Matches. Only approved local results count in the practice
+points table. Reopening removes the result from the table and allows corrections. Practice rules
+are fixed to win 2, tie/no result 1, loss 0; no NRR is displayed.
 
 ## Storage and release
 
@@ -41,6 +64,11 @@ No production data is seeded, no permissions are modified and no external API is
 Do not enter real personal information.
 
 ## Competitor and next phases
+
+[Pitchero shop](https://help.pitchero.com/knowledge/add-a-new-product) and
+[Medusa](https://github.com/medusajs/medusa) are useful references for catalogue, order lifecycle,
+inventory reservation and fulfilment boundaries. This implementation uses local state and adds
+no commerce dependencies.
 
 [CricHeroes](https://cricheroes.com/faq) and [Pitchero](https://help.pitchero.com/knowledge/mgr-app)
 demonstrate the value of real scoring and role-aware match operations in one mobile experience.
