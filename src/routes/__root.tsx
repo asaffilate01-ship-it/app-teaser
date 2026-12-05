@@ -1,14 +1,19 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { browserServiceWorkerAllowed } from "@/lib/sw-guard";
+import {
+  appServiceWorkerAction,
+  browserServiceWorkerAllowed,
+  isCricLumeWorkerScript,
+} from "@/lib/sw-guard";
 import {
   Outlet,
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
@@ -176,23 +181,40 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  const locationHref = useRouterState({ select: (state) => state.location.href });
+  const workerTask = useRef<Promise<void>>(Promise.resolve());
+
   useEffect(() => {
-    if (browserServiceWorkerAllowed()) {
-      // Scorers and club users get the offline app (about 4 MB, downloaded once in the background);
-      // visitors to the public pages don't, unless they already have it or turn on match alerts.
-      if (/^\/(app|platform)(\/|$)/.test(window.location.pathname))
-        void navigator.serviceWorker.register("/sw.js");
-    } else if ("serviceWorker" in navigator) {
-      // Preview, editor frame or ?sw=off: remove any old app worker so it can't serve stale pages.
-      void navigator.serviceWorker
-        .getRegistrations()
-        .then((registrations) =>
-          registrations
-            .filter((item) => item.active?.scriptURL.endsWith("/sw.js"))
-            .forEach((item) => void item.unregister()),
+    // Reconcile after client-side navigation as well as direct visits to the scorer.
+    // Serialise operations so a late registration cannot undo a subsequent sw=off.
+    workerTask.current = workerTask.current
+      .then(async () => {
+        if (!("serviceWorker" in navigator)) return;
+        const action = appServiceWorkerAction(
+          browserServiceWorkerAllowed(),
+          window.location.pathname,
         );
-    }
-  }, []);
+        if (action === "register") {
+          await navigator.serviceWorker.register("/sw.js");
+        } else if (action === "unregister") {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(
+            registrations
+              .filter((registration) =>
+                [registration.active, registration.waiting, registration.installing].some(
+                  (worker) =>
+                    worker && isCricLumeWorkerScript(worker.scriptURL, window.location.origin),
+                ),
+              )
+              .map((registration) => registration.unregister()),
+          );
+        }
+      })
+      .catch(() => {
+        // Browser policy or unavailable storage must not break the scoring workspace.
+        console.warn("CricLume could not update its offline worker.");
+      });
+  }, [locationHref]);
 
   return (
     <QueryClientProvider client={queryClient}>
