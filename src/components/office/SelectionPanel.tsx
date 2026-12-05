@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { can } from "@/lib/platform";
 import { selectionWarnings, type Availability, type SelectionLike } from "@/lib/club-office";
 import { office } from "@/lib/club-office-cloud";
+import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { clubMatchReadiness } from "@/lib/club-match-readiness";
 import { battingOrderIssues, freeBattingPositions, orderTeamSheet } from "@/lib/team-sheet";
 import {
@@ -86,11 +87,9 @@ export function SelectionPanel(
   const picks = data.selections.filter(
     (row) => row.organisation_id === organisationId && row.event_id === event.id,
   );
-  const answers = new Map<string, Availability>(
-    data.availability
-      .filter((row) => row.organisation_id === organisationId && row.event_id === event.id)
-      .map((row) => [row.player_id, row.status as Availability]),
-  );
+  const answers =
+    verifiedClubAvailability(organisationId, data.availability).get(event.id) ??
+    new Map<string, Availability>();
   const warnings = selectionWarnings(
     picks.map((pick): SelectionLike => ({
       playerId: pick.player_id,

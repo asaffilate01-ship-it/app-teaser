@@ -18,6 +18,29 @@ type PlannerReply = {
 };
 const statuses = new Set<string>(["available", "maybe", "unavailable", "waitlist"]);
 
+/** Ignore invalid and contradictory records instead of silently trusting the last row. */
+export function verifiedClubAvailability(
+  organisationId: string,
+  replies: readonly PlannerReply[],
+): Map<string, Map<string, Availability>> {
+  const byEvent = new Map<string, Map<string, Availability>>();
+  const conflicts = new Map<string, Set<string>>();
+  for (const reply of replies) {
+    if (reply.organisation_id !== organisationId || !statuses.has(reply.status)) continue;
+    const answers = byEvent.get(reply.event_id) ?? new Map<string, Availability>();
+    const ambiguous = conflicts.get(reply.event_id) ?? new Set<string>();
+    const previous = answers.get(reply.player_id);
+    if (previous && previous !== reply.status) ambiguous.add(reply.player_id);
+    answers.set(reply.player_id, reply.status as Availability);
+    byEvent.set(reply.event_id, answers);
+    conflicts.set(reply.event_id, ambiguous);
+  }
+  for (const [eventId, players] of conflicts) {
+    for (const playerId of players) byEvent.get(eventId)?.delete(playerId);
+  }
+  return byEvent;
+}
+
 export function planClubAvailability<T extends PlannerEvent>(input: {
   organisationId: string;
   events: readonly T[];
@@ -29,18 +52,7 @@ export function planClubAvailability<T extends PlannerEvent>(input: {
 }) {
   if (!Number.isFinite(input.now)) return [];
   const until = input.now + input.days * 86_400_000;
-  const byEvent = new Map<string, Map<string, Availability>>();
-  const conflicts = new Map<string, Set<string>>();
-  for (const reply of input.replies) {
-    if (reply.organisation_id !== input.organisationId || !statuses.has(reply.status)) continue;
-    const answers = byEvent.get(reply.event_id) ?? new Map<string, Availability>();
-    const ambiguous = conflicts.get(reply.event_id) ?? new Set<string>();
-    const previous = answers.get(reply.player_id);
-    if (previous && previous !== reply.status) ambiguous.add(reply.player_id);
-    answers.set(reply.player_id, reply.status as Availability);
-    byEvent.set(reply.event_id, answers);
-    conflicts.set(reply.event_id, ambiguous);
-  }
+  const byEvent = verifiedClubAvailability(input.organisationId, input.replies);
   return input.events
     .filter((event) => {
       const starts = Date.parse(event.starts_at);
@@ -56,11 +68,10 @@ export function planClubAvailability<T extends PlannerEvent>(input: {
     .map((event) => {
       const squad = eventSquad(event.team_id, input.teams, input.playerIds);
       const raw = byEvent.get(event.id);
-      const ambiguous = conflicts.get(event.id);
       const answers = new Map<string, Availability>();
       for (const id of squad) {
         const value = raw?.get(id);
-        if (value && !ambiguous?.has(id)) answers.set(id, value);
+        if (value) answers.set(id, value);
       }
       return { event, squad, answers, summary: availabilitySummary(squad, answers) };
     });

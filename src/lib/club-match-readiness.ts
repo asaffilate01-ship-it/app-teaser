@@ -1,7 +1,6 @@
-import { availabilitySummary, overlaps, type Availability } from "./club-office.ts";
+import { availabilitySummary, overlaps } from "./club-office.ts";
+import { verifiedClubAvailability } from "./availability-planner.ts";
 import type { ClubOfficeData, ClubEvent } from "./club-office-cloud.ts";
-
-const statuses = new Set<string>(["available", "unavailable", "maybe", "waitlist"]);
 
 type ReadinessData = Pick<
   ClubOfficeData,
@@ -18,17 +17,8 @@ export function clubMatchReadiness(
   const eligible = new Set(squad);
   const sameClub = (row: { organisation_id: string }) =>
     row.organisation_id === event.organisation_id;
-  const answers = new Map<string, Availability>();
-  for (const row of data.availability) {
-    if (
-      sameClub(row) &&
-      row.event_id === event.id &&
-      eligible.has(row.player_id) &&
-      statuses.has(row.status)
-    ) {
-      answers.set(row.player_id, row.status as Availability);
-    }
-  }
+  const answers =
+    verifiedClubAvailability(event.organisation_id, data.availability).get(event.id) ?? new Map();
   const playing = new Set(
     data.selections
       .filter(

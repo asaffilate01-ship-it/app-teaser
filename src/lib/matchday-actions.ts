@@ -1,5 +1,6 @@
 import { personalMatchdayEvents, personalPublishedPick } from "./player-matchday.ts";
 import { personalReplyOpen } from "./personal-cricket.ts";
+import { verifiedClubAvailability } from "./availability-planner.ts";
 import type { ClubOfficeData } from "./club-office-cloud.ts";
 
 export type MatchdayAction = {
@@ -40,22 +41,13 @@ export function buildMatchdayActions(input: {
   const actions = new Map<string, MatchdayAction>();
   const add = (action: MatchdayAction) => actions.set(action.id, action);
   const horizon = now + 14 * 86_400_000;
+  const replies = verifiedClubAvailability(organisationId, data.availability);
   for (const { event, playerIds } of schedule) {
     const start = Date.parse(event.starts_at);
     if (start >= horizon) continue;
     const deadline = event.reply_by ? Date.parse(event.reply_by) : start;
     for (const playerId of playerIds) {
-      const replies = new Set(
-        data.availability
-          .filter(
-            (row) =>
-              row.organisation_id === organisationId &&
-              row.event_id === event.id &&
-              row.player_id === playerId,
-          )
-          .map((row) => row.status),
-      );
-      const status = replies.size === 1 ? [...replies][0] : undefined;
+      const status = replies.get(event.id)?.get(playerId);
       const pick = personalPublishedPick(event, playerId, data.selections);
       if (personalReplyOpen(event, now) && (!status || status === "maybe")) {
         add({

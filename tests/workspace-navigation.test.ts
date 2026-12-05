@@ -75,3 +75,11 @@ test("workspace search uses cricket vocabulary without changing available destin
   assert.deepEqual(primary, supplied);
   assert.deepEqual(secondary, []);
 });
+
+test("club office search supports common match-day tasks", () => {
+  assert.ok(
+    workspaceSearchKeywords("planning", "Availability planner", "Match day").includes("fixtures"),
+  );
+  assert.ok(workspaceSearchKeywords("store", "Kit and shop", "Operations").includes("loans"));
+  assert.ok(workspaceSearchKeywords("travel", "Travel", "Match day").includes("lifts"));
+});

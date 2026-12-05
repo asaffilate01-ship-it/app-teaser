@@ -52,6 +52,22 @@ const sectionAliases: Record<string, readonly string[]> = {
   analysis: ["statistics", "video review", "performance", "analytics"],
   intelligence: ["AI", "agent", "Omniqora", "insights"],
   operations: ["billing", "integrations", "configuration", "settings"],
+  myday: ["personal schedule", "action list", "my matches", "guardian"],
+  planning: ["availability", "responses", "fixtures", "squad planning"],
+  events: ["calendar", "training", "matches", "availability reply"],
+  selection: ["lineup", "team sheet", "captain", "batting order"],
+  fees: ["payments", "subscriptions", "dues"],
+  bookings: ["grounds", "nets", "facilities"],
+  travel: ["carpool", "lifts", "transport"],
+  store: ["equipment", "loans", "kit"],
+  tickets: ["admission", "gate"],
+  volunteers: ["duties", "rota"],
+  umpires: ["officials", "umpire payments"],
+  reminders: ["notifications", "follow up"],
+  people: ["membership", "join requests"],
+  ads: ["sponsors", "advertising", "earnings"],
+  access: ["guardian", "family", "permissions"],
+  activity: ["audit", "history"],
 };
 
 export function workspaceSearchKeywords(id: string, label: string, group: string): string[] {

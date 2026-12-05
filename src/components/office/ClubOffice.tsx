@@ -26,6 +26,7 @@ import type { PlatformDashboardData } from "@/lib/platform-cloud";
 import { friendly, loadClubOffice, type ClubOfficeData } from "@/lib/club-office-cloud";
 import { createRefreshCoordinator } from "@/lib/refresh-coordinator";
 import { officeNavigation } from "@/lib/office-navigation";
+import { WorkspaceLauncher } from "@/components/WorkspaceLauncher";
 import { AvailabilityPlanner } from "./AvailabilityPlanner";
 import { EventsPanel } from "./EventsPanel";
 import { MyMatchdayPanel } from "./MyMatchdayPanel";
@@ -181,6 +182,15 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
       (value !== "tickets" || isTicketGate(role)),
   );
   const navigation = officeNavigation(visibleTabs, role);
+  const sections = [
+    { label: "Quick access", items: navigation.primary },
+    ...navigation.secondary,
+  ]
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      label: group.label,
+      items: group.items.map(([id, label, Icon]) => [id, Icon, label] as const),
+    }));
   const activeTab = visibleTabs.some(([value]) => value === tab)
     ? tab
     : (navigation.primary[0]?.[0] ?? "events");
@@ -224,6 +234,12 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
         </p>
       )}
       <nav className="space-y-3" aria-label="Club office">
+        <div className="flex items-center justify-between gap-2">
+          <p className="office-label">Quick access</p>
+          <div className="w-fit">
+            <WorkspaceLauncher sections={sections} current={activeTab} onChange={setTab} />
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {navigation.primary.map(([value, label, Icon]) => (
             <button
