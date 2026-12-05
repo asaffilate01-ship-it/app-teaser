@@ -96,10 +96,33 @@ export function demoAssessments(
     );
   }
   if (allowed("bookings.request")) {
-    add("ground-request", "Complete a cross-club ground request", "bookings", "Request another practice club’s ground, switch to the host club for approval, then check your approved request.", bookings.some((booking) => booking.status === "approved" && booking.requester_organisation_id === workspace.id && created("booking:request", "booking-", booking.id)));
+    add(
+      "ground-request",
+      "Complete a cross-club ground request",
+      "bookings",
+      "Request another practice club’s ground, switch to the host club for approval, then check your approved request.",
+      bookings.some(
+        (booking) =>
+          booking.status === "approved" &&
+          booking.requester_organisation_id === workspace.id &&
+          created("booking:request", "booking-", booking.id),
+      ),
+    );
   }
   if (allowed("bookings.manage")) {
-    add("ground-host", "Approve an incoming ground request", "bookings", "Switch to another club to submit a request, then approve it as an authorised host and inspect your calendar.", bookings.some((booking) => booking.organisation_id === workspace.id && Boolean(booking.requester_organisation_id) && booking.status === "approved" && did("booking:decision", booking.id, "approved")));
+    add(
+      "ground-host",
+      "Approve an incoming ground request",
+      "bookings",
+      "Switch to another club to submit a request, then approve it as an authorised host and inspect your calendar.",
+      bookings.some(
+        (booking) =>
+          booking.organisation_id === workspace.id &&
+          Boolean(booking.requester_organisation_id) &&
+          booking.status === "approved" &&
+          did("booking:decision", booking.id, "approved"),
+      ),
+    );
   }
   if (allowed("match.score"))
     add(

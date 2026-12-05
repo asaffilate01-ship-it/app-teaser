@@ -583,7 +583,13 @@ function parseCommand(value: unknown): DemoCommand | null {
       const field = row[key];
       const limit =
         (row["action"] === "store:add" ||
-          ["travel:plan", "travel:offer", "travel:approve", "booking:request", "booking:directory"].includes(String(row["action"]))) &&
+          [
+            "travel:plan",
+            "travel:offer",
+            "travel:approve",
+            "booking:request",
+            "booking:directory",
+          ].includes(String(row["action"]))) &&
         key === "value"
           ? 1600
           : row["action"] === "store:return" && key === "value"

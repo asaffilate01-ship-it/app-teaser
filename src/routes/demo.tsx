@@ -155,7 +155,12 @@ function DemoRoute() {
           Loading training centre…
         </main>
       ) : state ? (
-        <DemoWorkspaceView state={state} save={save} readCurrent={() => currentState.current} storageFailed={storageFailed} />
+        <DemoWorkspaceView
+          state={state}
+          save={save}
+          readCurrent={() => currentState.current}
+          storageFailed={storageFailed}
+        />
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
@@ -237,7 +242,9 @@ function DemoWorkspaceView({
   );
   const dispatch: Dispatch = (action, target = "", value = "", other = "") => {
     if (!currentScope()) {
-      setFeedback("The practice session or role changed. Reopen the current workspace before retrying.");
+      setFeedback(
+        "The practice session or role changed. Reopen the current workspace before retrying.",
+      );
       return false;
     }
     const command: DemoCommand = {
@@ -262,7 +269,8 @@ function DemoWorkspaceView({
     return true;
   };
   const createPracticeFixtures = async ({ competition, fixtures }: FixtureBatchInput) => {
-    if (!currentScope()) throw new Error("The practice workspace changed. Preview the fixtures again.");
+    if (!currentScope())
+      throw new Error("The practice workspace changed. Preview the fixtures again.");
     const next = applyDemoFixtureBatch(state, workspace.id, role, competition.id, fixtures);
     if (!next)
       throw new Error("The practice fixture batch was rejected. Check dates, teams and capacity.");
@@ -392,7 +400,10 @@ function DemoWorkspaceView({
             )}
             layout="rail"
             groups={[
-              { label: "Club operations", sections: ["suppliers", "fees", "store", "travel", "bookings"] },
+              {
+                label: "Club operations",
+                sections: ["suppliers", "fees", "store", "travel", "bookings"],
+              },
             ]}
           />
           <div className="min-w-0 space-y-4">
@@ -550,7 +561,13 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "bookings" && canViewDemoBookings(role) && (
-              <DemoBookingsDesk key={workspace.id + role} workspaces={state.workspaces} workspace={workspace} role={role} dispatch={dispatch} />
+              <DemoBookingsDesk
+                key={workspace.id + role}
+                workspaces={state.workspaces}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
             )}
             {tab === "travel" && (
               <DemoTravelDesk

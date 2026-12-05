@@ -10,6 +10,8 @@ const operations: BookingOperations = {
   busySlots: office.busySlots,
 };
 
-export function BookingsPanel(props: Omit<BookingProps, "operations" | "practice" | "groundLabels">) {
+export function BookingsPanel(
+  props: Omit<BookingProps, "operations" | "practice" | "groundLabels">,
+) {
   return <BookingsWorkspace {...props} operations={operations} />;
 }

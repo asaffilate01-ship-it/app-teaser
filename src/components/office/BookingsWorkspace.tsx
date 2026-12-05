@@ -38,7 +38,8 @@ export type BookingProps = OfficeProps & {
 };
 
 export function BookingsWorkspace(props: BookingProps) {
-  const { data, role, organisationId, act, operations, writesDisabled, groundLabels, practice } = props;
+  const { data, role, organisationId, act, operations, writesDisabled, groundLabels, practice } =
+    props;
   const [history, setHistory] = useState(false);
   const manager = can(role, "bookings.manage");
   const requester = can(role, "bookings.request");
@@ -51,16 +52,24 @@ export function BookingsWorkspace(props: BookingProps) {
   const groundName = (id: string) =>
     data.grounds.find((ground) => ground.id === id)?.name ??
     data.bookableGrounds.find((g) => g.ground_id === id)?.ground_name ??
-    groundLabels?.[id] ?? "Ground";
+    groundLabels?.[id] ??
+    "Ground";
   const visible = ours.filter(
-    (booking) => history || (new Date(booking.ends_at).getTime() > Date.now() && ["requested", "approved"].includes(booking.status)),
+    (booking) =>
+      history ||
+      (new Date(booking.ends_at).getTime() > Date.now() &&
+        ["requested", "approved"].includes(booking.status)),
   );
   return (
     <div className="space-y-4">
       {requester && data.grounds.length > 0 && <BookOwn {...props} />}
       <OfficeCard
         title="Our ground calendar"
-        description={practice ? "Fictional ground reservations. Approved booking intervals cannot overlap." : "Approved bookings can never overlap."}
+        description={
+          practice
+            ? "Fictional ground reservations. Approved booking intervals cannot overlap."
+            : "Approved bookings can never overlap."
+        }
         action={
           <button
             type="button"
@@ -102,7 +111,7 @@ export function BookingsWorkspace(props: BookingProps) {
                       <button
                         type="button"
                         className="app-chip-button min-h-11"
-                      disabled={writesDisabled}
+                        disabled={writesDisabled}
                         onClick={() =>
                           void act(
                             () => operations.decideBooking(booking.id, "approved"),
@@ -115,7 +124,7 @@ export function BookingsWorkspace(props: BookingProps) {
                       <button
                         type="button"
                         className="app-chip-button min-h-11"
-                      disabled={writesDisabled}
+                        disabled={writesDisabled}
                         onClick={() =>
                           void act(
                             () => operations.decideBooking(booking.id, "declined"),
@@ -127,18 +136,21 @@ export function BookingsWorkspace(props: BookingProps) {
                       </button>
                     </>
                   )}
-                  {(manager || ((!practice || !booking.requester_organisation_id) && booking.requested_by === data.userId)) && ["requested", "approved"].includes(booking.status) && (
-                    <button
-                      type="button"
-                      className="app-chip-button min-h-11"
-                      disabled={writesDisabled}
-                      onClick={() =>
-                        void act(() => operations.cancelBooking(booking.id), "Booking cancelled")
-                      }
-                    >
-                      Cancel
-                    </button>
-                  )}
+                  {(manager ||
+                    ((!practice || !booking.requester_organisation_id) &&
+                      booking.requested_by === data.userId)) &&
+                    ["requested", "approved"].includes(booking.status) && (
+                      <button
+                        type="button"
+                        className="app-chip-button min-h-11"
+                        disabled={writesDisabled}
+                        onClick={() =>
+                          void act(() => operations.cancelBooking(booking.id), "Booking cancelled")
+                        }
+                      >
+                        Cancel
+                      </button>
+                    )}
                 </span>
               </div>
             ))}
@@ -159,12 +171,14 @@ export function BookingsWorkspace(props: BookingProps) {
                   <button
                     type="button"
                     className="app-chip-button min-h-11"
-                      disabled={writesDisabled}
+                    disabled={writesDisabled}
                     onClick={() => {
                       const note = ground.bookable
                         ? ground.booking_note
                         : window.prompt(
-                            practice ? "Fictional note for other practice clubs" : "Note for other clubs (price, nets, contact)",
+                            practice
+                              ? "Fictional note for other practice clubs"
+                              : "Note for other clubs (price, nets, contact)",
                             ground.booking_note ?? "",
                           );
                       if (!ground.bookable && note === null) return;
@@ -200,18 +214,20 @@ export function BookingsWorkspace(props: BookingProps) {
                 </span>
                 <span className="flex items-center gap-1.5">
                   {statusPill(booking)}
-                  {booking.status !== "cancelled" && booking.status !== "declined" && (!practice || manager || booking.requested_by === data.userId) && (
-                    <button
-                      type="button"
-                      className="app-chip-button min-h-11"
-                      disabled={writesDisabled}
-                      onClick={() =>
-                        void act(() => operations.cancelBooking(booking.id), "Request cancelled")
-                      }
-                    >
-                      Cancel
-                    </button>
-                  )}
+                  {booking.status !== "cancelled" &&
+                    booking.status !== "declined" &&
+                    (!practice || manager || booking.requested_by === data.userId) && (
+                      <button
+                        type="button"
+                        className="app-chip-button min-h-11"
+                        disabled={writesDisabled}
+                        onClick={() =>
+                          void act(() => operations.cancelBooking(booking.id), "Request cancelled")
+                        }
+                      >
+                        Cancel
+                      </button>
+                    )}
                 </span>
               </div>
             ))}
@@ -391,7 +407,10 @@ function BookOwn({ data, role, organisationId, act, operations, writesDisabled }
           </p>
         )}
         <div className="flex items-end xl:col-start-5">
-          <button disabled={!canSubmit || submitting || writesDisabled} className="action-primary w-full">
+          <button
+            disabled={!canSubmit || submitting || writesDisabled}
+            className="action-primary w-full"
+          >
             <MapPin className="size-4" /> {submitting ? "Saving…" : direct ? "Book" : "Request"}
           </button>
         </div>
@@ -570,7 +589,10 @@ function RequestOther({ data, organisationId, act, operations, writesDisabled }:
           </p>
         )}
         <div className="flex items-end">
-          <button disabled={!canSubmit || submitting || writesDisabled} className="action-primary w-full">
+          <button
+            disabled={!canSubmit || submitting || writesDisabled}
+            className="action-primary w-full"
+          >
             {submitting ? "Checking and sending…" : "Send request"}
           </button>
         </div>

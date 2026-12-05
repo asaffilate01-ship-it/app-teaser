@@ -22,26 +22,50 @@ export function DemoBookingsDesk({
   const [error, setError] = useState("");
   const { club, data } = projectDemoOffice(workspace, role, Date.now());
   const projection = projectDemoBookings(workspaces, workspace, role);
-  const busySlots: BookingOperations["busySlots"] = useCallback(async (id, from, to) => {
-    const slots = demoBusySlots(workspaces, workspace.id, role, id, from, to);
-    if (slots === null) throw new Error("This practice ground is no longer available to request.");
-    return slots;
-  }, [workspaces, workspace.id, role]);
+  const busySlots: BookingOperations["busySlots"] = useCallback(
+    async (id, from, to) => {
+      const slots = demoBusySlots(workspaces, workspace.id, role, id, from, to);
+      if (slots === null)
+        throw new Error("This practice ground is no longer available to request.");
+      return slots;
+    },
+    [workspaces, workspace.id, role],
+  );
   const write = async (action: string, target: string, value = "", other = "") => {
     if (!dispatch(action, target, value, other)) {
-      throw new Error("Practice booking was rejected. Check the booking state, permissions and clashes.");
+      throw new Error(
+        "Practice booking was rejected. Check the booking state, permissions and clashes.",
+      );
     }
   };
   const operations: BookingOperations = {
     busySlots,
     bookOwnGround: (input) =>
-      write("booking:request", input.ground_id, JSON.stringify([
-        input.title, input.purpose ?? "other", input.starts_at, input.ends_at, input.note ?? null,
-      ]), "own"),
+      write(
+        "booking:request",
+        input.ground_id,
+        JSON.stringify([
+          input.title,
+          input.purpose ?? "other",
+          input.starts_at,
+          input.ends_at,
+          input.note ?? null,
+        ]),
+        "own",
+      ),
     requestOtherGround: (input) =>
-      write("booking:request", input.groundId, JSON.stringify([
-        input.title, input.purpose, input.startsAt, input.endsAt, input.note || null,
-      ]), "external"),
+      write(
+        "booking:request",
+        input.groundId,
+        JSON.stringify([
+          input.title,
+          input.purpose,
+          input.startsAt,
+          input.endsAt,
+          input.note || null,
+        ]),
+        "external",
+      ),
     decideBooking: (id, status) => write("booking:decision", id, status),
     cancelBooking: (id) => write("booking:cancel", id),
     setGroundBookable: (id, bookable, note) =>
@@ -68,12 +92,21 @@ export function DemoBookingsDesk({
           in Matches and open them here. No real venue is booked.
         </p>
       </section>
-      {error && <p className="text-sm" role="alert">{error}</p>}
+      {error && (
+        <p className="text-sm" role="alert">
+          {error}
+        </p>
+      )}
       <BookingsWorkspace
         organisationId={workspace.id}
         role={role}
         club={club}
-        data={{ ...data, grounds: projection.grounds, bookableGrounds: projection.bookableGrounds, bookings: projection.bookings }}
+        data={{
+          ...data,
+          grounds: projection.grounds,
+          bookableGrounds: projection.bookableGrounds,
+          bookings: projection.bookings,
+        }}
         act={act}
         operations={operations}
         groundLabels={projection.groundLabels}
