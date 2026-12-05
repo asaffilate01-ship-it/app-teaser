@@ -21,7 +21,7 @@ and fixtures. New fixtures are playable through the real cricket scoring engine.
 | Owner / league / club | Add organisation, team, player and fixture; review completed scores and calculate practice points table | Real tenancy provisioning, membership, competition generator and full competition rules |
 | Scorer / player | Actual two-over scoring, extras, wickets, undo, innings, scorecard | Full production setup, scoring duties, live sync, camera, offline recovery and result publishing |
 | Team manager / player / guardian | Practice availability, publish, accept, decline, withdraw and role handover | Real roster editing and versioned server-side selection responses |
-| Treasurer | Fictional receipt and equipment review | Full ledger, fee claims, reconciliation, Stripe |
+| Treasurer / member fees | Scoped local charges, partial receipts, member claims and approval/rejection | Production ledger, real payment verification, reconciliation and Stripe |
 | Safeguarding | Sample consent and media review prerequisites | Real guardian linking, restricted evidence, consent changes and audit |
 | Coach | Practice session and deterministic score briefing | Full academy, annotated video and player-development tools |
 | Supplier and procurement | Supplier-scoped catalogue, capacity, request, acceptance, fulfilment, receipt, simulated settlement | Real supplier identities, quotes, multiple order lines, timed bookings, tax, payment and reconciliation |
@@ -45,6 +45,14 @@ Supplier personas see their own offers and orders. Adding a supplier seeds two o
 as that supplier allows adding and restocking more. A request reserves the quantity and captures
 its price in integer pence. Cancelling or declining before fulfilment releases units. This is a
 single-line order and unit-capacity model, not a real service calendar or invoicing system.
+
+### Practice fees and claims
+
+Open Fees as a player or parent and submit a fictional payment claim. Switch to treasurer to
+review the claim, approve or reject it, add new charges to any practice roster player and record
+partial manual receipts. Pending claims reserve the available balance without counting as paid.
+Only the linked fictional member sees their own charges and receipts. No payment provider is used.
+The older guided fee exercise is a separate walkthrough and does not create ledger entries.
 
 ### Scoring to standings
 

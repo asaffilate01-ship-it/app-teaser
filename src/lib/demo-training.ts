@@ -25,6 +25,7 @@ import {
   type DemoCommerce,
   type DemoRole,
 } from "./demo-commerce.ts";
+import { applyDemoFinance, seedDemoFinance, type DemoFinance } from "./demo-finance.ts";
 
 export const demoCode = "CRICLUME";
 export const demoStorageKey = "criclume.training.v1";
@@ -207,6 +208,7 @@ export type DemoWorkspace = {
   teams: DemoTeam[];
   suppliers: DemoSupplier[];
   commerce: DemoCommerce;
+  finance: DemoFinance;
   fixtures: DemoFixture[];
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
@@ -254,6 +256,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     ),
     suppliers,
     commerce: seedDemoCommerce(suppliers),
+    finance: seedDemoFinance(),
     fixtures: [
       { id: "fixture-1", home: "team-1", away: "team-2" },
       { id: "fixture-2", home: "team-2", away: "team-3" },
@@ -363,6 +366,10 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (command.action.startsWith("commerce:")) {
     const commerce = applyDemoCommerce(workspace.commerce, workspace.suppliers, command, id);
     return commerce ? commit({ ...workspace, commerce }) : state;
+  }
+  if (command.action.startsWith("finance:")) {
+    const finance = applyDemoFinance(workspace.finance, workspace.teams, command, id);
+    return finance ? commit({ ...workspace, finance }) : state;
   }
   if (role === "supplier") return state;
   switch (command.action) {
