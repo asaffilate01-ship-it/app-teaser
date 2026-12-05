@@ -39,3 +39,22 @@ export function browserServiceWorkerAllowed(): boolean {
     search: window.location.search,
   });
 }
+
+/** Public pages do not install the offline bundle; existing installations remain active. */
+export function appServiceWorkerAction(
+  allowed: boolean,
+  pathname: string,
+): "register" | "unregister" | "none" {
+  if (!allowed) return "unregister";
+  return /^\/(app|platform)(\/|$)/.test(pathname) ? "register" : "none";
+}
+
+/** Match only our worker, including one that has not activated yet. */
+export function isCricLumeWorkerScript(scriptURL: string, origin: string): boolean {
+  try {
+    const url = new URL(scriptURL, origin);
+    return url.origin === origin && url.pathname === "/sw.js";
+  } catch {
+    return false;
+  }
+}
