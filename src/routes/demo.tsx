@@ -370,7 +370,10 @@ function DemoWorkspaceView({
             workspace={workspace}
             role={role}
             supplierId={activeSupplier}
-            onSelectSupplier={setSupplierId}
+            onSelectSupplier={(id) => {
+              scopeVersion.current += 1;
+              setSupplierId(id);
+            }}
             dispatch={dispatch}
           />
           <DemoTrainingEvidence tasks={assessments} />
@@ -432,6 +435,11 @@ function DemoWorkspaceView({
                     >
                       Start role exercise
                     </button>
+                    {canViewDemoBookings(role) && (
+                      <button type="button" className={button} onClick={() => setTab("bookings")}>
+                        Ground calendar &amp; bookings
+                      </button>
+                    )}
                     <button type="button" className={button} onClick={() => setTab("suppliers")}>
                       Supplier and order desk
                     </button>

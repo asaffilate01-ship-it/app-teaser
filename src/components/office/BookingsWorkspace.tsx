@@ -60,7 +60,7 @@ export function BookingsWorkspace(props: BookingProps) {
       {requester && data.grounds.length > 0 && <BookOwn {...props} />}
       <OfficeCard
         title="Our ground calendar"
-        description="Approved bookings can never overlap."
+        description={practice ? "Fictional ground reservations. Approved booking intervals cannot overlap." : "Approved bookings can never overlap."}
         action={
           <button
             type="button"

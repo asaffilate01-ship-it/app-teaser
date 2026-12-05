@@ -152,6 +152,7 @@ export function applyDemoBooking(state: DemoState, command: DemoCommand, sequenc
     if (!manager || !found || found.workspace.id !== workspaceId || !parsed) return null;
     const [bookable, note] = parsed;
     if (typeof bookable !== "boolean" || (note !== null && (typeof note !== "string" || note.length > 300))) return null;
+    if (found.setting.bookable === bookable && found.setting.note === note) return null;
     return update(actor, {
       ...actor.groundBookings,
       settings: { ...actor.groundBookings.settings, [found.ground.id]: { bookable, note } },
@@ -172,6 +173,7 @@ export function applyDemoBooking(state: DemoState, command: DemoCommand, sequenc
         !validIso(start) || !validIso(end) || !validBookingWindow(start, end) ||
         (note !== null && (typeof note !== "string" || note.length > 500)) ||
         hasClash(host, target, start, end)) return null;
+    if (host.groundBookings.records.some((row) => row.ground_id === target && row.requester_organisation_id === (own ? null : actor.id) && row.requested_by === userId && row.title === title.trim() && row.starts_at === start && row.ends_at === end && ["requested", "approved"].includes(row.status))) return null;
     const status = own && manager ? "approved" : "requested";
     const booking: GroundBooking = {
       id: "booking-" + sequence,
