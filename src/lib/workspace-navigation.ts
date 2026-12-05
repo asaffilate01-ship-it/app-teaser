@@ -33,3 +33,28 @@ export function groupWorkspaceNavigation<T extends string, Item extends readonly
   if (remaining.size) secondary.push({ label: "Other sections", items: [...remaining.values()] });
   return { primary, secondary };
 }
+
+/** Common cricket vocabulary, used only to search destinations already supplied by the workspace. */
+const sectionAliases: Record<string, readonly string[]> = {
+  overview: ["dashboard", "match day", "home"],
+  office: ["membership", "fees", "availability", "equipment", "selection", "guardians"],
+  training: ["practice", "attendance", "sessions", "drills"],
+  messages: ["chat", "communication", "announcements"],
+  leaguedesk: ["officials", "umpires", "administration"],
+  board: ["recruitment", "opportunities", "looking for"],
+  competitions: ["tournament", "fixtures", "standings", "schedule"],
+  league: ["results", "tables", "fixtures", "matches"],
+  website: ["club site", "news", "publication"],
+  capture: ["camera", "broadcast", "streaming", "recording"],
+  players: ["squad", "roster", "player profiles"],
+  academy: ["coaching", "development", "athletes"],
+  safety: ["safeguarding", "consent", "privacy"],
+  analysis: ["statistics", "video review", "performance", "analytics"],
+  intelligence: ["AI", "agent", "Omniqora", "insights"],
+  operations: ["billing", "integrations", "configuration", "settings"],
+};
+
+export function workspaceSearchKeywords(id: string, label: string, group: string): string[] {
+  const aliases = Object.hasOwn(sectionAliases, id) ? sectionAliases[id] : [];
+  return [label, group, ...(aliases ?? [])];
+}

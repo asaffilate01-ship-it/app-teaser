@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { MoreHorizontal } from "lucide-react";
+import { WorkspaceLauncher } from "@/components/WorkspaceLauncher";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,8 +55,8 @@ export function SectionNavigation<T extends string>({
 
   return (
     <div className="workspace-nav">
-      <div className="flex items-center justify-between gap-3 lg:hidden">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:px-2 lg:pb-3">
+        <div className="min-w-0 flex-1 lg:hidden">
           <p className="text-xs font-semibold text-muted-foreground">Workspace</p>
           <p className="text-sm font-bold text-foreground">{currentLabel}</p>
         </div>
@@ -63,7 +64,7 @@ export function SectionNavigation<T extends string>({
           <select
             aria-label={label}
             value={items.some(([id]) => id === value) ? value : ""}
-            className="scorer-input hidden min-h-11 max-w-[14rem] md:block"
+            className="scorer-input hidden min-h-11 max-w-[14rem] md:block lg:hidden"
             onChange={(event) => {
               const selected = items.find(([id]) => id === event.target.value);
               if (selected) onChange(selected[0]);
@@ -85,10 +86,11 @@ export function SectionNavigation<T extends string>({
             ))}
           </select>
         ) : null}
-        <span className="shrink-0 text-xs text-muted-foreground md:hidden">Menu below</span>
+        <WorkspaceLauncher sections={sections} current={value} onChange={onChange} />
       </div>
       <nav
         aria-label={label}
+        style={layout === "rail" ? { maxHeight: "calc(100dvh - 11rem)" } : undefined}
         className={
           layout === "rail" ? "workspace-rail hidden lg:flex" : "hidden flex-wrap gap-2 lg:flex"
         }
@@ -115,6 +117,7 @@ export function SectionNavigation<T extends string>({
               type="button"
               onClick={() => onChange(key)}
               aria-current={value === key ? "page" : undefined}
+              aria-label={text}
               className={`app-tab ${value === key ? "app-tab-active" : ""}`}
             >
               <span className="app-tab-icon">
@@ -160,7 +163,7 @@ export function SectionNavigation<T extends string>({
                         key={key}
                         onSelect={() => onChange(key)}
                         className={`min-h-12 gap-3 rounded-lg px-3 text-sm ${
-                          value === key ? "bg-primary/10 text-gold" : ""
+                          value === key ? "bg-primary/10 font-bold text-foreground" : ""
                         }`}
                       >
                         <Icon className="size-5 shrink-0" aria-hidden="true" />

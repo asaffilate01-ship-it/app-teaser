@@ -483,9 +483,9 @@
   color: oklch(var(--tn-0980) 0 0);
 }
 .workspace-nav-item[aria-current="page"] {
-  border-color: oklch(var(--tc-0800) 0.15 84 / 0.45);
-  background: oklch(var(--tc-0800) 0.15 84 / 0.13);
-  color: var(--gold);
+  border-color: color-mix(in oklab, var(--shell-tab-active) 35%, transparent);
+  background: var(--shell-tab-active-bg);
+  color: var(--shell-tab-active);
 }
 .workspace-empty {
   display: grid;
@@ -596,7 +596,7 @@
 .app-tab-icon {
   display: inline-flex;
   height: 1.9rem;
-  width: 3.2rem;
+  width: min(100%, 3.2rem);
   align-items: center;
   justify-content: center;
   border-radius: 999px;
