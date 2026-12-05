@@ -82,15 +82,15 @@ export function ScorerMatchNavigation({
                 aria-label={`${label} section`}
                 onClick={() => onChange(id)}
                 className={`flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
-                  selected ? "bg-primary/10 text-foreground" : "text-muted-foreground active:bg-muted"
+                  selected
+                    ? "bg-primary/10 text-foreground"
+                    : "text-muted-foreground active:bg-muted"
                 }`}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
                 <span className="max-w-full truncate">{mobileLabel}</span>
                 <span
-                  className={`h-0.5 w-5 rounded-full ${
-                    selected ? "bg-primary" : "bg-transparent"
-                  }`}
+                  className={`h-0.5 w-5 rounded-full ${selected ? "bg-primary" : "bg-transparent"}`}
                   aria-hidden="true"
                 />
               </button>
