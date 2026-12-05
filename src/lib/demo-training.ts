@@ -2,13 +2,21 @@ import {
   createMatch,
   currentInnings,
   findTeam,
+  matchResult,
   recordDelivery,
   startNextInnings,
   summarizeInnings,
   undoLastDelivery,
   type CricketMatch,
 } from "./cricket.ts";
-import { can, type Permission, type PlatformRole } from "./platform.ts";
+import {
+  calculateCompetitionTable,
+  can,
+  type CompletedFixture,
+  type CompetitionRules,
+  type Permission,
+  type PlatformRole,
+} from "./platform.ts";
 import {
   applyDemoCommerce,
   demoRoles,
@@ -201,6 +209,7 @@ export type DemoWorkspace = {
   commerce: DemoCommerce;
   fixtures: DemoFixture[];
   matches: Record<string, CricketMatch>;
+  reviewedResults: string[];
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
   responses: Record<"player" | "viewer", DemoSelectionResponse>;
@@ -250,6 +259,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       { id: "fixture-2", home: "team-2", away: "team-3" },
     ],
     matches: {},
+    reviewedResults: [],
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
     responses: { player: "pending", viewer: "pending" },
@@ -455,13 +465,26 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
+    case "result:review":
+    case "result:reopen": {
+      if (!can(role, "fixtures.manage")) return state;
+      const fixture = workspace.fixtures.find((item) => item.id === command.target);
+      const match = fixture && workspace.matches[fixture.id];
+      if (!fixture || !match || match.status !== "completed" || !matchResult(match)) return state;
+      const reviewed = workspace.reviewedResults.includes(fixture.id);
+      if (command.action === "result:review" && !reviewed)
+        return commit({ ...workspace, reviewedResults: [...workspace.reviewedResults, fixture.id] });
+      if (command.action === "result:reopen" && reviewed)
+        return commit({ ...workspace, reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id) });
+      return state;
+    }
     case "start":
     case "ball":
     case "undo":
     case "next": {
       if (!can(role, "match.score")) return state;
       const fixture = workspace.fixtures.find((item) => item.id === command.target);
-      if (!fixture) return state;
+      if (!fixture || workspace.reviewedResults.includes(fixture.id)) return state;
       const previous = workspace.matches[fixture.id];
       if (command.action === "start" && previous) return state;
       if (command.action !== "start" && !previous) return state;
@@ -526,4 +549,40 @@ export function restoreDemo(raw: string | null): DemoState | null {
 
 export function demoActivity(state: DemoState, workspaceId: string) {
   return state.journal.filter((item) => item.workspaceId === workspaceId);
+}
+
+/** Practice points table: signed-off completed local matches only, no fabricated NRR. */
+export function demoLeagueTable(workspace: DemoWorkspace) {
+  const fixtures: CompletedFixture[] = [];
+  for (const fixture of workspace.fixtures) {
+    if (!workspace.reviewedResults.includes(fixture.id)) continue;
+    const match = workspace.matches[fixture.id];
+    if (!match || match.status !== "completed") continue;
+    const result = matchResult(match);
+    if (!result) continue;
+    const winner = result.winnerTeamId === match.teams[0].id ? fixture.home :
+      result.winnerTeamId === match.teams[1].id ? fixture.away : undefined;
+    if (!winner && !result.tied && !result.noResult && !result.drawn) continue;
+    fixtures.push({
+      id: fixture.id,
+      homeTeamId: fixture.home,
+      awayTeamId: fixture.away,
+      status: "completed",
+      ...(winner ? { winnerTeamId: winner } : {}),
+      tied: result.tied,
+      noResult: result.noResult || result.drawn,
+    });
+  }
+  const rules: CompetitionRules = {
+    version: 1,
+    ballsPerOver: 6,
+    oversPerInnings: 2,
+    inningsPerSide: 1,
+    points: { win: 2, tie: 1, noResult: 1, loss: 0 },
+    tieBreakers: ["points", "wins"],
+  };
+  return {
+    counted: fixtures.length,
+    rows: calculateCompetitionTable(workspace.teams.map((team) => team.id), fixtures, rules),
+  };
 }

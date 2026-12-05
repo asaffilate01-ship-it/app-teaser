@@ -8,6 +8,7 @@ import { currentInnings, deliveryLabel, findTeam, summarizeInnings } from "@/lib
 import { can, roleLabels, type PlatformRole } from "@/lib/platform";
 import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
 import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
+import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
 import {
   applyDemoCommand,
   createDemoState,
@@ -328,7 +329,7 @@ function DemoWorkspaceView({
                   <button
                     type="button"
                     className="action-primary min-h-11"
-                    onClick={() => setTab(role === "scorer" ? "matches" : "training")}
+                    onClick={() => setTab(role === "scorer" || role === "league_admin" ? "matches" : "training")}
                   >
                     Start role exercise
                   </button>
@@ -394,7 +395,7 @@ function DemoWorkspaceView({
             <>
               <DemoCommerceDesk key={workspace.id + role} workspace={workspace} role={role} supplierId={activeSupplier} onSelectSupplier={setSupplierId} dispatch={dispatch} />
               <SuppliersDesk
-                key={workspace.id + role}
+                key={"directory-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -629,7 +630,8 @@ function MatchesDesk({
   const match = fixture && workspace.matches[fixture.id];
   const innings = match && currentInnings(match);
   const summary = match && innings && summarizeInnings(innings, match.settings.ballsPerOver);
-  const scorer = can(role, "match.score");
+  const reviewed = fixture ? workspace.reviewedResults.includes(fixture.id) : false;
+  const scorer = can(role, "match.score") && !reviewed;
   return (
     <>
       <section className={panel}>
@@ -716,6 +718,7 @@ function MatchesDesk({
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <section className={panel}>
             <p className="panel-kicker">Practice innings {innings.number}</p>
+            {reviewed && <p className="office-meta">Result signed off. An organiser must reopen it before corrections.</p>}
             <h2 className="break-words font-semibold">
               {findTeam(match, innings.battingTeamId).name}
             </h2>
@@ -780,6 +783,7 @@ function MatchesDesk({
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
       )}
+      <DemoResultsDesk workspace={workspace} role={role} dispatch={dispatch} />
     </>
   );
 }
