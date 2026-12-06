@@ -132,9 +132,9 @@ export function demoAssessments(
           entry.action === "result:reopen-reason" &&
           entry.value.trim().length >= 3 &&
           workspace.reviewedResults.includes(entry.target) &&
-          activity.slice(index + 1).some(
-            (later) => later.action === "result:review" && later.target === entry.target,
-          ),
+          activity
+            .slice(index + 1)
+            .some((later) => later.action === "result:review" && later.target === entry.target),
       ),
     );
   }
