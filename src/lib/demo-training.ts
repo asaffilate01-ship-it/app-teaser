@@ -577,7 +577,8 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
     case "result:review":
-    case "result:reopen": {
+    case "result:reopen":
+    case "result:reopen-reason": {
       if (!can(role, "fixtures.manage")) return state;
       const fixture = workspace.fixtures.find((item) => item.id === command.target);
       const match = fixture && workspace.matches[fixture.id];
@@ -588,7 +589,12 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
           ...workspace,
           reviewedResults: [...workspace.reviewedResults, fixture.id],
         });
-      if (command.action === "result:reopen" && reviewed)
+      if (
+        command.action === "result:reopen-reason" &&
+        (command.value.trim().length < 3 || command.value.length > 160)
+      )
+        return state;
+      if (command.action !== "result:review" && reviewed)
         return commit({
           ...workspace,
           reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
@@ -707,6 +713,42 @@ export function demoActivity(state: DemoState, workspaceId: string) {
 }
 
 /** Practice points table: signed-off completed local matches only, no fabricated NRR. */
+export type DemoResultReview = {
+  sequence: number;
+  fixtureId: string;
+  role: PlatformRole;
+  action: "approved" | "reopened";
+  reason: string | null;
+};
+
+/** Review evidence from the validated local journal, never a production audit record. */
+export function demoResultReviewHistory(
+  workspace: DemoWorkspace,
+  journal: readonly DemoCommand[],
+): DemoResultReview[] {
+  const fixtureIds = new Set(workspace.fixtures.map((fixture) => fixture.id));
+  const history: DemoResultReview[] = [];
+  journal.forEach((entry, index) => {
+    if (
+      entry.workspaceId !== workspace.id ||
+      entry.officialId ||
+      entry.role === "supplier" ||
+      !can(entry.role, "fixtures.manage") ||
+      !fixtureIds.has(entry.target) ||
+      !["result:review", "result:reopen", "result:reopen-reason"].includes(entry.action)
+    )
+      return;
+    history.push({
+      sequence: index + 1,
+      fixtureId: entry.target,
+      role: entry.role,
+      action: entry.action === "result:review" ? "approved" : "reopened",
+      reason: entry.action === "result:reopen-reason" ? entry.value.trim() : null,
+    });
+  });
+  return history;
+}
+
 export function demoLeagueTable(workspace: DemoWorkspace) {
   const fixtures: CompletedFixture[] = [];
   for (const fixture of workspace.fixtures) {
