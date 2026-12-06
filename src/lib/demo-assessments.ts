@@ -71,6 +71,20 @@ export function demoAssessments(
   const linked = demoLinkedPlayers(workspace, role);
   const member = isFamilyPersona(role);
   const staff = role !== "supplier";
+  if (allowed("organisation.manage"))
+    add(
+      "new-organisation",
+      "Create a practice organisation",
+      "teams",
+      "Add another fictional organisation from Clubs & teams, then open its dashboard.",
+      journal.some(
+        (item) =>
+          item.workspaceId === workspace.id &&
+          item.role === role &&
+          !item.officialId &&
+          item.action === "workspace",
+      ),
+    );
   if (allowed("team.manage"))
     add(
       "new-team",
