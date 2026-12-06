@@ -779,7 +779,11 @@ function DemoWorkspaceView({
             )}
             {tab === "training" && (
               <>
-                <DemoTrainingEvidence key={workspace.id + role} tasks={assessments} onNavigate={setTab} />
+                <DemoTrainingEvidence
+                  key={workspace.id + role}
+                  tasks={assessments}
+                  onNavigate={setTab}
+                />
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
