@@ -25,7 +25,9 @@ export function DemoResultsDesk({
   const name = (id: string) => workspace.teams.find((team) => team.id === id)?.name ?? "Team";
   const manager = can(role, "fixtures.manage");
 
-  const pending = completed.filter(({ fixture }) => !workspace.reviewedResults.includes(fixture.id));
+  const pending = completed.filter(
+    ({ fixture }) => !workspace.reviewedResults.includes(fixture.id),
+  );
   const visible = completed.filter(({ fixture }) => {
     const reviewed = workspace.reviewedResults.includes(fixture.id);
     return filter === "all" || reviewed === (filter === "reviewed");
