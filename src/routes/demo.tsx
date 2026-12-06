@@ -457,7 +457,7 @@ function DemoWorkspaceView({
             }}
             dispatch={dispatch}
           />
-          <DemoTrainingEvidence tasks={assessments} />
+          <DemoTrainingEvidence key={workspace.id + activeSupplier} tasks={assessments} />
         </>
       ) : (
         <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
@@ -779,7 +779,11 @@ function DemoWorkspaceView({
             )}
             {tab === "training" && (
               <>
-                <DemoTrainingEvidence tasks={assessments} onNavigate={setTab} />
+                <DemoTrainingEvidence
+                  key={workspace.id + role}
+                  tasks={assessments}
+                  onNavigate={setTab}
+                />
                 <section className={panel}>
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
