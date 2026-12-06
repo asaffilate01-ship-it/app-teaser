@@ -627,7 +627,10 @@ function DemoWorkspaceView({
                   workspace={workspace}
                   role={role}
                   supplierId={activeSupplier}
-                  onSelectSupplier={setSupplierId}
+                  onSelectSupplier={(id) => {
+                    scopeVersion.current += 1;
+                    setSupplierId(id);
+                  }}
                   dispatch={dispatch}
                 />
                 <SuppliersDesk
@@ -749,6 +752,24 @@ function DemoWorkspaceView({
                 role={role}
                 dispatch={dispatch}
               />
+            )}
+            {((tab === "fees" && !canViewDemoFinance(role)) ||
+              (tab === "matchday" && !demoMatchdayEnabled(role)) ||
+              (tab === "bookings" && !canViewDemoBookings(role)) ||
+              (tab === "academy" && !can(role, "player.manage")) ||
+              (tab === "coaching" && !canViewDemoCoaching(role)) ||
+              (tab === "safety" && !canViewDemoSafety(role)) ||
+              (tab === "officials" && !canViewDemoOfficials(role))) && (
+              <section className={panel} role="status">
+                <h2 className="font-semibold">This workspace requires a different role</h2>
+                <p className="office-meta">
+                  Switch to an authorised practice role using the selector above, or return to your
+                  dashboard. Your practice records are preserved.
+                </p>
+                <button type="button" className={button} onClick={() => setTab("overview")}>
+                  Return to dashboard
+                </button>
+              </section>
             )}
             {tab === "training" && (
               <>
