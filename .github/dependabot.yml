@@ -1,12 +1,14 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  # This repository commits the text-based bun.lock, not package-lock.json.
+  - package-ecosystem: bun
     directory: "/"
     schedule:
       interval: weekly
     groups:
       application-dependencies:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
