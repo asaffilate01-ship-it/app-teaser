@@ -122,6 +122,21 @@ export function demoAssessments(
         (id) => workspace.matches[id]?.status === "completed" && did("result:review", id),
       ),
     );
+    add(
+      "correct-result",
+      "Reopen and reapprove a result",
+      "matches",
+      "Reopen an approved result with a fictional reason, ask the scorer to check the result, then approve it again.",
+      activity.some(
+        (entry, index) =>
+          entry.action === "result:reopen-reason" &&
+          entry.value.trim().length >= 3 &&
+          workspace.reviewedResults.includes(entry.target) &&
+          activity.slice(index + 1).some(
+            (later) => later.action === "result:review" && later.target === entry.target,
+          ),
+      ),
+    );
   }
   if (allowed("bookings.request")) {
     add(
