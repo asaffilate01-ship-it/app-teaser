@@ -24,6 +24,8 @@ import { DemoTravelDesk } from "@/components/demo/DemoTravelDesk";
 import { DemoBookingsDesk } from "@/components/demo/DemoBookingsDesk";
 import { DemoCoachingDesk } from "@/components/demo/DemoCoachingDesk";
 import { DemoFamilyDesk } from "@/components/demo/DemoFamilyDesk";
+import { DemoOfficialsDesk, DemoOfficialSelfDesk } from "@/components/demo/DemoOfficialsDesk";
+import { canViewDemoOfficials } from "@/lib/demo-officials";
 import { AcademyDashboard } from "@/components/AcademyDashboard";
 import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace";
 import { canViewDemoCoaching } from "@/lib/demo-coaching";
@@ -79,6 +81,7 @@ const destinations = [
   ["travel", CalendarDays, "Travel & lifts"],
   ["bookings", CalendarDays, "Ground bookings"],
   ["fees", CircleDollarSign, "Fees"],
+  ["officials", ClipboardCheck, "Match officials"],
 ] as const;
 type Destination = (typeof destinations)[number][0];
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
@@ -176,7 +179,7 @@ function DemoRoute() {
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
-          <h1 className="font-display text-4xl font-bold">One code. Eleven practice roles.</h1>
+          <h1 className="font-display text-4xl font-bold">One code. Twelve practice roles.</h1>
           <p className="text-muted-foreground">
             Explore five fictional cricket organisations, try ten club roles plus the supplier
             persona, and practise scoring and club workflows without touching a real account.
@@ -230,6 +233,8 @@ function DemoWorkspaceView({
   storageFailed: boolean;
 }) {
   const [role, setRole] = useState<DemoRole>("owner");
+  const [officialMode, setOfficialMode] = useState(false);
+  const [officialId, setOfficialId] = useState("official-1");
   const [supplierId, setSupplierId] = useState("supplier-1");
   const [workspaceId, setWorkspaceId] = useState(state.workspaces[0]!.id);
   const [tab, setTab] = useState<Destination>("overview");
@@ -239,8 +244,9 @@ function DemoWorkspaceView({
   const currentScope = () => readCurrent() === state && scopeVersion.current === renderVersion;
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
+  const activeOfficial = workspace.officials.umpires.find((item) => item.id === officialId)?.id ?? workspace.officials.umpires[0]?.id ?? "";
   const activity = demoActivity(state, workspace.id).filter(
-    (item) => (role !== "supplier" && can(role, "audit.review")) || item.role === role,
+    (item) => (role !== "supplier" && can(role, "audit.review")) || (!item.officialId && item.role === role),
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
@@ -265,6 +271,7 @@ function DemoWorkspaceView({
       workspaceId: workspace.id,
       role,
       ...(role === "supplier" ? { supplierId: activeSupplier } : {}),
+      ...(officialMode ? { officialId: activeOfficial } : {}),
       action,
       target,
       value,
@@ -298,6 +305,8 @@ function DemoWorkspaceView({
     save(createDemoState());
     setWorkspaceId("demo-1");
     setRole("owner");
+    setOfficialMode(false);
+    setOfficialId("official-1");
     setSupplierId("supplier-1");
     setTab("overview");
     setFeedback("Training environment reset.");
@@ -329,6 +338,7 @@ function DemoWorkspaceView({
               scopeVersion.current += 1;
               setWorkspaceId(event.target.value);
               setSupplierId("supplier-1");
+              setOfficialId("official-1");
               setFeedback("");
             }}
           >
@@ -343,12 +353,20 @@ function DemoWorkspaceView({
           <span className="office-label">Practice as</span>
           <select
             className="scorer-input"
-            value={role}
+            value={officialMode ? "official" : role}
             onChange={(event) => {
+              if (event.target.value === "official") {
+                scopeVersion.current += 1;
+                setRole("viewer");
+                setOfficialMode(true);
+                setFeedback("");
+                return;
+              }
               const next = demoRoles.find((item) => item === event.target.value);
               if (!next) return;
               scopeVersion.current += 1;
               setRole(next);
+              setOfficialMode(false);
               setTab(
                 next === "supplier"
                   ? "suppliers"
@@ -361,6 +379,7 @@ function DemoWorkspaceView({
               setFeedback("");
             }}
           >
+            <option value="official">Match official (practice)</option>
             {demoRoles.map((item) => (
               <option key={item} value={item}>
                 {demoRoleLabels[item]}
@@ -372,7 +391,7 @@ function DemoWorkspaceView({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="panel-kicker">
-            {workspace.kind} · {demoRoleLabels[role]}
+            {workspace.kind} · {officialMode ? "Match official (practice)" : demoRoleLabels[role]}
           </p>
           <h1 className="break-words font-display text-3xl font-bold">{workspace.name}</h1>
         </div>
@@ -385,7 +404,18 @@ function DemoWorkspaceView({
           {feedback}
         </p>
       )}
-      {role === "supplier" ? (
+      {officialMode ? (
+        <>
+          <label className="block"><span className="office-label">Select fictional official</span><select className="scorer-input" value={activeOfficial} onChange={(event) => {
+            scopeVersion.current += 1;
+            setOfficialId(event.target.value);
+            setFeedback("");
+          }}>
+            {workspace.officials.umpires.map((item) => <option key={item.id} value={item.id}>{item.display_name} ({item.grade})</option>)}
+          </select></label>
+          <DemoOfficialSelfDesk key={workspace.id + activeOfficial} workspace={workspace} officialId={activeOfficial} dispatch={dispatch} journal={state.journal} />
+        </>
+      ) : role === "supplier" ? (
         <>
           <DemoCommerceDesk
             key={workspace.id + role}
@@ -413,7 +443,8 @@ function DemoWorkspaceView({
                 (id !== "bookings" || canViewDemoBookings(role)) &&
                 (id !== "academy" || can(role, "player.manage")) &&
                 (id !== "coaching" || canViewDemoCoaching(role)) &&
-                (id !== "safety" || canViewDemoSafety(role)),
+                (id !== "safety" || canViewDemoSafety(role)) &&
+                (id !== "officials" || canViewDemoOfficials(role)),
             )}
             layout="rail"
             groups={[
@@ -423,7 +454,7 @@ function DemoWorkspaceView({
               },
               {
                 label: "Club operations",
-                sections: ["suppliers", "fees", "store", "travel", "bookings"],
+                sections: ["suppliers", "fees", "store", "travel", "bookings", "officials"],
               },
             ]}
           />
@@ -467,6 +498,7 @@ function DemoWorkspaceView({
                     >
                       Start role exercise
                     </button>
+                    {canViewDemoOfficials(role) && <button type="button" className={button} onClick={() => setTab("officials")}>Match officials</button>}
                     {canViewDemoCoaching(role) && (
                       <button type="button" className={button} onClick={() => setTab("coaching")}>
                         Coaching &amp; player development
@@ -595,6 +627,9 @@ function DemoWorkspaceView({
                 onTravel={() => setTab("travel")}
               />
             )}
+            {tab === "officials" && canViewDemoOfficials(role) && (
+              <DemoOfficialsDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
+            )}
             {tab === "access" && (
               <DemoFamilyDesk
                 key={workspace.id + role}
@@ -686,7 +721,7 @@ function DemoWorkspaceView({
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
                     Guardian account invitations, full safeguarding evidence, live cameras,
-                    notifications, website publishing, umpire payments and AI/MCP integrations are
+                    notifications, website publishing, AI/MCP integrations are
                     not practical training modules yet. The old walkthrough buttons have been
                     removed rather than counting them as completed workflows.
                   </p>

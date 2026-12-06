@@ -914,7 +914,7 @@ function UmpireForm({
           onChange={(e) => setMember(e.target.value)}
           disabled={practice || Boolean(umpire?.user_id)}
         >
-          <option value="">{umpire?.user_id ? "Linked" : "Not a member"}</option>
+          <option value={practice ? member : ""}>{practice ? "Local practice identity" : umpire?.user_id ? "Linked" : "Not a member"}</option>
           {members.map((row) => (
             <option key={row.userId} value={row.userId}>
               {row.displayName}
@@ -1122,6 +1122,7 @@ function Payments({ data, manager, act }: { data: UmpirePanelData; manager: bool
                   <button
                     type="button"
                     className="app-chip-button min-h-11"
+                    disabled={practice && (row.payment_status !== "approved" || !(refs[row.id] ?? "").trim())}
                     onClick={() =>
                       void act(
                         () => operations.setPayment(row.id, "paid", refs[row.id] ?? ""),
