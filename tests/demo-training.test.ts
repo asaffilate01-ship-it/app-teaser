@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { currentInnings, summarizeInnings } from "../src/lib/cricket.ts";
 import { platformRoles } from "../src/lib/platform.ts";
+import { demoAssessments } from "../src/lib/demo-assessments.ts";
 import {
   applyDemoCommand,
   createDemoState,
   demoStepAllowed,
   demoSteps,
   demoLeagueTable,
+  demoResultReviewHistory,
   restoreDemo,
   validDemoCode,
   type DemoCommand,
@@ -175,4 +177,57 @@ test("actual completed scoring results count only after organiser review and reo
   assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 0);
   score("undo");
   assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "live");
+});
+
+test("reasoned result corrections are scoped, replayable and assessed after reapproval", () => {
+  let state = createDemoState();
+  const fixture = "fixture-1";
+  const score = (action: string, value = "") => {
+    state = command(state, { role: "scorer", action, target: fixture, value });
+  };
+  score("start");
+  for (let i = 0; i < 12; i++) score("ball", "0");
+  score("next");
+  score("ball", "1");
+  score("next");
+  const approve = { role: "league_admin" as const, action: "result:review", target: fixture };
+  state = command(state, approve);
+  const reopen = {
+    ...approve,
+    action: "result:reopen-reason",
+    value: "Check the final delivery",
+  };
+  assert.equal(command(state, { ...reopen, value: "  " }), state);
+  assert.equal(command(state, { ...reopen, value: "x".repeat(161) }), state);
+  assert.equal(command(state, { ...reopen, role: "scorer" }), state);
+  assert.equal(command(state, { ...reopen, workspaceId: "demo-2" }), state);
+  state = command(state, reopen);
+  assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 0);
+  assert.equal(command(state, reopen), state);
+  const assessment = () =>
+    demoAssessments(state.workspaces[0]!, "league_admin", state.journal, "2026-12-06").find(
+      (row) => row.id === "correct-result",
+    )?.complete;
+  assert.equal(assessment(), false);
+  score("undo");
+  score("ball", "2");
+  score("next");
+  state = command(state, approve);
+  assert.equal(demoLeagueTable(state.workspaces[0]!).counted, 1);
+  assert.equal(assessment(), true);
+  const history = demoResultReviewHistory(state.workspaces[0]!, state.journal);
+  assert.deepEqual(
+    history.map((row) => [row.action, row.role, row.reason]),
+    [
+      ["approved", "league_admin", null],
+      ["reopened", "league_admin", "Check the final delivery"],
+      ["approved", "league_admin", null],
+    ],
+  );
+  assert.deepEqual(demoResultReviewHistory(state.workspaces[1]!, state.journal), []);
+  const restored = restoreDemo(JSON.stringify(state.journal));
+  assert.ok(restored);
+  assert.deepEqual(demoResultReviewHistory(restored!.workspaces[0]!, restored!.journal), history);
+  state = command(state, reopen);
+  assert.equal(assessment(), false);
 });
