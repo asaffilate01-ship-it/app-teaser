@@ -26,6 +26,7 @@ import { DemoCoachingDesk } from "@/components/demo/DemoCoachingDesk";
 import { DemoFamilyDesk } from "@/components/demo/DemoFamilyDesk";
 import { DemoOfficialsDesk, DemoOfficialSelfDesk } from "@/components/demo/DemoOfficialsDesk";
 import { canViewDemoOfficials } from "@/lib/demo-officials";
+import { demoMobilePriority } from "@/lib/demo-navigation";
 import { AcademyDashboard } from "@/components/AcademyDashboard";
 import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace";
 import { canViewDemoCoaching } from "@/lib/demo-coaching";
@@ -181,8 +182,7 @@ function DemoRoute() {
           <p className="panel-kicker">CricLume practice ground</p>
           <h1 className="font-display text-4xl font-bold">One code. Twelve practice roles.</h1>
           <p className="text-muted-foreground">
-            Explore five fictional cricket organisations, try ten club roles plus the supplier
-            persona, and practise scoring and club workflows without touching a real account.
+            Explore five fictional cricket organisations, try ten club roles plus supplier and match official personas, and practise connected workflows without touching a real account.
           </p>
           <form className={panel} onSubmit={enter}>
             <p className="text-sm">
@@ -447,6 +447,7 @@ function DemoWorkspaceView({
                 (id !== "officials" || canViewDemoOfficials(role)),
             )}
             layout="rail"
+            mobilePrimary={demoMobilePriority(role)}
             groups={[
               {
                 label: "People & coaching",
@@ -564,7 +565,7 @@ function DemoWorkspaceView({
                     .map((item, index) => (
                       <div className="office-row flex-wrap" key={index}>
                         <strong className="text-sm">
-                          {demoRoleLabels[item.role]}
+                          {item.officialId ? workspace.officials.umpires.find((row) => row.id === item.officialId)?.display_name ?? "Practice official" : demoRoleLabels[item.role]}
                           {item.supplierId
                             ? " · " +
                               (workspace.suppliers.find(
@@ -721,7 +722,7 @@ function DemoWorkspaceView({
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
                     Guardian account invitations, full safeguarding evidence, live cameras,
-                    notifications, website publishing, AI/MCP integrations are
+                    notifications, website publishing and AI/MCP integrations are
                     not practical training modules yet. The old walkthrough buttons have been
                     removed rather than counting them as completed workflows.
                   </p>

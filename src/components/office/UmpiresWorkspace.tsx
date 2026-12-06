@@ -395,7 +395,7 @@ function SlotCard({
   organisationId: string;
   act: Act;
 }) {
-  const { operations } = useOffice();
+  const { operations, now, practice } = useOffice();
   const [picking, setPicking] = useState(false);
   const [logistics, setLogistics] = useState(false);
   const [position, setPosition] = useState<UmpirePosition>("standing");
@@ -418,14 +418,15 @@ function SlotCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, slot.startsAt, slot.timezone, live.length],
   );
-  const first = live[0];
+  const editable = practice ? live.filter((row) => ["offered", "accepted"].includes(row.status)) : live;
+  const first = editable[0];
   return (
     <OfficeCard
       title={slot.title}
       description={`${when(slot.startsAt)}${slot.venue ? ` · ${slot.venue}` : ""}`}
       action={
         <span className="flex flex-wrap gap-1">
-          {live.length > 0 && (
+          {editable.length > 0 && (
             <button
               type="button"
               className="app-chip-button min-h-11"
@@ -450,7 +451,7 @@ function SlotCard({
         </div>
       )}
       {logistics && first && (
-        <LogisticsForm rows={live} first={first} act={act} onDone={() => setLogistics(false)} />
+        <LogisticsForm rows={editable} first={first} act={act} onDone={() => setLogistics(false)} />
       )}
       {picking && (
         <div className="mt-3 space-y-2 rounded-xl border border-border p-3">
@@ -496,7 +497,7 @@ function SlotCard({
                 <button
                   type="button"
                   className="app-chip-button min-h-11"
-                  disabled={blockers.length > 0}
+                  disabled={blockers.length > 0 || (practice && Date.parse(slot.startsAt) <= now)}
                   onClick={() =>
                     void act(
                       () =>

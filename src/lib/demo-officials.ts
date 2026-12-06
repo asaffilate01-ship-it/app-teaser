@@ -143,7 +143,7 @@ export function applyDemoOfficials(workspace: DemoWorkspace, command: DemoComman
   const { role, action, target, value, officialId } = command;
   if (role === "supplier") return null;
   const self = officialId !== undefined;
-  if (self && role !== "viewer") return null;
+  if (self && (role !== "viewer" || command.supplierId !== undefined)) return null;
   const manager = !self && can(role, "umpires.manage");
   const payer = !self && can(role, "umpires.pay");
   const umpire = data.umpires.find((row) => row.id === officialId);
@@ -157,7 +157,7 @@ export function applyDemoOfficials(workspace: DemoWorkspace, command: DemoComman
   });
 
   if (action === "officials:clock") {
-    if (!manager || !iso(value) || value <= clock) return null;
+    if (!manager || !iso(value) || value <= clock || Date.parse(value) - Date.parse(clock) > 366 * 86_400_000) return null;
     return { ...data, clock: value };
   }
   if (action === "officials:rules") {

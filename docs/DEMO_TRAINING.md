@@ -245,3 +245,34 @@ https://help.pitchero.com/knowledge/manage-parents-and-children and
 https://sites.teamo.chat/teamo/parentGuardianAccess. Further work includes real registration
 and invitation lifecycles, multiple separately authenticated practice accounts, and verified
 browser/device tests. No live account, database migration or provider call is introduced.
+
+## Officials management and match-official practice
+
+The same public practice code now opens ten production role personas, a supplier persona,
+and a separate Match official mode. The latter selects one of the fictional officials on
+this organisation's panel. It grants no production account privileges and cannot issue
+other club mutations. Three fictional officials are seeded per initial organisation; one
+has incomplete checks. Add further officials from the real Panel form. Use fictional
+names, optional .invalid email addresses and invented checks only.
+
+The live UmpiresPanel and /umpire use shared UmpiresWorkspace and UmpireSelfWorkspace
+components with their authenticated production adapters. The training adapters instead
+use local records: configure panel rules, create an official, offer a fixture or custom
+match, review qualifications/availability/clashes, respond, update logistics, sign off,
+claim expenses, approve and record a fictional payment reference. A shared practice clock
+starts at 6 December 2026; advance it as an appointments officer after an accepted match.
+This clock only affects officials, not the user's real system or other practice modules.
+The actual decision-log/report and observer-assessment views also accept isolated records.
+Drafts remain private to their official; submitted reports appear in the host's reports tab.
+No real certificates, invitations, email, maps, telephone calls, transfer or payment provider
+are invoked by the demo. Captains' marks and one real identity across multiple panels are
+not populated by this scenario. Complete training requires record evidence and role handovers.
+
+[OfficialsHQ allocation guidance](https://playcricket-support.zendesk.com/hc/en-us/articles/28289960364956-Manually-Appoint-an-Umpire-to-a-Match)
+and [Assignr availability conflicts](https://support.assignr.com/en/articles/8526476-how-to-understand-officials-availability)
+are benchmarks for eligibility, scheduling and response tracking. Next: cross-panel shared
+identity, captain marks, actual fixture/scoring reconciliation, payment exports and bulk
+appointment tools. [Playwright](https://github.com/microsoft/playwright) is a candidate
+for browser-level role handovers and viewport acceptance testing, not installed here.
+The new role-prioritised mobile shortcuts retain the existing grouped desktop rail and
+Stadium Edition theme; physical-device acceptance and live providers remain unverified.

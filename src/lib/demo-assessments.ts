@@ -229,7 +229,7 @@ export function demoAssessments(
     );
   }
   if (allowed("umpires.manage")) {
-    add("official-appointment", "Offer and sign off a match", "officials", "Create an eligible official, offer an appointment, accept as the official, advance the practice clock and sign off.", workspace.officials.appointments.some((row) => row.status === "completed" && created("officials:appoint", "official-appointment-", row.id) && did("officials:status", row.id)));
+    add("official-appointment", "Offer and sign off a match", "officials", "Create an eligible official, offer an appointment, accept as the official, advance the practice clock and sign off.", workspace.officials.appointments.some((row) => row.status === "completed" && created("officials:appoint", "official-appointment-", row.id) && did("officials:status", row.id) && workspace.officials.umpires.some((umpire) => umpire.id === row.umpire_id && created("officials:add", "official-new-", umpire.id))));
     add("official-assessment", "Assess a submitted official report", "officials", "Review a submitted match report and record a linked assessment.", workspace.officials.assessments.some((row) => created("officials:assess", "official-assessment-", row.id) && workspace.officials.reports.some((report) => report.appointment_id === row.appointment_id && report.submitted_at)));
   }
   if (allowed("umpires.pay")) {
