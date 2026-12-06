@@ -196,12 +196,13 @@ export function DemoResultsDesk({
 
 function ReopenResultForm({ onReopen }: { onReopen: (reason: string) => boolean }) {
   const [reason, setReason] = useState("");
+  const valid = reason.trim().length >= 3;
   return (
     <form
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (reason.trim().length >= 3 && onReopen(reason.trim())) setReason("");
+        if (valid && onReopen(reason.trim())) setReason("");
       }}
     >
       <label className="block">
@@ -216,11 +217,7 @@ function ReopenResultForm({ onReopen }: { onReopen: (reason: string) => boolean 
           placeholder="Example: check the final delivery"
         />
       </label>
-      <button
-        type="submit"
-        className="action-secondary min-h-11"
-        disabled={reason.trim().length < 3}
-      >
+      <button type="submit" className="action-secondary min-h-11" disabled={!valid}>
         Reopen result for correction
       </button>
     </form>
