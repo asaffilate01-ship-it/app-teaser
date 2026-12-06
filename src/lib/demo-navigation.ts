@@ -1,5 +1,20 @@
 import type { PlatformRole } from "./platform.ts";
-type DemoSection = "overview" | "teams" | "matches" | "matchday" | "training" | "academy" | "coaching" | "safety" | "access" | "suppliers" | "store" | "travel" | "bookings" | "fees" | "officials";
+type DemoSection =
+  | "overview"
+  | "teams"
+  | "matches"
+  | "matchday"
+  | "training"
+  | "academy"
+  | "coaching"
+  | "safety"
+  | "access"
+  | "suppliers"
+  | "store"
+  | "travel"
+  | "bookings"
+  | "fees"
+  | "officials";
 const priorities: Record<PlatformRole, readonly DemoSection[]> = {
   owner: ["overview", "teams", "matches", "training"],
   league_admin: ["overview", "matches", "officials", "training"],

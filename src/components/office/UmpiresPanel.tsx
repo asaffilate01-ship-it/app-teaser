@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
-import { friendlyUmpire, loadUmpirePanel, umpireOffice, type UmpirePanelData } from "@/lib/umpires-cloud";
+import {
+  friendlyUmpire,
+  loadUmpirePanel,
+  umpireOffice,
+  type UmpirePanelData,
+} from "@/lib/umpires-cloud";
 import { UmpireReportsDesk } from "@/components/umpire/UmpireReports";
-import { UmpiresWorkspace, type UmpireOfficeOperations, type UmpireAct as Act } from "./UmpiresWorkspace";
+import {
+  UmpiresWorkspace,
+  type UmpireOfficeOperations,
+  type UmpireAct as Act,
+} from "./UmpiresWorkspace";
 import type { OfficeProps } from "./ui";
 
 const operations: UmpireOfficeOperations = {
@@ -32,7 +41,9 @@ export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
   }, [organisationId]);
   useEffect(() => {
     void reload();
-    return () => { request.current += 1; };
+    return () => {
+      request.current += 1;
+    };
   }, [reload]);
   const act = useCallback<Act>(
     async (action, done) => {
@@ -66,5 +77,23 @@ export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
       </div>
     );
 
-  return <UmpiresWorkspace organisationId={organisationId} role={role} club={club} data={data} act={act} operations={operations} now={Date.now()} reports={<UmpireReportsDesk organisationId={organisationId} umpires={data.umpires} appointments={data.appointments} act={act} />} />;
+  return (
+    <UmpiresWorkspace
+      organisationId={organisationId}
+      role={role}
+      club={club}
+      data={data}
+      act={act}
+      operations={operations}
+      now={Date.now()}
+      reports={
+        <UmpireReportsDesk
+          organisationId={organisationId}
+          umpires={data.umpires}
+          appointments={data.appointments}
+          act={act}
+        />
+      }
+    />
+  );
 }

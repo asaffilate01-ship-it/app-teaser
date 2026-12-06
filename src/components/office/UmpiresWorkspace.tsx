@@ -85,7 +85,10 @@ const toLocalInput = (iso: string | null | undefined) => {
 const major = (minor: number) => (minor / 100).toFixed(2).replace(/\.00$/, "");
 
 export type UmpireOfficeOperations = typeof umpireOffice & {
-  updateLogistics: (ids: string[], patch: Parameters<typeof umpireOffice.updateAppointment>[1]) => Promise<void>;
+  updateLogistics: (
+    ids: string[],
+    patch: Parameters<typeof umpireOffice.updateAppointment>[1],
+  ) => Promise<void>;
 };
 export type UmpireAct = Act;
 type WorkspaceProps = Pick<OfficeProps, "organisationId" | "role" | "club"> & {
@@ -96,7 +99,11 @@ type WorkspaceProps = Pick<OfficeProps, "organisationId" | "role" | "club"> & {
   practice?: boolean;
   reports: ReactNode;
 };
-const OfficeContext = createContext<{ operations: UmpireOfficeOperations; now: number; practice: boolean } | null>(null);
+const OfficeContext = createContext<{
+  operations: UmpireOfficeOperations;
+  now: number;
+  practice: boolean;
+} | null>(null);
 function useOffice() {
   const context = useContext(OfficeContext);
   if (!context) throw new Error("Umpire operations missing");
@@ -104,7 +111,9 @@ function useOffice() {
 }
 export function UmpiresWorkspace(props: WorkspaceProps) {
   return (
-    <OfficeContext.Provider value={{ operations: props.operations, now: props.now, practice: Boolean(props.practice) }}>
+    <OfficeContext.Provider
+      value={{ operations: props.operations, now: props.now, practice: Boolean(props.practice) }}
+    >
       <OfficeBody {...props} />
     </OfficeContext.Provider>
   );
@@ -138,7 +147,11 @@ function OfficeBody({ organisationId, role, club, data, act, reports }: Workspac
     <div className="space-y-4">
       <OfficeCard
         title="Umpires"
-        description={practice ? "Practice panel, appointments, travel, reports and payment records. Switch to Match official to reply. No real payments or messages." : "Build your panel, appoint umpires to matches, share travel details and pay them. Umpires reply and set their availability at criclume.com/umpire."}
+        description={
+          practice
+            ? "Practice panel, appointments, travel, reports and payment records. Switch to Match official to reply. No real payments or messages."
+            : "Build your panel, appoint umpires to matches, share travel details and pay them. Umpires reply and set their availability at criclume.com/umpire."
+        }
       >
         <span className="flex flex-wrap gap-1.5">
           <Pill tone="good">
@@ -302,7 +315,11 @@ function Appointments({
         <p className="office-meta">
           Upcoming fixtures for the next four months, plus any other match you add.
         </p>
-        <button type="button" className="app-chip-button min-h-11" onClick={() => setAdding(!adding)}>
+        <button
+          type="button"
+          className="app-chip-button min-h-11"
+          onClick={() => setAdding(!adding)}
+        >
           <Plus className="size-3.5" /> Another match
         </button>
       </div>
@@ -418,7 +435,9 @@ function SlotCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, slot.startsAt, slot.timezone, live.length],
   );
-  const editable = practice ? live.filter((row) => ["offered", "accepted"].includes(row.status)) : live;
+  const editable = practice
+    ? live.filter((row) => ["offered", "accepted"].includes(row.status))
+    : live;
   const first = editable[0];
   return (
     <OfficeCard
@@ -435,7 +454,11 @@ function SlotCard({
               {logistics ? "Close" : "Travel details"}
             </button>
           )}
-          <button type="button" className="app-chip-button min-h-11" onClick={() => setPicking(!picking)}>
+          <button
+            type="button"
+            className="app-chip-button min-h-11"
+            onClick={() => setPicking(!picking)}
+          >
             <UserPlus className="size-3.5" /> {picking ? "Close" : "Appoint"}
           </button>
         </span>
@@ -618,7 +641,14 @@ function LogisticsForm({
           contact_phone: phone.trim() || null,
           travel_notes: notes.trim() || null,
         };
-        void act(() => operations.updateLogistics(rows.map((row) => row.id), patch), practice ? "Practice logistics saved" : "Travel details sent to the umpires").then((ok) => ok && onDone());
+        void act(
+          () =>
+            operations.updateLogistics(
+              rows.map((row) => row.id),
+              patch,
+            ),
+          practice ? "Practice logistics saved" : "Travel details sent to the umpires",
+        ).then((ok) => ok && onDone());
       }}
     >
       <OfficeField label="Report by">
@@ -740,7 +770,11 @@ function Panel({
         ) : (
           <div key={umpire.id} className="office-row office-card">
             <UmpireSummary umpire={umpire} data={data} today={today} year={year} />
-            <button type="button" className="app-chip-button min-h-11" onClick={() => setEditing(umpire)}>
+            <button
+              type="button"
+              className="app-chip-button min-h-11"
+              onClick={() => setEditing(umpire)}
+            >
               Edit
             </button>
           </div>
@@ -855,7 +889,7 @@ function UmpireForm({
           toast.error("Enter the fee as a number, like 25 or 25.50");
           return;
         }
-        const linked = practice ? umpire?.user_id ?? null : member || null;
+        const linked = practice ? (umpire?.user_id ?? null) : member || null;
         const record = {
           display_name: name.trim(),
           email: email.trim() || null,
@@ -898,7 +932,9 @@ function UmpireForm({
           onChange={(e) => setName(e.target.value)}
         />
       </OfficeField>
-      <OfficeField label={practice ? "Fictional email (optional)" : "Email (they sign in with this)"}>
+      <OfficeField
+        label={practice ? "Fictional email (optional)" : "Email (they sign in with this)"}
+      >
         <input
           type="email"
           maxLength={254}
@@ -908,14 +944,18 @@ function UmpireForm({
           placeholder={practice ? "official@example.invalid" : "umpire@example.com"}
         />
       </OfficeField>
-      <OfficeField label={practice ? "Practice identity (assigned automatically)" : "Or a club member"}>
+      <OfficeField
+        label={practice ? "Practice identity (assigned automatically)" : "Or a club member"}
+      >
         <select
           className="scorer-input"
           value={member}
           onChange={(e) => setMember(e.target.value)}
           disabled={practice || Boolean(umpire?.user_id)}
         >
-          <option value={practice ? member : ""}>{practice ? "Local practice identity" : umpire?.user_id ? "Linked" : "Not a member"}</option>
+          <option value={practice ? member : ""}>
+            {practice ? "Local practice identity" : umpire?.user_id ? "Linked" : "Not a member"}
+          </option>
           {members.map((row) => (
             <option key={row.userId} value={row.userId}>
               {row.displayName}
@@ -1079,7 +1119,11 @@ function Payments({ data, manager, act }: { data: UmpirePanelData; manager: bool
       </div>
       <OfficeCard
         title="To pay"
-        description={practice ? "Review fictional expenses, approve and record a practice payment. No money moves." : "Fee plus travel the umpire claimed. Pay by bank or wallet transfer, then record the reference."}
+        description={
+          practice
+            ? "Review fictional expenses, approve and record a practice payment. No money moves."
+            : "Fee plus travel the umpire claimed. Pay by bank or wallet transfer, then record the reference."
+        }
       >
         {open.length === 0 ? (
           <Empty>Nothing waiting.</Empty>
@@ -1123,7 +1167,10 @@ function Payments({ data, manager, act }: { data: UmpirePanelData; manager: bool
                   <button
                     type="button"
                     className="app-chip-button min-h-11"
-                    disabled={practice && (row.payment_status !== "approved" || !(refs[row.id] ?? "").trim())}
+                    disabled={
+                      practice &&
+                      (row.payment_status !== "approved" || !(refs[row.id] ?? "").trim())
+                    }
                     onClick={() =>
                       void act(
                         () => operations.setPayment(row.id, "paid", refs[row.id] ?? ""),

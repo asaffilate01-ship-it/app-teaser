@@ -229,11 +229,47 @@ export function demoAssessments(
     );
   }
   if (allowed("umpires.manage")) {
-    add("official-appointment", "Offer and sign off a match", "officials", "Create an eligible official, offer an appointment, accept as the official, advance the practice clock and sign off.", workspace.officials.appointments.some((row) => row.status === "completed" && created("officials:appoint", "official-appointment-", row.id) && did("officials:status", row.id) && workspace.officials.umpires.some((umpire) => umpire.id === row.umpire_id && created("officials:add", "official-new-", umpire.id))));
-    add("official-assessment", "Assess a submitted official report", "officials", "Review a submitted match report and record a linked assessment.", workspace.officials.assessments.some((row) => created("officials:assess", "official-assessment-", row.id) && workspace.officials.reports.some((report) => report.appointment_id === row.appointment_id && report.submitted_at)));
+    add(
+      "official-appointment",
+      "Offer and sign off a match",
+      "officials",
+      "Create an eligible official, offer an appointment, accept as the official, advance the practice clock and sign off.",
+      workspace.officials.appointments.some(
+        (row) =>
+          row.status === "completed" &&
+          created("officials:appoint", "official-appointment-", row.id) &&
+          did("officials:status", row.id) &&
+          workspace.officials.umpires.some(
+            (umpire) =>
+              umpire.id === row.umpire_id && created("officials:add", "official-new-", umpire.id),
+          ),
+      ),
+    );
+    add(
+      "official-assessment",
+      "Assess a submitted official report",
+      "officials",
+      "Review a submitted match report and record a linked assessment.",
+      workspace.officials.assessments.some(
+        (row) =>
+          created("officials:assess", "official-assessment-", row.id) &&
+          workspace.officials.reports.some(
+            (report) => report.appointment_id === row.appointment_id && report.submitted_at,
+          ),
+      ),
+    );
   }
   if (allowed("umpires.pay")) {
-    add("official-settlement", "Approve and settle an official expense claim", "officials", "Review a completed match and travel claim, approve payment and record the fictional reference.", workspace.officials.appointments.some((row) => row.payment_status === "paid" && row.expenses_minor > 0 && did("officials:pay", row.id)));
+    add(
+      "official-settlement",
+      "Approve and settle an official expense claim",
+      "officials",
+      "Review a completed match and travel claim, approve payment and record the fictional reference.",
+      workspace.officials.appointments.some(
+        (row) =>
+          row.payment_status === "paid" && row.expenses_minor > 0 && did("officials:pay", row.id),
+      ),
+    );
   }
   if (allowed("match.score"))
     add(
@@ -458,16 +494,62 @@ export function demoAssessments(
 }
 
 /** Practice official is a separate scoped actor, not the Parent's club permissions. */
-export function officialAssessments(workspace: DemoWorkspace, officialId: string, journal: readonly DemoCommand[]): Assessment[] {
-  const actor = journal.filter((row) => row.workspaceId === workspace.id && row.officialId === officialId && row.role === "viewer");
-  const did = (action: string, target?: string) => actor.some((row) => row.action === action && (target === undefined || row.target === target));
+export function officialAssessments(
+  workspace: DemoWorkspace,
+  officialId: string,
+  journal: readonly DemoCommand[],
+): Assessment[] {
+  const actor = journal.filter(
+    (row) =>
+      row.workspaceId === workspace.id && row.officialId === officialId && row.role === "viewer",
+  );
+  const did = (action: string, target?: string) =>
+    actor.some((row) => row.action === action && (target === undefined || row.target === target));
   const data = workspace.officials;
   const umpire = data.umpires.find((row) => row.id === officialId);
   const own = data.appointments.filter((row) => row.umpire_id === officialId);
   return [
-    { id: "official-availability", title: "Set availability", destination: "officials", instruction: "Use the real availability calendar to record a day.", complete: did("officials:days") && data.availability.some((row) => row.user_id === umpire?.user_id) },
-    { id: "official-reply", title: "Accept a match", destination: "officials", instruction: "Accept an eligible future offer and view its logistics.", complete: own.some((row) => ["accepted", "completed"].includes(row.status) && did("officials:reply", row.id)) },
-    { id: "official-report", title: "Submit match report", destination: "officials", instruction: "After the match, log decisions and submit a report.", complete: data.reports.some((row) => row.umpire_id === officialId && Boolean(row.submitted_at) && Array.isArray(row.decisions) && row.decisions.length > 0 && did("officials:report", row.appointment_id)) },
-    { id: "official-claim", title: "Claim travel and check settlement", destination: "officials", instruction: "Record fictional travel expenses and switch to the treasurer to approve and settle.", complete: own.some((row) => row.payment_status === "paid" && row.expenses_minor > 0 && did("officials:claim", row.id)) },
+    {
+      id: "official-availability",
+      title: "Set availability",
+      destination: "officials",
+      instruction: "Use the real availability calendar to record a day.",
+      complete:
+        did("officials:days") && data.availability.some((row) => row.user_id === umpire?.user_id),
+    },
+    {
+      id: "official-reply",
+      title: "Accept a match",
+      destination: "officials",
+      instruction: "Accept an eligible future offer and view its logistics.",
+      complete: own.some(
+        (row) => ["accepted", "completed"].includes(row.status) && did("officials:reply", row.id),
+      ),
+    },
+    {
+      id: "official-report",
+      title: "Submit match report",
+      destination: "officials",
+      instruction: "After the match, log decisions and submit a report.",
+      complete: data.reports.some(
+        (row) =>
+          row.umpire_id === officialId &&
+          Boolean(row.submitted_at) &&
+          Array.isArray(row.decisions) &&
+          row.decisions.length > 0 &&
+          did("officials:report", row.appointment_id),
+      ),
+    },
+    {
+      id: "official-claim",
+      title: "Claim travel and check settlement",
+      destination: "officials",
+      instruction:
+        "Record fictional travel expenses and switch to the treasurer to approve and settle.",
+      complete: own.some(
+        (row) =>
+          row.payment_status === "paid" && row.expenses_minor > 0 && did("officials:claim", row.id),
+      ),
+    },
   ];
 }

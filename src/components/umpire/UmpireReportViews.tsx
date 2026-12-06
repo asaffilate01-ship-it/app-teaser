@@ -66,7 +66,14 @@ const shortDay = (iso: string) =>
 
 /** The umpire keeps a record of decisions during or after each match and sends a short report to the club or league. */
 export function MyMatchRecordsView({
-  appointments, act, reports: rows, marks, assessments, onSave, now, practice = false,
+  appointments,
+  act,
+  reports: rows,
+  marks,
+  assessments,
+  onSave,
+  now,
+  practice = false,
 }: {
   appointments: AppointmentRow[];
   act: Act;
@@ -94,7 +101,11 @@ export function MyMatchRecordsView({
   return (
     <OfficeCard
       title="Match records & reports"
-      description={practice ? "Record fictional appeals and decisions, then submit the local report to the practice appointments officer." : "Log appeals and decisions as you go, then send a short report. Only you and the appointments officer see it."}
+      description={
+        practice
+          ? "Record fictional appeals and decisions, then submit the local report to the practice appointments officer."
+          : "Log appeals and decisions as you go, then send a short report. Only you and the appointments officer see it."
+      }
     >
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
         <Pill tone={avg.average !== null && avg.average >= 3.5 ? "good" : undefined}>
@@ -129,7 +140,14 @@ export function MyMatchRecordsView({
                   </Pill>
                 </button>
                 {open === row.id && (
-                  <ReportEditor key={report?.id ?? row.id} appointment={row} report={report} act={act} onSave={onSave} now={now} />
+                  <ReportEditor
+                    key={report?.id ?? row.id}
+                    appointment={row}
+                    report={report}
+                    act={act}
+                    onSave={onSave}
+                    now={now}
+                  />
                 )}
               </li>
             );
@@ -287,7 +305,12 @@ function ReportEditor({
         <AlertTriangle className="size-4" /> Report a player or team conduct concern
       </label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="action-secondary min-h-11" disabled={sent} onClick={() => void save(false)}>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={sent}
+          onClick={() => void save(false)}
+        >
           Save draft
         </button>
         <button type="button" className="action-primary" onClick={() => void save(true)}>
@@ -329,7 +352,15 @@ function AssessmentItem({ row, name }: { row: AssessmentRow; name?: string }) {
 
 /** Reports umpires sent in, and assessments by observers — for the panel's managers. */
 export function UmpireReportsView({
-  organisationId, umpires, appointments, act, reports, assessments, onAssess, now, practice = false,
+  organisationId,
+  umpires,
+  appointments,
+  act,
+  reports,
+  assessments,
+  onAssess,
+  now,
+  practice = false,
 }: {
   organisationId: string;
   umpires: { id: string; display_name: string; grade: string }[];
@@ -350,7 +381,11 @@ export function UmpireReportsView({
         description="Sent in by your umpires after each match."
       >
         {reports.length === 0 ? (
-          <Empty>{practice ? "No reports yet. Switch to Match official to submit one." : "No reports yet. Umpires send them from criclume.com/umpire."}</Empty>
+          <Empty>
+            {practice
+              ? "No reports yet. Switch to Match official to submit one."
+              : "No reports yet. Umpires send them from criclume.com/umpire."}
+          </Empty>
         ) : (
           <ul className="space-y-2">
             {(reports as (ReportRow & { umpire_id: string })[]).map((r) => {

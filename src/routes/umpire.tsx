@@ -1,19 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RemindersBell } from "@/components/reminders/RemindersBell";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Gavel, LoaderCircle } from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { GoogleButton } from "@/components/app-shell/GoogleButton";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import { MyMatchRecords } from "@/components/umpire/UmpireReports";
-import { UmpireSelfWorkspace, type UmpireSelfOperations } from "@/components/umpire/UmpireSelfWorkspace";
+import {
+  UmpireSelfWorkspace,
+  type UmpireSelfOperations,
+} from "@/components/umpire/UmpireSelfWorkspace";
 import {
   friendlyUmpire,
   loadMyUmpireWork,
@@ -169,7 +166,9 @@ function Work({ email }: { email: string }) {
   }, []);
   useEffect(() => {
     void reload();
-    return () => { request.current += 1; };
+    return () => {
+      request.current += 1;
+    };
   }, [reload]);
   const act = useCallback<Act>(
     async (action, done) => {
@@ -215,7 +214,15 @@ function Work({ email }: { email: string }) {
         </button>
       </section>
     );
-  return <UmpireSelfWorkspace data={data} act={act} now={Date.now()} operations={operations} reports={<MyMatchRecords appointments={data.appointments} act={act} />} />;
+  return (
+    <UmpireSelfWorkspace
+      data={data}
+      act={act}
+      now={Date.now()}
+      operations={operations}
+      reports={<MyMatchRecords appointments={data.appointments} act={act} />}
+    />
+  );
 }
 
 const operations: UmpireSelfOperations = {

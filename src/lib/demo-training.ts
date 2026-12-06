@@ -631,31 +631,42 @@ function parseCommand(value: unknown): DemoCommand | null {
     !fields.every((key) => {
       const field = row[key];
       const limit =
-        typeof row["action"] === "string" && row["action"].startsWith("officials:") && key === "value" ? 24000 :
-        row["action"] === "coaching:feedback" && key === "value"
-          ? 2000
-          : row["action"] === "coaching:session" && key === "value"
-            ? 1600
-            : (row["action"] === "store:add" ||
-                  [
-                    "travel:plan",
-                    "travel:offer",
-                    "travel:approve",
-                    "booking:request",
-                    "booking:directory",
-                  ].includes(String(row["action"]))) &&
-                key === "value"
+        typeof row["action"] === "string" &&
+        row["action"].startsWith("officials:") &&
+        key === "value"
+          ? 24000
+          : row["action"] === "coaching:feedback" && key === "value"
+            ? 2000
+            : row["action"] === "coaching:session" && key === "value"
               ? 1600
-              : row["action"] === "store:return" && key === "value"
-                ? 1000
-                : 160;
+              : (row["action"] === "store:add" ||
+                    [
+                      "travel:plan",
+                      "travel:offer",
+                      "travel:approve",
+                      "booking:request",
+                      "booking:directory",
+                    ].includes(String(row["action"]))) &&
+                  key === "value"
+                ? 1600
+                : row["action"] === "store:return" && key === "value"
+                  ? 1000
+                  : 160;
       return typeof field === "string" && field.length <= limit;
     })
   )
     return null;
   if (!demoRoles.includes(row["role"] as DemoRole)) return null;
   const officialId = row["officialId"];
-  if (officialId !== undefined && (typeof officialId !== "string" || !officialId || officialId.length > 160 || row["role"] !== "viewer" || !String(row["action"]).startsWith("officials:"))) return null;
+  if (
+    officialId !== undefined &&
+    (typeof officialId !== "string" ||
+      !officialId ||
+      officialId.length > 160 ||
+      row["role"] !== "viewer" ||
+      !String(row["action"]).startsWith("officials:"))
+  )
+    return null;
   const supplierId = row["supplierId"];
   if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))
     return null;

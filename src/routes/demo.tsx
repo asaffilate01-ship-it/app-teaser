@@ -182,7 +182,8 @@ function DemoRoute() {
           <p className="panel-kicker">CricLume practice ground</p>
           <h1 className="font-display text-4xl font-bold">One code. Twelve practice roles.</h1>
           <p className="text-muted-foreground">
-            Explore five fictional cricket organisations, try ten club roles plus supplier and match official personas, and practise connected workflows without touching a real account.
+            Explore five fictional cricket organisations, try ten club roles plus supplier and match
+            official personas, and practise connected workflows without touching a real account.
           </p>
           <form className={panel} onSubmit={enter}>
             <p className="text-sm">
@@ -244,9 +245,14 @@ function DemoWorkspaceView({
   const currentScope = () => readCurrent() === state && scopeVersion.current === renderVersion;
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
-  const activeOfficial = workspace.officials.umpires.find((item) => item.id === officialId)?.id ?? workspace.officials.umpires[0]?.id ?? "";
+  const activeOfficial =
+    workspace.officials.umpires.find((item) => item.id === officialId)?.id ??
+    workspace.officials.umpires[0]?.id ??
+    "";
   const activity = demoActivity(state, workspace.id).filter(
-    (item) => (role !== "supplier" && can(role, "audit.review")) || (!item.officialId && item.role === role),
+    (item) =>
+      (role !== "supplier" && can(role, "audit.review")) ||
+      (!item.officialId && item.role === role),
   );
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
@@ -406,14 +412,31 @@ function DemoWorkspaceView({
       )}
       {officialMode ? (
         <>
-          <label className="block"><span className="office-label">Select fictional official</span><select className="scorer-input" value={activeOfficial} onChange={(event) => {
-            scopeVersion.current += 1;
-            setOfficialId(event.target.value);
-            setFeedback("");
-          }}>
-            {workspace.officials.umpires.map((item) => <option key={item.id} value={item.id}>{item.display_name} ({item.grade})</option>)}
-          </select></label>
-          <DemoOfficialSelfDesk key={workspace.id + activeOfficial} workspace={workspace} officialId={activeOfficial} dispatch={dispatch} journal={state.journal} />
+          <label className="block">
+            <span className="office-label">Select fictional official</span>
+            <select
+              className="scorer-input"
+              value={activeOfficial}
+              onChange={(event) => {
+                scopeVersion.current += 1;
+                setOfficialId(event.target.value);
+                setFeedback("");
+              }}
+            >
+              {workspace.officials.umpires.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.display_name} ({item.grade})
+                </option>
+              ))}
+            </select>
+          </label>
+          <DemoOfficialSelfDesk
+            key={workspace.id + activeOfficial}
+            workspace={workspace}
+            officialId={activeOfficial}
+            dispatch={dispatch}
+            journal={state.journal}
+          />
         </>
       ) : role === "supplier" ? (
         <>
@@ -499,7 +522,11 @@ function DemoWorkspaceView({
                     >
                       Start role exercise
                     </button>
-                    {canViewDemoOfficials(role) && <button type="button" className={button} onClick={() => setTab("officials")}>Match officials</button>}
+                    {canViewDemoOfficials(role) && (
+                      <button type="button" className={button} onClick={() => setTab("officials")}>
+                        Match officials
+                      </button>
+                    )}
                     {canViewDemoCoaching(role) && (
                       <button type="button" className={button} onClick={() => setTab("coaching")}>
                         Coaching &amp; player development
@@ -565,7 +592,10 @@ function DemoWorkspaceView({
                     .map((item, index) => (
                       <div className="office-row flex-wrap" key={index}>
                         <strong className="text-sm">
-                          {item.officialId ? workspace.officials.umpires.find((row) => row.id === item.officialId)?.display_name ?? "Practice official" : demoRoleLabels[item.role]}
+                          {item.officialId
+                            ? (workspace.officials.umpires.find((row) => row.id === item.officialId)
+                                ?.display_name ?? "Practice official")
+                            : demoRoleLabels[item.role]}
                           {item.supplierId
                             ? " · " +
                               (workspace.suppliers.find(
@@ -629,7 +659,12 @@ function DemoWorkspaceView({
               />
             )}
             {tab === "officials" && canViewDemoOfficials(role) && (
-              <DemoOfficialsDesk key={workspace.id + role} workspace={workspace} role={role} dispatch={dispatch} />
+              <DemoOfficialsDesk
+                key={workspace.id + role}
+                workspace={workspace}
+                role={role}
+                dispatch={dispatch}
+              />
             )}
             {tab === "access" && (
               <DemoFamilyDesk
@@ -722,9 +757,9 @@ function DemoWorkspaceView({
                   <h3 className="font-semibold">Production coverage still to complete</h3>
                   <p className="office-meta">
                     Guardian account invitations, full safeguarding evidence, live cameras,
-                    notifications, website publishing and AI/MCP integrations are
-                    not practical training modules yet. The old walkthrough buttons have been
-                    removed rather than counting them as completed workflows.
+                    notifications, website publishing and AI/MCP integrations are not practical
+                    training modules yet. The old walkthrough buttons have been removed rather than
+                    counting them as completed workflows.
                   </p>
                 </section>
               </>

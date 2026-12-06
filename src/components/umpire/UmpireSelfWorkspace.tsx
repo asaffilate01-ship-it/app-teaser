@@ -1,6 +1,17 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { CalendarDays, Car, Clock, Coins, Gavel, MapPin, Phone, ShieldCheck, Check, X } from "lucide-react";
+import {
+  CalendarDays,
+  Car,
+  Clock,
+  Coins,
+  Gavel,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Check,
+  X,
+} from "lucide-react";
 import { Empty, OfficeCard, OfficeField, Pill, day, when } from "@/components/office/ui";
 import {
   addDays,
@@ -27,15 +38,32 @@ type Act = (action: () => Promise<void>, done?: string) => Promise<boolean>;
 export type UmpireSelfOperations = typeof umpireSelf & {
   setDays: (userId: string, days: string[], status: AvailabilityStatus) => Promise<void>;
 };
-type SelfProps = { data: MyUmpireData; act: Act; operations: UmpireSelfOperations; now: number; practice?: boolean; reports: ReactNode };
-const SelfContext = createContext<{ operations: UmpireSelfOperations; now: number; practice: boolean } | null>(null);
+type SelfProps = {
+  data: MyUmpireData;
+  act: Act;
+  operations: UmpireSelfOperations;
+  now: number;
+  practice?: boolean;
+  reports: ReactNode;
+};
+const SelfContext = createContext<{
+  operations: UmpireSelfOperations;
+  now: number;
+  practice: boolean;
+} | null>(null);
 function useSelf() {
   const context = useContext(SelfContext);
   if (!context) throw new Error("Umpire self operations missing");
   return context;
 }
 export function UmpireSelfWorkspace(props: SelfProps) {
-  return <SelfContext.Provider value={{ operations: props.operations, now: props.now, practice: Boolean(props.practice) }}><Dashboard {...props} /></SelfContext.Provider>;
+  return (
+    <SelfContext.Provider
+      value={{ operations: props.operations, now: props.now, practice: Boolean(props.practice) }}
+    >
+      <Dashboard {...props} />
+    </SelfContext.Provider>
+  );
 }
 
 function panelOf(data: MyUmpireData, row: AppointmentRow): MyPanel | undefined {
@@ -116,7 +144,11 @@ function Dashboard({ data, act, reports }: SelfProps) {
 
       <OfficeCard
         title="Your matches"
-        description={practice ? "Fictional venue and logistics from the club. No real travel is arranged." : "Travel details come from the club or league. Tap the venue for directions."}
+        description={
+          practice
+            ? "Fictional venue and logistics from the club. No real travel is arranged."
+            : "Travel details come from the club or league. Tap the venue for directions."
+        }
       >
         {upcoming.length === 0 ? (
           <Empty>No accepted matches coming up.</Empty>
@@ -135,7 +167,11 @@ function Dashboard({ data, act, reports }: SelfProps) {
 
       <OfficeCard
         title="Payments"
-        description={practice ? "Record fictional travel expenses and review practice settlements." : "Claim travel after each match. Clubs pay by transfer and record the reference here."}
+        description={
+          practice
+            ? "Record fictional travel expenses and review practice settlements."
+            : "Claim travel after each match. Clubs pay by transfer and record the reference here."
+        }
       >
         {toClaim.length === 0 &&
         thisYear.filter((row) => row.payment_status === "paid").length === 0 ? (
@@ -230,7 +266,11 @@ function Offer({ row, panel, act }: { row: AppointmentRow; panel: MyPanel | unde
           >
             <Check className="size-4" /> Accept
           </button>
-          <button type="button" className="app-chip-button min-h-11" onClick={() => setDeclining(true)}>
+          <button
+            type="button"
+            className="app-chip-button min-h-11"
+            onClick={() => setDeclining(true)}
+          >
             <X className="size-3.5" /> Decline
           </button>
         </span>
@@ -251,9 +291,10 @@ function Upcoming({
   const { operations, practice } = useSelf();
   const [pulling, setPulling] = useState(false);
   const [note, setNote] = useState("");
-  const maps = !practice && row.venue
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(row.venue)}`
-    : null;
+  const maps =
+    !practice && row.venue
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(row.venue)}`
+      : null;
   return (
     <div className="rounded-2xl border border-border p-3 md:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -299,14 +340,17 @@ function Upcoming({
             row.contact_name || row.contact_phone ? (
               <>
                 {row.contact_name}{" "}
-                {row.contact_phone && (practice ? row.contact_phone : (
-                  <a
-                    className="font-semibold text-gold"
-                    href={`tel:${row.contact_phone.replace(/[^\d+]/g, "")}`}
-                  >
-                    {row.contact_phone}
-                  </a>
-                ))}
+                {row.contact_phone &&
+                  (practice ? (
+                    row.contact_phone
+                  ) : (
+                    <a
+                      className="font-semibold text-gold"
+                      href={`tel:${row.contact_phone.replace(/[^\d+]/g, "")}`}
+                    >
+                      {row.contact_phone}
+                    </a>
+                  ))}
               </>
             ) : (
               "—"
@@ -335,7 +379,11 @@ function Upcoming({
             onChange={(e) => setNote(e.target.value)}
           />
           <button className="app-chip-button min-h-11">Pull out</button>
-          <button type="button" className="app-chip-button min-h-11" onClick={() => setPulling(false)}>
+          <button
+            type="button"
+            className="app-chip-button min-h-11"
+            onClick={() => setPulling(false)}
+          >
             Keep it
           </button>
         </form>
@@ -470,17 +518,25 @@ function Availability({ data, act }: { data: MyUmpireData; act: Act }) {
   };
   const setMany = (status: AvailabilityStatus) =>
     act(async () => {
-      await operations.setDays(data.userId, days.filter((value) => {
-        const weekday = new Date(`${value}T12:00:00Z`).getUTCDay();
-        return (weekday === 0 || weekday === 6) && !byDay.has(value);
-      }), status);
+      await operations.setDays(
+        data.userId,
+        days.filter((value) => {
+          const weekday = new Date(`${value}T12:00:00Z`).getUTCDay();
+          return (weekday === 0 || weekday === 6) && !byDay.has(value);
+        }),
+        status,
+      );
     }, "Weekends updated");
   return (
     <OfficeCard
       title="Availability — next 8 weeks"
       description="Tap a day: available → maybe → unavailable → clear. Every panel you're on sees it, and nobody can appoint you on a day you're unavailable."
       action={
-        <button type="button" className="app-chip-button min-h-11" onClick={() => void setMany("available")}>
+        <button
+          type="button"
+          className="app-chip-button min-h-11"
+          onClick={() => void setMany("available")}
+        >
           All open weekends available
         </button>
       }
