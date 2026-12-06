@@ -292,7 +292,13 @@ function DemoWorkspaceView({
     }
     save(next);
     setFeedback("Practice change recorded. Switch roles to see the handover.");
-    if (action === "workspace") setWorkspaceId(next.workspaces.at(-1)!.id);
+    if (action === "workspace") {
+      scopeVersion.current += 1;
+      setWorkspaceId(next.workspaces.at(-1)!.id);
+      setSupplierId("supplier-1");
+      setOfficialId("official-1");
+      setTab("overview");
+    }
     return true;
   };
   const createPracticeFixtures = async ({ competition, fixtures }: FixtureBatchInput) => {
