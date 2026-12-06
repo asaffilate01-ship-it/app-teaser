@@ -38,6 +38,7 @@ import { applyDemoBooking, seedDemoBookings, type DemoGroundBookings } from "./d
 import { applyDemoCoaching, seedDemoCoaching, type DemoCoaching } from "./demo-coaching.ts";
 import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
 import { applyDemoFamily, demoLinkedPlayers } from "./demo-family.ts";
+import { applyDemoOfficials, seedDemoOfficials, type DemoOfficials } from "./demo-officials.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
   demoCompetitionId,
@@ -238,6 +239,7 @@ export type DemoWorkspace = {
   groundBookings: DemoGroundBookings;
   coaching: DemoCoaching;
   consents: DemoConsent[];
+  officials: DemoOfficials;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   steps: string[];
@@ -249,6 +251,7 @@ export type DemoCommand = {
   workspaceId: string;
   role: DemoRole;
   supplierId?: string;
+  officialId?: string;
   action: string;
   target: string;
   value: string;
@@ -302,6 +305,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     groundBookings: seedDemoBookings(),
     coaching: seedDemoCoaching(),
     consents: [],
+    officials: seedDemoOfficials(id),
     matches: {},
     reviewedResults: [],
     steps: [],
@@ -401,7 +405,8 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
   if (
     state.journal.length >= demoCommandLimit ||
     !demoRoles.includes(command.role) ||
-    !parseCommand(command)
+    !parseCommand(command) ||
+    JSON.stringify([...state.journal, command]).length > 2_000_000
   )
     return state;
   const workspace = state.workspaces.find((item) => item.id === command.workspaceId);
@@ -413,6 +418,11 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
     journal: [...state.journal, command],
   });
   const id = String(state.journal.length + 1);
+  if (command.action.startsWith("officials:")) {
+    const officials = applyDemoOfficials(workspace, command, id);
+    return officials ? commit({ ...workspace, officials }) : state;
+  }
+  if (command.officialId !== undefined) return state;
   if (command.action.startsWith("commerce:")) {
     const commerce = applyDemoCommerce(workspace.commerce, workspace.suppliers, command, id);
     return commerce ? commit({ ...workspace, commerce }) : state;
@@ -621,28 +631,42 @@ function parseCommand(value: unknown): DemoCommand | null {
     !fields.every((key) => {
       const field = row[key];
       const limit =
-        row["action"] === "coaching:feedback" && key === "value"
-          ? 2000
-          : row["action"] === "coaching:session" && key === "value"
-            ? 1600
-            : (row["action"] === "store:add" ||
-                  [
-                    "travel:plan",
-                    "travel:offer",
-                    "travel:approve",
-                    "booking:request",
-                    "booking:directory",
-                  ].includes(String(row["action"]))) &&
-                key === "value"
+        typeof row["action"] === "string" &&
+        row["action"].startsWith("officials:") &&
+        key === "value"
+          ? 24000
+          : row["action"] === "coaching:feedback" && key === "value"
+            ? 2000
+            : row["action"] === "coaching:session" && key === "value"
               ? 1600
-              : row["action"] === "store:return" && key === "value"
-                ? 1000
-                : 160;
+              : (row["action"] === "store:add" ||
+                    [
+                      "travel:plan",
+                      "travel:offer",
+                      "travel:approve",
+                      "booking:request",
+                      "booking:directory",
+                    ].includes(String(row["action"]))) &&
+                  key === "value"
+                ? 1600
+                : row["action"] === "store:return" && key === "value"
+                  ? 1000
+                  : 160;
       return typeof field === "string" && field.length <= limit;
     })
   )
     return null;
   if (!demoRoles.includes(row["role"] as DemoRole)) return null;
+  const officialId = row["officialId"];
+  if (
+    officialId !== undefined &&
+    (typeof officialId !== "string" ||
+      !officialId ||
+      officialId.length > 160 ||
+      row["role"] !== "viewer" ||
+      !String(row["action"]).startsWith("officials:"))
+  )
+    return null;
   const supplierId = row["supplierId"];
   if (supplierId !== undefined && (typeof supplierId !== "string" || supplierId.length > 160))
     return null;
@@ -650,6 +674,7 @@ function parseCommand(value: unknown): DemoCommand | null {
     workspaceId: row["workspaceId"] as string,
     role: row["role"] as DemoRole,
     ...(typeof supplierId === "string" ? { supplierId } : {}),
+    ...(typeof officialId === "string" ? { officialId } : {}),
     action: row["action"] as string,
     target: row["target"] as string,
     value: row["value"] as string,
