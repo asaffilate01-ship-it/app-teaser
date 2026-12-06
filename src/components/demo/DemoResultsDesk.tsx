@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { downloadCsv, toCsv } from "@/lib/stats-export";
 import { matchResult } from "@/lib/cricket";
 import { can, type PlatformRole } from "@/lib/platform";
 import { demoLeagueTable, type DemoWorkspace } from "@/lib/demo-training";
@@ -13,6 +15,7 @@ export function DemoResultsDesk({
   role: PlatformRole;
   dispatch: Dispatch;
 }) {
+  const [filter, setFilter] = useState<"all" | "pending" | "reviewed">("all");
   const table = demoLeagueTable(workspace);
   const completed = workspace.fixtures.flatMap((fixture) => {
     const match = workspace.matches[fixture.id];
@@ -21,6 +24,12 @@ export function DemoResultsDesk({
   });
   const name = (id: string) => workspace.teams.find((team) => team.id === id)?.name ?? "Team";
   const manager = can(role, "fixtures.manage");
+
+  const pending = completed.filter(({ fixture }) => !workspace.reviewedResults.includes(fixture.id));
+  const visible = completed.filter(({ fixture }) => {
+    const reviewed = workspace.reviewedResults.includes(fixture.id);
+    return filter === "all" || reviewed === (filter === "reviewed");
+  });
 
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-4">
@@ -33,8 +42,25 @@ export function DemoResultsDesk({
           0. Rankings use points and wins, not net run rate.
         </p>
       </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results">
+        {(["all", "pending", "reviewed"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={filter === option}
+            className={filter === option ? "action-primary min-h-11" : "action-secondary min-h-11"}
+            onClick={() => setFilter(option)}
+          >
+            {option === "all"
+              ? "All (" + completed.length + ")"
+              : option === "pending"
+                ? "Awaiting review (" + pending.length + ")"
+                : "Reviewed (" + (completed.length - pending.length) + ")"}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-2 xl:grid-cols-2">
-        {completed.map(({ fixture, result }) => {
+        {visible.map(({ fixture, result }) => {
           const reviewed = workspace.reviewedResults.includes(fixture.id);
           return (
             <div key={fixture.id} className="space-y-2 rounded-lg border border-border p-3">
@@ -61,9 +87,40 @@ export function DemoResultsDesk({
       {!completed.length && (
         <p className="office-meta">No completed matches yet. Finish both innings in Matches.</p>
       )}
-      <p className="office-meta" role="status">
-        {table.counted} reviewed results counted
-      </p>
+      {completed.length > 0 && visible.length === 0 && (
+        <p className="office-meta" role="status">
+          No results match this filter.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="office-meta" role="status">
+          {table.counted} reviewed results counted
+        </p>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          onClick={() =>
+            downloadCsv(
+              "criclume-practice-standings.csv",
+              toCsv([
+                ["Practice rank", "Team", "Played", "Won", "Tied", "Lost", "No result", "Points"],
+                ...table.rows.map((row, index) => [
+                  index + 1,
+                  name(row.teamId),
+                  row.played,
+                  row.won,
+                  row.tied,
+                  row.lost,
+                  row.noResult,
+                  row.points,
+                ]),
+              ]),
+            )
+          }
+        >
+          Export practice standings
+        </button>
+      </div>
       <div className="grid gap-2">
         {table.rows.map((row, index) => (
           <div
