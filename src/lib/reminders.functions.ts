@@ -26,7 +26,7 @@ const sendNowInput = z.object({
 /** A manager's "Send now". The database checks the role for each kind and limits repeats to one an hour. */
 export const sendRemindersNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => sendNowInput.parse(data))
+  .validator((data: unknown) => sendNowInput.parse(data))
   .handler(async ({ data, context }) => {
     const { data: queued, error } = await context.supabase.rpc("send_reminders_now", {
       p_organisation_id: data.organisationId,
