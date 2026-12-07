@@ -138,6 +138,21 @@ export function demoAssessments(
       ),
     );
   }
+  if (allowed("competition.manage"))
+    add(
+      "competition-points",
+      "Record and reverse a points deduction",
+      "matches",
+      "Apply a fictional non-match penalty to a team, inspect the standings, then reverse it with a reason.",
+      workspace.pointAdjustments.some(
+        (row) =>
+          row.points < 0 &&
+          row.role === role &&
+          workspace.pointAdjustments.some(
+            (entry) => entry.reverses === row.id && entry.role === role,
+          ),
+      ),
+    );
   if (allowed("bookings.request")) {
     add(
       "ground-request",
