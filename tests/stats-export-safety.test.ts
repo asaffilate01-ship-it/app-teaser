@@ -14,10 +14,16 @@ test("CSV neutralises formula-like text and preserves numeric scores", () => {
 });
 
 test("CSV quotes newlines, tabs, delimiters and embedded double quotes", () => {
-  assert.equal(csvCell("\n=1"), "\"'\n=1\"");
-  assert.equal(csvCell("\t=1"), "\"'\t=1\"");
-  assert.equal(csvCell("\r=1"), "\"'\r=1\"");
+  assert.equal(csvCell("\n=1"), '"\'\n=1"');
+  assert.equal(csvCell("\t=1"), '"\'\t=1"');
+  assert.equal(csvCell("\r=1"), '"\'\r=1"');
   assert.equal(csvCell("North;South"), '"North;South"');
   assert.equal(csvCell('North,"South"'), '"North,""South"""');
-  assert.equal(toCsv([["Team", "Points"], ["=1", 2]]), "Team,Points\r\n'=1,2");
+  assert.equal(
+    toCsv([
+      ["Team", "Points"],
+      ["=1", 2],
+    ]),
+    "Team,Points\r\n'=1,2",
+  );
 });
