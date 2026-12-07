@@ -105,8 +105,8 @@ export function DemoCompetitionRulesDesk({
             ))}
           </div>
           <p className="office-meta">
-            Whole numbers from 0 to 20; a win must award more than other outcomes, and a loss
-            cannot award more than a tie or no result.
+            Whole numbers from 0 to 20; a win must award more than other outcomes, and a loss cannot
+            award more than a tie or no result.
           </p>
           <label className="block">
             <span className="office-label">Fictional policy change reason</span>
@@ -126,8 +126,8 @@ export function DemoCompetitionRulesDesk({
       )}
       {locked && (
         <p className="office-meta" role="status">
-          Further changes are locked for this practice scenario. Use a new organisation to
-          rehearse another policy.
+          Further changes are locked for this practice scenario. Use a new organisation to rehearse
+          another policy.
         </p>
       )}
       {(manager || can(role, "audit.review")) && (
