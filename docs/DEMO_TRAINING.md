@@ -308,3 +308,15 @@ https://play-cricket.ecb.co.uk/hc/en-us/articles/360002349398-Non-match-Penalty-
 No real league records, external data or model calls are changed. The current exercise
 does not model an independent appeals authority or configure the live rules. The practice
 ledger is capped at 100 entries, and the existing session reset clears it.
+
+## Practice net run rate
+
+The reviewed results desk and standings CSV now include informational NRR for the fixed
+two-over, six-ball practice format. The existing points-and-wins ranking is unchanged.
+An innings uses its allotted overs except for a successful chase, which uses legal balls
+actually faced. A match with a zero legal-ball winning chase, no result, rain intervention,
+super over or unsupported format does not contribute to NRR. A team without eligible
+denominators has a blank CSV value and an unavailable indicator on screen. This is
+not a licensed rain calculation or a production competition rule migration.
+
+Reference: https://play-cricket.ecb.co.uk/hc/en-us/articles/115004270165-How-Is-Net-Run-Rate-Calculated-in-Play-Cricket
