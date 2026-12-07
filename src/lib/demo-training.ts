@@ -594,6 +594,13 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       const adjustmentId = "practice-points-" + id;
       let adjustment: DemoPointAdjustment;
       if (command.action === "competition:deduct") {
+        // Reserve a reversal slot for every outstanding deduction.
+        const outstanding = workspace.pointAdjustments.filter(
+          (row) =>
+            row.points < 0 &&
+            !workspace.pointAdjustments.some((entry) => entry.reverses === row.id),
+        ).length;
+        if (workspace.pointAdjustments.length + outstanding + 2 > 100) return state;
         if (!workspace.teams.some((team) => team.id === command.target)) return state;
         if (!/^(?:[1-9]|1[0-9]|20)$/.test(command.value)) return state;
         adjustment = {
