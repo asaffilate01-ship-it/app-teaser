@@ -4,7 +4,7 @@ import type { PublicTicketListing } from "./tickets-cloud";
 
 /** Public read of tickets on sale on a published club website. No buyer details come back. */
 export const getClubTickets = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }).parse(data),
   )
   .handler(async ({ data }): Promise<PublicTicketListing[]> => {
