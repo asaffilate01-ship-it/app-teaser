@@ -14,7 +14,7 @@ const expectedUserId = z.string().uuid();
 
 /** Ads for a public screen (ground big screen, public scoreboard) or a signed-out phone. */
 export const getPromos = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => z.object({ surface, slug: slug.optional() }).parse(data))
+  .validator((data: unknown) => z.object({ surface, slug: slug.optional() }).parse(data))
   .handler(async ({ data }): Promise<PromoSet> => {
     try {
       const { promosFor, organisationForBoard } = await import("./promo.server");
@@ -29,7 +29,7 @@ export const getPromos = createServerFn({ method: "POST" })
 
 /** Count plays on a public screen; plays credit the club that owns the published scoreboard. */
 export const reportPromoPlays = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z.object({ surface, slug: slug.optional(), creativeIds: ids }).parse(data),
   )
   .handler(async ({ data }) => {
@@ -47,7 +47,7 @@ export const reportPromoPlays = createServerFn({ method: "POST" })
 /** Ads inside the signed-in app. */
 export const getMemberPromos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z
       .object({ organisationId: z.string().uuid().nullable().optional(), expectedUserId })
       .parse(data ?? {}),
@@ -74,7 +74,7 @@ export const getMemberPromos = createServerFn({ method: "POST" })
 /** Count plays inside the app; they only credit a club the signed-in person really belongs to. */
 export const reportMemberPromoPlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z
       .object({ organisationId: z.string().uuid().nullable(), creativeIds: ids, expectedUserId })
       .parse(data),
@@ -103,9 +103,7 @@ export const reportMemberPromoPlays = createServerFn({ method: "POST" })
  */
 export const reportViewerBoardPlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z.object({ slug, creativeIds: ids, expectedUserId }).parse(data),
-  )
+  .validator((data: unknown) => z.object({ slug, creativeIds: ids, expectedUserId }).parse(data))
   .handler(async ({ data, context }) => {
     if (!promoViewerIdentityMatches(data.expectedUserId, context.userId)) return { counted: 0 };
     try {

@@ -20,7 +20,7 @@ export type OverSummaryResult = { summary: string } | { error: string; status: n
  */
 export const summariseOver = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => input.parse(data))
+  .validator((data: unknown) => input.parse(data))
   .handler(async ({ data }): Promise<OverSummaryResult> => {
     if (process.env["CRICLUME_AI_OVER_SUMMARIES_ENABLED"] !== "true") {
       return { error: "AI commentary is not enabled. Use manual commentary instead.", status: 403 };

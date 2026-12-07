@@ -22,7 +22,7 @@ const input = z.object({
  */
 export const sendMatchAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => input.parse(data))
+  .validator((data: unknown) => input.parse(data))
   .handler(async ({ data, context }) => {
     const { data: allowed, error } = await context.supabase.rpc("can_score_match", {
       p_match_id: data.matchId,
