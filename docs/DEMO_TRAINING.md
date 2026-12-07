@@ -276,3 +276,19 @@ appointment tools. [Playwright](https://github.com/microsoft/playwright) is a ca
 for browser-level role handovers and viewport acceptance testing, not installed here.
 The new role-prioritised mobile shortcuts retain the existing grouped desktop rail and
 Stadium Edition theme; physical-device acceptance and live providers remain unverified.
+
+## Competition review and correction handover
+
+In Matches, complete and approve a practice result as an organiser. Filter the result queue
+and export standings. Reopen the result with a fictional reason, switch to the scorer to
+check or correct it, then reapprove it. Organisers and audit-authorised roles can inspect
+the last 12 review decisions with their role, fixture and journal sequence. Reopening removes
+the result from standings immediately; only reapproval restores it. Training evidence
+requires an actual reasoned reopening and a subsequent approval by the same organiser role.
+Older local journals with unreasoned reopen actions remain replayable. This is not a
+production audit or independent home/away club confirmation.
+
+[Play-Cricket result locking and unlock requests](https://play-cricket.ecb.co.uk/hc/en-us/articles/115003501629-Add-Results-And-Scorecards)
+informed the reasoned correction workflow. Independent club confirmations, production
+audit persistence and versioned competition rules remain future work. A future read-only
+MCP resource should expose only scoped, validated aggregates, not raw free-text reasons.

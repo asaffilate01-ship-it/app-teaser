@@ -654,6 +654,7 @@ function DemoWorkspaceView({
                 role={role}
                 dispatch={dispatch}
                 createFixtures={createPracticeFixtures}
+                journal={state.journal}
               />
             )}
             {tab === "matchday" && demoMatchdayEnabled(role) && (
@@ -1048,11 +1049,13 @@ function MatchesDesk({
   role,
   dispatch,
   createFixtures,
+  journal,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
   createFixtures: (input: FixtureBatchInput) => Promise<number>;
+  journal: readonly DemoCommand[];
 }) {
   const [fixtureId, setFixtureId] = useState(workspace.fixtures[0]!.id);
   const [home, setHome] = useState(workspace.teams[0]!.id);
@@ -1294,7 +1297,13 @@ function MatchesDesk({
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
       )}
-      <DemoResultsDesk workspace={workspace} role={role} dispatch={dispatch} />
+      <DemoResultsDesk
+        key={workspace.id + role}
+        workspace={workspace}
+        role={role}
+        dispatch={dispatch}
+        journal={journal}
+      />
     </>
   );
 }

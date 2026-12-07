@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { downloadCsv, toCsv } from "@/lib/stats-export";
 import { matchResult } from "@/lib/cricket";
-import { can, type PlatformRole } from "@/lib/platform";
-import { demoLeagueTable, type DemoWorkspace } from "@/lib/demo-training";
+import { can, roleLabels, type PlatformRole } from "@/lib/platform";
+import {
+  demoLeagueTable,
+  demoResultReviewHistory,
+  type DemoCommand,
+  type DemoWorkspace,
+} from "@/lib/demo-training";
 
 type Dispatch = (action: string, target?: string, value?: string, other?: string) => boolean;
 
@@ -10,10 +15,12 @@ export function DemoResultsDesk({
   workspace,
   role,
   dispatch,
+  journal,
 }: {
   workspace: DemoWorkspace;
   role: PlatformRole;
   dispatch: Dispatch;
+  journal: readonly DemoCommand[];
 }) {
   const [filter, setFilter] = useState<"all" | "pending" | "reviewed">("all");
   const table = demoLeagueTable(workspace);
@@ -24,6 +31,8 @@ export function DemoResultsDesk({
   });
   const name = (id: string) => workspace.teams.find((team) => team.id === id)?.name ?? "Team";
   const manager = can(role, "fixtures.manage");
+  const history =
+    manager || can(role, "audit.review") ? demoResultReviewHistory(workspace, journal) : [];
 
   const pending = completed.filter(
     ({ fixture }) => !workspace.reviewedResults.includes(fixture.id),
@@ -73,15 +82,20 @@ export function DemoResultsDesk({
               <p className="office-meta">
                 {reviewed ? "Reviewed; counted in table" : "Awaiting organiser review"}
               </p>
-              {manager && (
-                <button
-                  type="button"
-                  className="action-secondary min-h-11"
-                  onClick={() => dispatch(reviewed ? "result:reopen" : "result:review", fixture.id)}
-                >
-                  {reviewed ? "Reopen result for correction" : "Approve practice result"}
-                </button>
-              )}
+              {manager &&
+                (reviewed ? (
+                  <ReopenResultForm
+                    onReopen={(reason) => dispatch("result:reopen-reason", fixture.id, reason)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="action-secondary min-h-11"
+                    onClick={() => dispatch("result:review", fixture.id)}
+                  >
+                    Approve practice result
+                  </button>
+                ))}
             </div>
           );
         })}
@@ -93,6 +107,41 @@ export function DemoResultsDesk({
         <p className="office-meta" role="status">
           No results match this filter.
         </p>
+      )}
+      {(manager || can(role, "audit.review")) && (
+        <details className="space-y-3 rounded-lg border border-border p-3">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+            Result review history ({history.length})
+          </summary>
+          <p className="office-meta">
+            Last 12 practice decisions in journal order. Reopened results leave the standings until
+            approved again.
+          </p>
+          {history.length === 0 && <p className="office-meta">No review decisions recorded.</p>}
+          <ol className="space-y-2">
+            {history
+              .slice(-12)
+              .reverse()
+              .map((entry) => {
+                const fixture = workspace.fixtures.find((item) => item.id === entry.fixtureId);
+                return (
+                  <li key={entry.sequence} className="rounded-lg border border-border p-3">
+                    <p className="break-words font-semibold">
+                      {fixture ? name(fixture.home) + " v " + name(fixture.away) : "Practice match"}
+                    </p>
+                    <p className="office-meta">
+                      #{entry.sequence} · {roleLabels[entry.role]} · {entry.action}
+                    </p>
+                    {entry.action === "reopened" && (
+                      <p className="break-words text-sm">
+                        {entry.reason ?? "No reason recorded (legacy action)."}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+          </ol>
+        </details>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="office-meta" role="status">
@@ -142,5 +191,35 @@ export function DemoResultsDesk({
         ))}
       </div>
     </section>
+  );
+}
+
+function ReopenResultForm({ onReopen }: { onReopen: (reason: string) => boolean }) {
+  const [reason, setReason] = useState("");
+  const valid = reason.trim().length >= 3;
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && onReopen(reason.trim())) setReason("");
+      }}
+    >
+      <label className="block">
+        <span className="office-label">Fictional correction reason</span>
+        <input
+          className="scorer-input"
+          required
+          minLength={3}
+          maxLength={160}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="Example: check the final delivery"
+        />
+      </label>
+      <button type="submit" className="action-secondary min-h-11" disabled={!valid}>
+        Reopen result for correction
+      </button>
+    </form>
   );
 }
