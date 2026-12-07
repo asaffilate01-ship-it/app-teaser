@@ -17,6 +17,7 @@ import { can, roleLabels, type PlatformRole } from "@/lib/platform";
 import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
 import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
 import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
+import { DemoScoringBrief, DemoScoringControls } from "@/components/demo/DemoScoringBrief";
 import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
 import { DemoStoreDesk } from "@/components/demo/DemoStoreDesk";
@@ -1252,47 +1253,15 @@ function MatchesDesk({
                 </span>
               ))}
             </div>
+            <DemoScoringBrief match={match} />
             {scorer && (
-              <>
-                {match.status === "live" && (
-                  <div className="grid grid-cols-3 gap-2">
-                    {["0", "1", "2", "3", "4", "6", "wide", "no-ball", "wicket"].map((ball) => (
-                      <button
-                        key={ball}
-                        type="button"
-                        className={button}
-                        onClick={() => dispatch("ball", fixture.id, ball)}
-                      >
-                        {ball}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={!innings.deliveries.length}
-                    onClick={() => dispatch("undo", fixture.id)}
-                  >
-                    Undo delivery
-                  </button>
-                  {match.status === "innings-break" && (
-                    <button
-                      type="button"
-                      className="action-primary min-h-11"
-                      onClick={() => dispatch("next", fixture.id)}
-                    >
-                      Continue innings / result
-                    </button>
-                  )}
-                </div>
-              </>
+              <DemoScoringControls
+                match={match}
+                onBall={(value) => dispatch("ball", fixture.id, value)}
+                onUndo={() => dispatch("undo", fixture.id)}
+                onContinue={() => dispatch("next", fixture.id)}
+              />
             )}
-            <p className="office-meta">
-              Rules-based briefing: {summary.runs} runs from {summary.legalBalls} legal balls;{" "}
-              {summary.runRate.toFixed(2)} runs per over. This is calculated, not an AI call.
-            </p>
           </section>
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
