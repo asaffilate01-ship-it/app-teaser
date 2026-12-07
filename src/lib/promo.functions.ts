@@ -103,9 +103,7 @@ export const reportMemberPromoPlays = createServerFn({ method: "POST" })
  */
 export const reportViewerBoardPlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) =>
-    z.object({ slug, creativeIds: ids, expectedUserId }).parse(data),
-  )
+  .validator((data: unknown) => z.object({ slug, creativeIds: ids, expectedUserId }).parse(data))
   .handler(async ({ data, context }) => {
     if (!promoViewerIdentityMatches(data.expectedUserId, context.userId)) return { counted: 0 };
     try {
