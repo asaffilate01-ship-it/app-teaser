@@ -16,6 +16,7 @@ import {
   type CompetitionRules,
   type Permission,
   type PlatformRole,
+  type PointAdjustment,
 } from "./platform.ts";
 import {
   applyDemoCommerce,
@@ -223,6 +224,12 @@ export const demoSteps: readonly TrainingStep[] = [
   },
 ];
 
+export type DemoPointAdjustment = PointAdjustment & {
+  id: string;
+  role: PlatformRole;
+  reverses?: string;
+};
+
 export type DemoWorkspace = {
   id: string;
   name: string;
@@ -242,6 +249,7 @@ export type DemoWorkspace = {
   officials: DemoOfficials;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
+  pointAdjustments: DemoPointAdjustment[];
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
   responses: Record<"player" | "viewer", DemoSelectionResponse>;
@@ -308,6 +316,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     officials: seedDemoOfficials(id),
     matches: {},
     reviewedResults: [],
+    pointAdjustments: [],
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
     responses: { player: "pending", viewer: "pending" },
@@ -576,6 +585,47 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
+    case "competition:deduct":
+    case "competition:reverse": {
+      if (!can(role, "competition.manage") || workspace.pointAdjustments.length >= 100)
+        return state;
+      const reason = command.other.trim();
+      if (reason.length < 3 || reason.length > 160) return state;
+      const adjustmentId = "practice-points-" + id;
+      let adjustment: DemoPointAdjustment;
+      if (command.action === "competition:deduct") {
+        if (!workspace.teams.some((team) => team.id === command.target)) return state;
+        if (!/^(?:[1-9]|1[0-9]|20)$/.test(command.value)) return state;
+        adjustment = {
+          id: adjustmentId,
+          teamId: command.target,
+          points: -Number(command.value),
+          reason,
+          role,
+        };
+      } else {
+        const original = workspace.pointAdjustments.find((row) => row.id === command.target);
+        if (
+          !original ||
+          original.reverses ||
+          original.points >= 0 ||
+          workspace.pointAdjustments.some((row) => row.reverses === original.id)
+        )
+          return state;
+        adjustment = {
+          id: adjustmentId,
+          teamId: original.teamId,
+          points: -original.points,
+          reason,
+          role,
+          reverses: original.id,
+        };
+      }
+      return commit({
+        ...workspace,
+        pointAdjustments: [...workspace.pointAdjustments, adjustment],
+      });
+    }
     case "result:review":
     case "result:reopen":
     case "result:reopen-reason": {
@@ -788,6 +838,7 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
       workspace.teams.map((team) => team.id),
       fixtures,
       rules,
+      workspace.pointAdjustments,
     ),
   };
 }
