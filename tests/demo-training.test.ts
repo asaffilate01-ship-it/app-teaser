@@ -231,3 +231,53 @@ test("reasoned result corrections are scoped, replayable and assessed after reap
   state = command(state, reopen);
   assert.equal(assessment(), false);
 });
+
+test("non-match points deductions and reversals are scoped, bounded and replayable", () => {
+  let state = createDemoState();
+  const deduction = {
+    role: "league_admin" as const,
+    action: "competition:deduct",
+    target: "team-1",
+    value: "2",
+    other: "Fictional late registration",
+  };
+  assert.equal(command(state, { ...deduction, role: "club_admin" }), state);
+  assert.equal(command(state, { ...deduction, target: "unknown" }), state);
+  for (const value of ["0", "-2", "1.5", "21", "NaN", " 2"]) {
+    assert.equal(command(state, { ...deduction, value }), state);
+  }
+  assert.equal(command(state, { ...deduction, other: " " }), state);
+  state = command(state, deduction);
+  const original = state.workspaces[0]!.pointAdjustments[0]!;
+  const points = () =>
+    demoLeagueTable(state.workspaces[0]!).rows.find((row) => row.teamId === "team-1");
+  assert.equal(points()?.points, -2);
+  assert.equal(points()?.pointsAdjustment, -2);
+  assert.equal(points()?.played, 0);
+  assert.equal(state.workspaces[1]!.pointAdjustments.length, 0);
+  const reverse = {
+    role: "league_admin" as const,
+    action: "competition:reverse",
+    target: original.id,
+    other: "Fictional appeal accepted",
+  };
+  assert.equal(command(state, { ...reverse, workspaceId: "demo-2" }), state);
+  assert.equal(command(state, { ...reverse, role: "viewer" }), state);
+  const assessment = () =>
+    demoAssessments(state.workspaces[0]!, "league_admin", state.journal, "2026-12-07").find(
+      (row) => row.id === "competition-points",
+    )?.complete;
+  assert.equal(assessment(), false);
+  state = command(state, reverse);
+  assert.equal(points()?.points, 0);
+  assert.equal(points()?.pointsAdjustment, 0);
+  assert.equal(assessment(), true);
+  assert.equal(command(state, reverse), state);
+  assert.equal(
+    command(state, { ...reverse, target: state.workspaces[0]!.pointAdjustments[1]!.id }),
+    state,
+  );
+  const restored = restoreDemo(JSON.stringify(state.journal));
+  assert.deepEqual(restored?.workspaces[0]?.pointAdjustments, state.workspaces[0]?.pointAdjustments);
+  assert.deepEqual(demoLeagueTable(restored!.workspaces[0]!), demoLeagueTable(state.workspaces[0]!));
+});
