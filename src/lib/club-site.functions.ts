@@ -4,7 +4,7 @@ import { siteFilePaths, type PublicClubSite } from "./club-site";
 
 /** Public read of a club or league website. Only published sites come back in full; files get one-hour links. */
 export const getClubSite = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) =>
+  .validator((data: unknown) =>
     z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }).parse(data),
   )
   .handler(async ({ data }): Promise<PublicClubSite | null> => {
