@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DemoPointsDesk } from "@/components/demo/DemoPointsDesk";
 import { downloadCsv, toCsv } from "@/lib/stats-export";
 import { matchResult } from "@/lib/cricket";
 import { can, roleLabels, type PlatformRole } from "@/lib/platform";
@@ -50,7 +51,8 @@ export function DemoResultsDesk({
         <p className="office-meta">
           Complete a scoring exercise, then switch to an authorised organiser to review its result.
           Only reviewed results count. Practice rules: win 2 points, tie or no result 1 point; loss
-          0. Rankings use points and wins, not net run rate.
+          0. Rankings use points and wins, not net run rate. Recorded points adjustments are
+          included in the standings.
         </p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results">
@@ -184,7 +186,17 @@ export function DemoResultsDesk({
             downloadCsv(
               "criclume-practice-standings.csv",
               toCsv([
-                ["Practice rank", "Team", "Played", "Won", "Tied", "Lost", "No result", "Points"],
+                [
+                  "Practice rank",
+                  "Team",
+                  "Played",
+                  "Won",
+                  "Tied",
+                  "Lost",
+                  "No result",
+                  "Adjustment",
+                  "Points",
+                ],
                 ...table.rows.map((row, index) => [
                   index + 1,
                   name(row.teamId),
@@ -193,6 +205,7 @@ export function DemoResultsDesk({
                   row.tied,
                   row.lost,
                   row.noResult,
+                  row.pointsAdjustment ?? 0,
                   row.points,
                 ]),
               ]),
@@ -215,11 +228,17 @@ export function DemoResultsDesk({
                 {row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost{" "}
                 {row.noResult} NR
               </p>
+              {!!row.pointsAdjustment && (
+                <p className="office-meta">Points adjustment: {row.pointsAdjustment}</p>
+              )}
             </div>
             <span className="text-right font-bold tabular-nums">{row.points} pts</span>
           </div>
         ))}
       </div>
+      {(can(role, "competition.manage") || can(role, "audit.review")) && (
+        <DemoPointsDesk workspace={workspace} role={role} dispatch={dispatch} />
+      )}
     </section>
   );
 }
