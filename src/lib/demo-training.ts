@@ -397,9 +397,7 @@ function scoreBall(match: CricketMatch, value: string) {
     outcome: ball.dismissal ? "wicket" : ball.runs > 0 ? "hit" : "hit-no-run",
     batterRuns: ball.runs,
     extras: ball.extras ?? {},
-    ...(ball.dismissal
-      ? { dismissal: { type: ball.dismissal, batterId: innings.strikerId } }
-      : {}),
+    ...(ball.dismissal ? { dismissal: { type: ball.dismissal, batterId: innings.strikerId } } : {}),
   });
 }
 
