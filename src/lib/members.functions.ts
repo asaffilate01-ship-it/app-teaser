@@ -23,7 +23,7 @@ async function sha256Hex(value: string): Promise<string> {
  */
 export const inviteClubMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => input.parse(data))
+  .validator((data: unknown) => input.parse(data))
   .handler(async ({ data, context }) => {
     const { data: me } = await context.supabase
       .from("organisation_members")
