@@ -9,6 +9,7 @@ import {
   undoLastDelivery,
   type CricketMatch,
 } from "./cricket.ts";
+import { canRecordPracticeBall, practiceBall } from "./demo-scoring.ts";
 import {
   calculateCompetitionTable,
   can,
@@ -388,25 +389,24 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
   });
 }
 
-const ballValues = ["0", "1", "2", "3", "4", "6", "wide", "no-ball", "wicket"];
 function scoreBall(match: CricketMatch, value: string) {
-  if (!ballValues.includes(value) || match.status !== "live") return match;
+  const ball = practiceBall(value);
+  if (!ball || !canRecordPracticeBall(match, value)) return match;
   const innings = currentInnings(match);
   const summary = summarizeInnings(innings, match.settings.ballsPerOver);
   const bowlers = findTeam(match, innings.bowlingTeamId).players;
   const bowler = bowlers[Math.floor(summary.legalBalls / 6) % bowlers.length];
   if (!bowler) return match;
-  const runs = Number(value);
   return recordDelivery(match, {
     strikerId: innings.strikerId,
     nonStrikerId: innings.nonStrikerId,
     bowlerId: bowler.id,
     end: Math.floor(summary.legalBalls / 6) % 2 === 0 ? "Pavilion" : "Far",
     deliveryStyle: "Medium",
-    outcome: value === "wicket" ? "wicket" : runs > 0 ? "hit" : "hit-no-run",
-    batterRuns: Number.isFinite(runs) ? runs : 0,
-    extras: value === "wide" ? { wide: 1 } : value === "no-ball" ? { noBall: 1 } : {},
-    ...(value === "wicket" ? { dismissal: { type: "bowled", batterId: innings.strikerId } } : {}),
+    outcome: ball.dismissal ? "wicket" : ball.runs > 0 ? "hit" : "hit-no-run",
+    batterRuns: ball.runs,
+    extras: ball.extras ?? {},
+    ...(ball.dismissal ? { dismissal: { type: ball.dismissal, batterId: innings.strikerId } } : {}),
   });
 }
 

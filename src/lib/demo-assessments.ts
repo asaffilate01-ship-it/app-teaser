@@ -328,6 +328,25 @@ export function demoAssessments(
           (did("ball", fixture.id, "wide") || did("ball", fixture.id, "no-ball")),
       ),
     );
+  if (allowed("match.score"))
+    add(
+      "score-extras",
+      "Record byes and leg byes",
+      "matches",
+      "Record a bye and a leg bye, then check the extras in your practice scorecard.",
+      workspace.fixtures.some(
+        (fixture) =>
+          (did("ball", fixture.id, "bye-1") || did("ball", fixture.id, "bye-4")) &&
+          (did("ball", fixture.id, "leg-bye-1") || did("ball", fixture.id, "leg-bye-4")) &&
+          Boolean(
+            workspace.matches[fixture.id]?.innings.some(
+              (innings) =>
+                innings.deliveries.some((delivery) => delivery.extras.bye > 0) &&
+                innings.deliveries.some((delivery) => delivery.extras.legBye > 0),
+            ),
+          ),
+      ),
+    );
   if (allowed("events.manage"))
     add(
       "publish",
