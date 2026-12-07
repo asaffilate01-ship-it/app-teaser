@@ -117,6 +117,36 @@ export function DemoResultsDesk({
             Last 12 practice decisions in journal order. Reopened results leave the standings until
             approved again.
           </p>
+          {history.length > 0 && (
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() =>
+                downloadCsv(
+                  "criclume-practice-result-review.csv",
+                  toCsv([
+                    ["Sequence", "Fixture", "Role", "Decision", "Fictional reason"],
+                    ...history.map((entry) => {
+                      const fixture = workspace.fixtures.find(
+                        (item) => item.id === entry.fixtureId,
+                      );
+                      return [
+                        entry.sequence,
+                        fixture
+                          ? name(fixture.home) + " v " + name(fixture.away)
+                          : "Practice match",
+                        roleLabels[entry.role],
+                        entry.action,
+                        entry.reason ?? "",
+                      ];
+                    }),
+                  ]),
+                )
+              }
+            >
+              Export all practice review decisions
+            </button>
+          )}
           {history.length === 0 && <p className="office-meta">No review decisions recorded.</p>}
           <ol className="space-y-2">
             {history

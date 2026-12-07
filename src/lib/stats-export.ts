@@ -8,11 +8,16 @@ import {
   type CricketMatch,
 } from "./cricket.ts";
 
-/** One CSV cell: quoted when needed; a leading = + - @ is neutralised so spreadsheets never run it as a formula. */
+/**
+ * Quote separators and reduce spreadsheet formula-injection risk in text cells.
+ * CSV is not a safe container for executable spreadsheet formulas; re-saving a
+ * CSV in a spreadsheet may remove text protection.
+ */
 export function csvCell(value: unknown): string {
   let text = value == null ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const formulaLike = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(text);
+  if (formulaLike && !/^-?\d+(\.\d+)?$/.test(text)) text = `'${text}`;
+  return /[",;\t\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export const toCsv = (rows: readonly (readonly unknown[])[]) =>
