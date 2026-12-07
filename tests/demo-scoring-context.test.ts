@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { demoAssessments } from "../src/lib/demo-assessments.ts";
 import { currentInnings, nextBallIsFreeHit, summarizeInnings } from "../src/lib/cricket.ts";
 import {
   canRecordPracticeBall,
@@ -108,4 +109,19 @@ test("chase briefing follows legal balls, extras, innings handover and the real 
   state = score(state, "next");
   assert.match(practiceScoringContext(match(state)).result ?? "", /won by/);
   assert.equal(practiceScoringContext(match(state)).nextAction, null);
+});
+
+test("extras training evidence requires recorded byes and leg byes and follows undo", () => {
+  let state = score(createDemoState(), "start");
+  const complete = () =>
+    demoAssessments(state.workspaces[0]!, "scorer", state.journal, "2026-12-07").find(
+      (row) => row.id === "score-extras",
+    )?.complete;
+  assert.equal(complete(), false);
+  state = score(state, "ball", "bye-1");
+  assert.equal(complete(), false);
+  state = score(state, "ball", "leg-bye-1");
+  assert.equal(complete(), true);
+  state = score(state, "undo");
+  assert.equal(complete(), false);
 });
