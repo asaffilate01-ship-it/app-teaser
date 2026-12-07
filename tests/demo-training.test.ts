@@ -281,3 +281,54 @@ test("non-match points deductions and reversals are scoped, bounded and replayab
   assert.deepEqual(restored?.workspaces[0]?.pointAdjustments, state.workspaces[0]?.pointAdjustments);
   assert.deepEqual(demoLeagueTable(restored!.workspaces[0]!), demoLeagueTable(state.workspaces[0]!));
 });
+
+test("practice NRR uses entitled balls for early all-out and actual balls for a winning chase", () => {
+  let state = createDemoState();
+  const score = (action: string, value = "") => {
+    state = command(state, { role: "scorer", action, target: "fixture-1", value });
+  };
+  score("start");
+  score("ball", "4");
+  for (let i = 0; i < 5; i++) score("ball", "wicket");
+  assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "innings-break");
+  score("next");
+  score("ball", "wide");
+  score("ball", "4");
+  score("next");
+  assert.equal(state.workspaces[0]?.matches["fixture-1"]?.status, "completed");
+  assert.equal(demoLeagueTable(state.workspaces[0]!).nrrCounted, 0);
+  state = command(state, { role: "league_admin", action: "result:review", target: "fixture-1" });
+  const table = demoLeagueTable(state.workspaces[0]!);
+  const home = table.rows.find((row) => row.teamId === "team-1");
+  const away = table.rows.find((row) => row.teamId === "team-2");
+  assert.equal(table.nrrCounted, 1);
+  assert.equal(home?.runsFor, 4);
+  assert.equal(home?.ballsFaced, 12);
+  assert.equal(away?.runsFor, 5);
+  assert.equal(away?.ballsFaced, 1);
+  assert.equal(home?.netRunRate, -28);
+  assert.equal(away?.netRunRate, 28);
+  const replayed = restoreDemo(JSON.stringify(state.journal));
+  assert.deepEqual(demoLeagueTable(replayed!.workspaces[0]!), table);
+  state = command(state, { role: "league_admin", action: "result:reopen", target: "fixture-1" });
+  assert.equal(demoLeagueTable(state.workspaces[0]!).nrrCounted, 0);
+});
+
+test("a successful chase before a legal ball counts for points but not undefined NRR", () => {
+  let state = createDemoState();
+  const score = (action: string, value = "") => {
+    state = command(state, { role: "scorer", action, target: "fixture-1", value });
+  };
+  score("start");
+  for (let i = 0; i < 12; i++) score("ball", "0");
+  score("next");
+  score("ball", "wide");
+  score("next");
+  state = command(state, { role: "league_admin", action: "result:review", target: "fixture-1" });
+  const table = demoLeagueTable(state.workspaces[0]!);
+  assert.equal(table.counted, 1);
+  assert.equal(table.nrrCounted, 0);
+  assert.equal(table.rows[0]?.teamId, "team-2");
+  assert.equal(table.rows[0]?.points, 2);
+  assert.ok(table.rows.every((row) => row.ballsFaced === 0 && row.ballsBowled === 0));
+});
