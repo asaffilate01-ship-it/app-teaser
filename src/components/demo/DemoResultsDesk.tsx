@@ -127,10 +127,14 @@ export function DemoResultsDesk({
                   toCsv([
                     ["Sequence", "Fixture", "Role", "Decision", "Fictional reason"],
                     ...history.map((entry) => {
-                      const fixture = workspace.fixtures.find((item) => item.id === entry.fixtureId);
+                      const fixture = workspace.fixtures.find(
+                        (item) => item.id === entry.fixtureId,
+                      );
                       return [
                         entry.sequence,
-                        fixture ? name(fixture.home) + " v " + name(fixture.away) : "Practice match",
+                        fixture
+                          ? name(fixture.home) + " v " + name(fixture.away)
+                          : "Practice match",
                         roleLabels[entry.role],
                         entry.action,
                         entry.reason ?? "",
