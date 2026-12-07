@@ -278,8 +278,14 @@ test("non-match points deductions and reversals are scoped, bounded and replayab
     state,
   );
   const restored = restoreDemo(JSON.stringify(state.journal));
-  assert.deepEqual(restored?.workspaces[0]?.pointAdjustments, state.workspaces[0]?.pointAdjustments);
-  assert.deepEqual(demoLeagueTable(restored!.workspaces[0]!), demoLeagueTable(state.workspaces[0]!));
+  assert.deepEqual(
+    restored?.workspaces[0]?.pointAdjustments,
+    state.workspaces[0]?.pointAdjustments,
+  );
+  assert.deepEqual(
+    demoLeagueTable(restored!.workspaces[0]!),
+    demoLeagueTable(state.workspaces[0]!),
+  );
 });
 
 test("practice NRR uses entitled balls for early all-out and actual balls for a winning chase", () => {
