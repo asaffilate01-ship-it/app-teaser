@@ -33,18 +33,14 @@ export function currentPracticeRules(history: readonly PracticeRuleVersion[]): C
 }
 
 /** The expected version prevents stale forms from replacing a newer saved policy. */
-export function parsePracticePoints(
-  raw: string,
-  expectedVersion: number,
-): PracticePoints | null {
+export function parsePracticePoints(raw: string, expectedVersion: number): PracticePoints | null {
   let values: unknown;
   try {
     values = JSON.parse(raw);
   } catch {
     return null;
   }
-  if (!Array.isArray(values) || values.length !== 5 || values[0] !== expectedVersion)
-    return null;
+  if (!Array.isArray(values) || values.length !== 5 || values[0] !== expectedVersion) return null;
   const [, win, tie, noResult, loss] = values;
   if (
     ![win, tie, noResult, loss].every(
