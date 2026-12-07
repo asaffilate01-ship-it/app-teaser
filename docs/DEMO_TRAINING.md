@@ -292,3 +292,31 @@ production audit or independent home/away club confirmation.
 informed the reasoned correction workflow. Independent club confirmations, production
 audit persistence and versioned competition rules remain future work. A future read-only
 MCP resource should expose only scoped, validated aggregates, not raw free-text reasons.
+
+## Non-match points deductions
+
+In Matches, the owner or league administrator can record a fictional non-match points
+deduction of 1–20 points and a reason. The shared competition calculator immediately
+updates the practice standings and CSV, even if no match has been played. To practise
+an appeal outcome, reverse a deduction once with a separate reason. The original and
+reversal remain in the local journal; the training exercise requires both decisions
+by the same authorised role. Audit-authorised roles can see the decision history,
+but cannot make adjustments without competition management permission.
+
+Play-Cricket's non-match penalty guidance is a useful precedent:
+https://play-cricket.ecb.co.uk/hc/en-us/articles/360002349398-Non-match-Penalty-Points.
+No real league records, external data or model calls are changed. The current exercise
+does not model an independent appeals authority or configure the live rules. The practice
+ledger is capped at 100 entries, and the existing session reset clears it.
+
+## Practice net run rate
+
+The reviewed results desk and standings CSV now include informational NRR for the fixed
+two-over, six-ball practice format. The existing points-and-wins ranking is unchanged.
+An innings uses its allotted overs except for a successful chase, which uses legal balls
+actually faced. A match with a zero legal-ball winning chase, no result, rain intervention,
+super over or unsupported format does not contribute to NRR. A team without eligible
+denominators has a blank CSV value and an unavailable indicator on screen. This is
+not a licensed rain calculation or a production competition rule migration.
+
+Reference: https://play-cricket.ecb.co.uk/hc/en-us/articles/115004270165-How-Is-Net-Run-Rate-Calculated-in-Play-Cricket

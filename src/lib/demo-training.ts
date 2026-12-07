@@ -16,6 +16,7 @@ import {
   type CompetitionRules,
   type Permission,
   type PlatformRole,
+  type PointAdjustment,
 } from "./platform.ts";
 import {
   applyDemoCommerce,
@@ -223,6 +224,12 @@ export const demoSteps: readonly TrainingStep[] = [
   },
 ];
 
+export type DemoPointAdjustment = PointAdjustment & {
+  id: string;
+  role: PlatformRole;
+  reverses?: string;
+};
+
 export type DemoWorkspace = {
   id: string;
   name: string;
@@ -242,6 +249,7 @@ export type DemoWorkspace = {
   officials: DemoOfficials;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
+  pointAdjustments: DemoPointAdjustment[];
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
   responses: Record<"player" | "viewer", DemoSelectionResponse>;
@@ -308,6 +316,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     officials: seedDemoOfficials(id),
     matches: {},
     reviewedResults: [],
+    pointAdjustments: [],
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
     responses: { player: "pending", viewer: "pending" },
@@ -576,6 +585,54 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
+    case "competition:deduct":
+    case "competition:reverse": {
+      if (!can(role, "competition.manage") || workspace.pointAdjustments.length >= 100)
+        return state;
+      const reason = command.other.trim();
+      if (reason.length < 3 || reason.length > 160) return state;
+      const adjustmentId = "practice-points-" + id;
+      let adjustment: DemoPointAdjustment;
+      if (command.action === "competition:deduct") {
+        // Reserve a reversal slot for every outstanding deduction.
+        const outstanding = workspace.pointAdjustments.filter(
+          (row) =>
+            row.points < 0 &&
+            !workspace.pointAdjustments.some((entry) => entry.reverses === row.id),
+        ).length;
+        if (workspace.pointAdjustments.length + outstanding + 2 > 100) return state;
+        if (!workspace.teams.some((team) => team.id === command.target)) return state;
+        if (!/^(?:[1-9]|1[0-9]|20)$/.test(command.value)) return state;
+        adjustment = {
+          id: adjustmentId,
+          teamId: command.target,
+          points: -Number(command.value),
+          reason,
+          role,
+        };
+      } else {
+        const original = workspace.pointAdjustments.find((row) => row.id === command.target);
+        if (
+          !original ||
+          original.reverses ||
+          original.points >= 0 ||
+          workspace.pointAdjustments.some((row) => row.reverses === original.id)
+        )
+          return state;
+        adjustment = {
+          id: adjustmentId,
+          teamId: original.teamId,
+          points: -original.points,
+          reason,
+          role,
+          reverses: original.id,
+        };
+      }
+      return commit({
+        ...workspace,
+        pointAdjustments: [...workspace.pointAdjustments, adjustment],
+      });
+    }
     case "result:review":
     case "result:reopen":
     case "result:reopen-reason": {
@@ -749,6 +806,52 @@ export function demoResultReviewHistory(
   return history;
 }
 
+/**
+ * Informational NRR for the fixed two-over practice format.
+ * A successful chase uses legal balls faced; otherwise use the entitled balls.
+ * Do not infer rain-adjusted, super-over or zero-denominator NRR.
+ */
+function practiceNrrFacts(match: CricketMatch, winnerTeamId: string | null) {
+  if (
+    match.settings.inningsPerSide !== 1 ||
+    match.settings.oversPerInnings !== 2 ||
+    match.settings.ballsPerOver !== 6 ||
+    match.settings.rules?.pairs ||
+    match.rain ||
+    match.innings.length !== 2
+  )
+    return null;
+  const [first, second] = match.innings;
+  if (
+    !first ||
+    !second ||
+    first.kind === "super-over" ||
+    second.kind === "super-over" ||
+    first.status !== "completed" ||
+    second.status !== "completed" ||
+    first.battingTeamId === second.battingTeamId ||
+    !match.teams.some((team) => team.id === first.battingTeamId) ||
+    !match.teams.some((team) => team.id === second.battingTeamId)
+  )
+    return null;
+  const a = summarizeInnings(first, 6);
+  const b = summarizeInnings(second, 6);
+  if (a.legalBalls < 1 || a.legalBalls > 12 || b.legalBalls > 12) return null;
+  const chaseBalls = winnerTeamId === second.battingTeamId ? b.legalBalls : 12;
+  if (chaseBalls < 1) return null;
+  const firstFacts = { runs: a.runs, balls: 12 };
+  const secondFacts = { runs: b.runs, balls: chaseBalls };
+  const homeFirst = first.battingTeamId === match.teams[0].id;
+  const home = homeFirst ? firstFacts : secondFacts;
+  const away = homeFirst ? secondFacts : firstFacts;
+  return {
+    homeRuns: home.runs,
+    homeLegalBalls: home.balls,
+    awayRuns: away.runs,
+    awayLegalBalls: away.balls,
+  };
+}
+
 export function demoLeagueTable(workspace: DemoWorkspace) {
   const fixtures: CompletedFixture[] = [];
   for (const fixture of workspace.fixtures) {
@@ -764,6 +867,10 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
           ? fixture.away
           : undefined;
     if (!winner && !result.tied && !result.noResult && !result.drawn) continue;
+    const nrr =
+      result.noResult || result.drawn || result.decidedBySuperOver
+        ? null
+        : practiceNrrFacts(match, result.winnerTeamId);
     fixtures.push({
       id: fixture.id,
       homeTeamId: fixture.home,
@@ -772,6 +879,7 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
       ...(winner ? { winnerTeamId: winner } : {}),
       tied: result.tied,
       noResult: result.noResult || result.drawn,
+      ...(nrr ?? {}),
     });
   }
   const rules: CompetitionRules = {
@@ -784,10 +892,12 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
   };
   return {
     counted: fixtures.length,
+    nrrCounted: fixtures.filter((fixture) => fixture.homeLegalBalls !== undefined).length,
     rows: calculateCompetitionTable(
       workspace.teams.map((team) => team.id),
       fixtures,
       rules,
+      workspace.pointAdjustments,
     ),
   };
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DemoPointsDesk } from "@/components/demo/DemoPointsDesk";
 import { downloadCsv, toCsv } from "@/lib/stats-export";
 import { matchResult } from "@/lib/cricket";
 import { can, roleLabels, type PlatformRole } from "@/lib/platform";
@@ -50,7 +51,8 @@ export function DemoResultsDesk({
         <p className="office-meta">
           Complete a scoring exercise, then switch to an authorised organiser to review its result.
           Only reviewed results count. Practice rules: win 2 points, tie or no result 1 point; loss
-          0. Rankings use points and wins, not net run rate.
+          0. Rankings use points and wins. Net run rate (NRR) is informational for this fixed
+          two-over exercise. Recorded points adjustments are included in the standings.
         </p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results">
@@ -175,7 +177,7 @@ export function DemoResultsDesk({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="office-meta" role="status">
-          {table.counted} reviewed results counted
+          {table.counted} reviewed results counted · {table.nrrCounted} eligible for practice NRR
         </p>
         <button
           type="button"
@@ -184,7 +186,18 @@ export function DemoResultsDesk({
             downloadCsv(
               "criclume-practice-standings.csv",
               toCsv([
-                ["Practice rank", "Team", "Played", "Won", "Tied", "Lost", "No result", "Points"],
+                [
+                  "Practice rank",
+                  "Team",
+                  "Played",
+                  "Won",
+                  "Tied",
+                  "Lost",
+                  "No result",
+                  "Adjustment",
+                  "Points",
+                  "Practice NRR",
+                ],
                 ...table.rows.map((row, index) => [
                   index + 1,
                   name(row.teamId),
@@ -193,7 +206,9 @@ export function DemoResultsDesk({
                   row.tied,
                   row.lost,
                   row.noResult,
+                  row.pointsAdjustment ?? 0,
                   row.points,
+                  row.ballsFaced && row.ballsBowled ? row.netRunRate.toFixed(3) : "",
                 ]),
               ]),
             )
@@ -215,11 +230,26 @@ export function DemoResultsDesk({
                 {row.played} played · {row.won} won · {row.tied} tied · {row.lost} lost{" "}
                 {row.noResult} NR
               </p>
+              {!!row.pointsAdjustment && (
+                <p className="office-meta">Points adjustment: {row.pointsAdjustment}</p>
+              )}
             </div>
-            <span className="text-right font-bold tabular-nums">{row.points} pts</span>
+            <div className="text-right tabular-nums">
+              <p className="font-bold">{row.points} pts</p>
+              <p className="office-meta">
+                NRR {row.ballsFaced && row.ballsBowled ? row.netRunRate.toFixed(3) : "—"}
+              </p>
+            </div>
           </div>
         ))}
       </div>
+      <p className="office-meta">
+        Practice NRR uses the allotted overs except for a successful chase. Matches without
+        calculable NRR, including a chase won before a legal ball, do not contribute to it.
+      </p>
+      {(can(role, "competition.manage") || can(role, "audit.review")) && (
+        <DemoPointsDesk workspace={workspace} role={role} dispatch={dispatch} />
+      )}
     </section>
   );
 }
