@@ -153,7 +153,7 @@ export function DemoResultsDesk({
                 downloadCsv(
                   "criclume-practice-result-review.csv",
                   toCsv([
-                    ["Sequence", "Fixture", "Role", "Decision", "Fictional reason"],
+                    ["Sequence", "Fixture", "Role", "Decision", "Side", "Fictional reason"],
                     ...history.map((entry) => {
                       const fixture = workspace.fixtures.find(
                         (item) => item.id === entry.fixtureId,
@@ -165,6 +165,7 @@ export function DemoResultsDesk({
                           : "Practice match",
                         roleLabels[entry.role],
                         entry.action,
+                        entry.side ?? "",
                         entry.reason ?? "",
                       ];
                     }),
@@ -189,8 +190,9 @@ export function DemoResultsDesk({
                     </p>
                     <p className="office-meta">
                       #{entry.sequence} · {roleLabels[entry.role]} · {entry.action}
+                      {entry.side ? " · " + entry.side : ""}
                     </p>
-                    {entry.action === "reopened" && (
+                    {(entry.reason || entry.action === "reopened") && (
                       <p className="break-words text-sm">
                         {entry.reason ?? "No reason recorded (legacy action)."}
                       </p>
