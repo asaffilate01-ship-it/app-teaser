@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { invokePlatformFunction } from "@/lib/cloud";
 import {
+  integrationChecksForDisplay,
   integrationReportCurrent,
   integrationReportLifetimeMs,
   integrationStatusLabels,
   parseIntegrationReport,
+  safeIntegrationSummary,
   summarizeIntegrationReport,
   type IntegrationReport,
 } from "@/lib/integration-report";
@@ -21,6 +23,8 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const [needsActionOnly, setNeedsActionOnly] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
 
   useEffect(() => {
     mounted.current = true;
@@ -54,6 +58,8 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
     const active = () => mounted.current && request.current === id;
     setReport(null);
     setStale(false);
+    setNeedsActionOnly(false);
+    setCopyStatus("");
     setBusy(true);
     setError("");
     try {
@@ -82,40 +88,56 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
 
   const summary = report && !stale ? summarizeIntegrationReport(report) : null;
 
+  const visibleChecks = report && summary ? integrationChecksForDisplay(report, needsActionOnly) : [];
+  const copyReport = async () => {
+    if (!report || stale) return;
+    const safe = safeIntegrationSummary(report, Date.now());
+    if (!safe) {
+      setStale(true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(safe);
+      setCopyStatus("Configuration summary copied.");
+    } catch {
+      setCopyStatus("Clipboard unavailable. Use the on-screen report instead.");
+    }
+  };
+
   return (
-    <section className="rounded-2xl border border-white/10 p-5" aria-busy={busy}>
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold">Integration readiness</h3>
         <button
           type="button"
-          className="action-primary"
+          className="action-primary min-h-11"
           disabled={busy}
           onClick={() => void refresh()}
         >
           {busy ? "Checking…" : "Check configuration"}
         </button>
       </div>
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-xs text-muted-foreground">
         Read-only configuration checks, not production release approval. Live provider acceptance
         and recovery evidence must be verified separately.
       </p>
       {busy && (
-        <p role="status" className="mt-3 text-sm text-slate-300">
+        <p role="status" className="mt-3 text-sm text-foreground">
           Requesting a fresh configuration report…
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-amber-200">
+        <p role="alert" className="mt-3 text-sm text-amber-700 dark:text-amber-200">
           {error}
         </p>
       )}
       {report && (
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-muted-foreground">
           Checked {new Date(report.checkedAt).toLocaleString()} · reports expire after 10 minutes.
         </p>
       )}
       {stale && (
-        <p role="status" className="mt-3 text-sm text-amber-200">
+        <p role="status" className="mt-3 text-sm text-amber-700 dark:text-amber-200">
           This configuration report is no longer current. Run the checks again before relying on the
           results.
         </p>
@@ -130,38 +152,76 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
               ["Disabled", summary.disabled],
               ["Unverified", summary.unverified],
             ].map(([label, count]) => (
-              <div key={label} className="rounded-lg border border-white/10 p-3">
-                <dt className="text-xs text-slate-400">{label}</dt>
+              <div key={label} className="rounded-lg border border-border p-3">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-lg font-semibold tabular-nums">{count}</dd>
               </div>
             ))}
           </dl>
           {summary.missingChecks.length > 0 && (
             <div role="alert" className="mt-3 rounded-lg border border-amber-300/20 p-3">
-              <p className="text-sm font-semibold text-amber-200">Incomplete report</p>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="text-sm font-semibold text-amber-700 dark:text-amber-200">Incomplete report</p>
+              <p className="mt-1 text-xs text-foreground">
                 Not returned: {summary.missingChecks.join(", ")}. Verify the deployed function
                 version before relying on this report.
               </p>
             </div>
           )}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div role="group" aria-label="Filter integration checks" className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={!needsActionOnly}
+                className={!needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"}
+                onClick={() => setNeedsActionOnly(false)}
+              >
+                All checks ({report.checks.length})
+              </button>
+              <button
+                type="button"
+                aria-pressed={needsActionOnly}
+                className={needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"}
+                onClick={() => setNeedsActionOnly(true)}
+              >
+                Needs action ({summary.needsAttention + summary.unverified})
+              </button>
+            </div>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => void copyReport()}
+            >
+              Copy configuration summary
+            </button>
+          </div>
+          {copyStatus && (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {copyStatus}
+            </p>
+          )}
+          {visibleChecks.length === 0 && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No returned checks require configuration or verification action. This does not
+              establish production readiness.
+            </p>
+          )}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {report.checks.map((c) => (
-              <div key={c.id} className="rounded-xl border border-white/10 p-3">
+            {visibleChecks.map((c) => (
+              <div key={c.id} className="min-w-0 break-words rounded-xl border border-border p-3">
                 <p className="text-sm font-semibold">{c.label}</p>
                 <p
                   className={
                     "mt-1 text-xs font-semibold " +
                     (c.status === "missing" || c.status === "unavailable"
-                      ? "text-rose-200"
+                      ? "text-rose-700 dark:text-rose-200"
                       : c.status === "verified"
-                        ? "text-emerald-300"
-                        : "text-amber-200")
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-amber-700 dark:text-amber-200")
                   }
                 >
                   {integrationStatusLabels[c.status]}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">{c.detail}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{c.detail}</p>
               </div>
             ))}
           </div>
