@@ -59,7 +59,10 @@ test("three seeded teams receive a bye and cannot advance before result review",
   assert.equal(command(state, final), state);
   state = finish(state, semi);
   assert.equal(practiceCupFinalists(get()), null);
-  assert.equal(command(state, { action: "result:review", target: semi, role: "club_admin" }), state);
+  assert.equal(
+    command(state, { action: "result:review", target: semi, role: "club_admin" }),
+    state,
+  );
   state = approve(state, semi);
   assert.deepEqual(practiceCupFinalists(get()), ["team-1", "team-3"]);
   assert.equal(demoLeagueTable(get()).counted, 0);
