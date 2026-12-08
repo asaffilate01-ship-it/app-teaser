@@ -703,11 +703,9 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         next = { round: id };
       } else {
         const side = practiceConfirmationSide(role);
-        if (!side || !previous || previous[side] || command.value !== previous.round)
-          return state;
+        if (!side || !previous || previous[side] || command.value !== previous.round) return state;
         const reason = command.other.trim();
-        if (command.action === "result:dispute" ? reason.length < 3 : reason !== "")
-          return state;
+        if (command.action === "result:dispute" ? reason.length < 3 : reason !== "") return state;
         next = {
           ...previous,
           [side]: {
