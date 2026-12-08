@@ -1,4 +1,5 @@
 import type { ProposedFixture } from "./fixture-builder.ts";
+import { currentPracticeRules } from "./demo-competition-rules.ts";
 import { findFixtureStartConflict } from "./fixture-scheduling.ts";
 import type { CompetitionRecord, FixtureRecord, GroundRecord, TeamRecord } from "./platform-cloud";
 import type { DemoWorkspace } from "./demo-training.ts";
@@ -49,22 +50,16 @@ export function demoFixtureBuilderData(workspace: DemoWorkspace) {
     ...ground,
     timezone: "Europe/London",
   }));
+  const rules = currentPracticeRules(workspace.ruleHistory);
   const competition: CompetitionRecord = {
     id: demoCompetitionId(workspace.id),
     name: workspace.name + " Practice League",
     format: "Custom",
     seasonId: workspace.id + "-season",
     seasonName: "Practice season",
-    activeRuleVersion: 1,
-    ruleVersionId: workspace.id + "-rules",
-    rules: {
-      version: 1,
-      ballsPerOver: 6,
-      oversPerInnings: 2,
-      inningsPerSide: 1,
-      points: { win: 2, tie: 1, noResult: 1, loss: 0 },
-      tieBreakers: ["points", "wins"],
-    },
+    activeRuleVersion: rules.version,
+    ruleVersionId: workspace.id + "-rules-" + rules.version,
+    rules,
   };
   return { teams, grounds, competitions: [competition], fixtures: demoFixtureRecords(workspace) };
 }

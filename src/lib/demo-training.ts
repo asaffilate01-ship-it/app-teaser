@@ -14,7 +14,6 @@ import {
   calculateCompetitionTable,
   can,
   type CompletedFixture,
-  type CompetitionRules,
   type Permission,
   type PlatformRole,
   type PointAdjustment,
@@ -42,6 +41,13 @@ import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
 import { applyDemoFamily, demoLinkedPlayers } from "./demo-family.ts";
 import { applyDemoOfficials, seedDemoOfficials, type DemoOfficials } from "./demo-officials.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
+import {
+  currentPracticeRules,
+  initialPracticeRules,
+  parsePracticePoints,
+  practiceRulesLocked,
+  type PracticeRuleVersion,
+} from "./demo-competition-rules.ts";
 import {
   demoCompetitionId,
   demoFixtureMetadata,
@@ -251,6 +257,7 @@ export type DemoWorkspace = {
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
   pointAdjustments: DemoPointAdjustment[];
+  ruleHistory: PracticeRuleVersion[];
   steps: string[];
   replies: Record<"player" | "viewer", DemoReply>;
   responses: Record<"player" | "viewer", DemoSelectionResponse>;
@@ -318,6 +325,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     matches: {},
     reviewedResults: [],
     pointAdjustments: [],
+    ruleHistory: initialPracticeRules(),
     steps: [],
     replies: { player: "unanswered", viewer: "unanswered" },
     responses: { player: "pending", viewer: "pending" },
@@ -584,6 +592,30 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
             : "withdrawn";
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
+    }
+    case "competition:rules": {
+      if (
+        !can(role, "competition.manage") ||
+        command.target !== demoCompetitionId(workspace.id) ||
+        practiceRulesLocked(
+          Object.keys(workspace.matches).length,
+          workspace.pointAdjustments.length,
+          workspace.ruleHistory.length,
+        )
+      )
+        return state;
+      const previous = currentPracticeRules(workspace.ruleHistory);
+      const points = parsePracticePoints(command.value, previous.version);
+      const reason = command.other.trim();
+      if (!points || reason.length < 3 || reason.length > 160) return state;
+      if (JSON.stringify(points) === JSON.stringify(previous.points)) return state;
+      return commit({
+        ...workspace,
+        ruleHistory: [
+          ...workspace.ruleHistory,
+          { version: previous.version + 1, points, reason, role },
+        ],
+      });
     }
     case "competition:deduct":
     case "competition:reverse": {
@@ -882,14 +914,7 @@ export function demoLeagueTable(workspace: DemoWorkspace) {
       ...(nrr ?? {}),
     });
   }
-  const rules: CompetitionRules = {
-    version: 1,
-    ballsPerOver: 6,
-    oversPerInnings: 2,
-    inningsPerSide: 1,
-    points: { win: 2, tie: 1, noResult: 1, loss: 0 },
-    tieBreakers: ["points", "wins"],
-  };
+  const rules = currentPracticeRules(workspace.ruleHistory);
   return {
     counted: fixtures.length,
     nrrCounted: fixtures.filter((fixture) => fixture.homeLegalBalls !== undefined).length,

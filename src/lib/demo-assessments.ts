@@ -140,6 +140,14 @@ export function demoAssessments(
   }
   if (allowed("competition.manage"))
     add(
+      "competition-policy",
+      "Configure a practice competition policy",
+      "matches",
+      "Save a new points policy before starting any match or making a points deduction.",
+      workspace.ruleHistory.some((entry) => entry.role === role && entry.version > 1),
+    );
+  if (allowed("competition.manage"))
+    add(
       "competition-points",
       "Record and reverse a points deduction",
       "matches",

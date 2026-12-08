@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { DemoPointsDesk } from "@/components/demo/DemoPointsDesk";
+import { DemoCompetitionRulesDesk } from "@/components/demo/DemoCompetitionRulesDesk";
+import { currentPracticeRules } from "@/lib/demo-competition-rules";
 import { downloadCsv, toCsv } from "@/lib/stats-export";
 import { matchResult } from "@/lib/cricket";
 import { can, roleLabels, type PlatformRole } from "@/lib/platform";
@@ -25,6 +27,7 @@ export function DemoResultsDesk({
 }) {
   const [filter, setFilter] = useState<"all" | "pending" | "reviewed">("all");
   const table = demoLeagueTable(workspace);
+  const rules = currentPracticeRules(workspace.ruleHistory);
   const completed = workspace.fixtures.flatMap((fixture) => {
     const match = workspace.matches[fixture.id];
     const result = match?.status === "completed" ? matchResult(match) : null;
@@ -50,11 +53,17 @@ export function DemoResultsDesk({
         <h2 className="font-display text-xl font-bold">Results and league table</h2>
         <p className="office-meta">
           Complete a scoring exercise, then switch to an authorised organiser to review its result.
-          Only reviewed results count. Practice rules: win 2 points, tie or no result 1 point; loss
-          0. Rankings use points and wins. Net run rate (NRR) is informational for this fixed
-          two-over exercise. Recorded points adjustments are included in the standings.
+          Only reviewed results count. Rankings use points and wins. Net run rate (NRR) is
+          informational for this fixed two-over exercise. Recorded points adjustments are included
+          in the standings.
         </p>
       </div>
+      <DemoCompetitionRulesDesk
+        key={workspace.id + ":" + role + ":" + rules.version}
+        workspace={workspace}
+        role={role}
+        dispatch={dispatch}
+      />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter results">
         {(["all", "pending", "reviewed"] as const).map((option) => (
           <button
@@ -197,6 +206,7 @@ export function DemoResultsDesk({
                   "Adjustment",
                   "Points",
                   "Practice NRR",
+                  "Rules version",
                 ],
                 ...table.rows.map((row, index) => [
                   index + 1,
@@ -209,6 +219,7 @@ export function DemoResultsDesk({
                   row.pointsAdjustment ?? 0,
                   row.points,
                   row.ballsFaced && row.ballsBowled ? row.netRunRate.toFixed(3) : "",
+                  rules.version,
                 ]),
               ]),
             )
