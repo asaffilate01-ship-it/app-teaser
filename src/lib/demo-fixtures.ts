@@ -13,16 +13,24 @@ export type DemoFixture = {
   startsAt?: string | null;
   groundId?: string | null;
   roundName?: string | null;
+  cupStage?: "semifinal" | "final";
 };
 
 export function demoCompetitionId(workspaceId: string) {
   return workspaceId + "-competition";
 }
 
+/** Reserve a final slot before accepting any additional league fixtures. */
+export function demoFixtureCapacity(workspace: DemoWorkspace): number {
+  const reserved = workspace.cup && !workspace.cup.finalId ? 1 : 0;
+  return Math.max(0, demoFixtureLimit - workspace.fixtures.length - reserved);
+}
+
 export function demoFixtureRecords(workspace: DemoWorkspace): FixtureRecord[] {
   return workspace.fixtures.map((fixture) => ({
     id: fixture.id,
-    competitionId: demoCompetitionId(workspace.id),
+    competitionId:
+      fixture.cupStage && workspace.cup ? workspace.cup.id : demoCompetitionId(workspace.id),
     homeTeamId: fixture.home,
     awayTeamId: fixture.away,
     groundId: fixture.groundId ?? null,
@@ -76,7 +84,7 @@ export function validateDemoFixture(
   raw: string,
   id: string,
 ): DemoFixture | null {
-  if (home === away || workspace.fixtures.length >= demoFixtureLimit) return null;
+  if (home === away || demoFixtureCapacity(workspace) === 0) return null;
   if (![home, away].every((teamId) => workspace.teams.some((team) => team.id === teamId)))
     return null;
   let startsAt: string | null = null;

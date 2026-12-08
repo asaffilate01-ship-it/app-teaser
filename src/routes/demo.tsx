@@ -17,6 +17,7 @@ import { can, roleLabels, type PlatformRole } from "@/lib/platform";
 import { demoRoles, demoRoleLabels, type DemoRole } from "@/lib/demo-commerce";
 import { DemoCommerceDesk } from "@/components/demo/DemoCommerceDesk";
 import { DemoResultsDesk } from "@/components/demo/DemoResultsDesk";
+import { DemoCupDesk } from "@/components/demo/DemoCupDesk";
 import { DemoScoringBrief, DemoScoringControls } from "@/components/demo/DemoScoringBrief";
 import { DemoFinanceDesk } from "@/components/demo/DemoFinanceDesk";
 import { DemoMatchdayDesk } from "@/components/demo/DemoMatchdayDesk";
@@ -38,7 +39,7 @@ import { DemoTrainingEvidence } from "@/components/demo/DemoTrainingEvidence";
 import { demoAssessments } from "@/lib/demo-assessments";
 import { localPaymentDay } from "@/lib/club-office";
 import { FixtureBuilderView, type FixtureBatchInput } from "@/components/league/FixtureBuilderView";
-import { demoFixtureBuilderData, demoFixtureLimit } from "@/lib/demo-fixtures";
+import { demoFixtureBuilderData, demoFixtureCapacity } from "@/lib/demo-fixtures";
 import { demoMatchdayEnabled } from "@/lib/demo-matchday";
 import { canViewDemoFinance } from "@/lib/demo-finance";
 import {
@@ -1077,7 +1078,8 @@ function MatchesDesk({
         <label className="block">
           <span className="office-label">Fixture</span>
           <select
-            className="scorer-input"
+            id="practice-fixture-select"
+            className="scorer-input scroll-mt-24"
             value={fixtureId}
             onChange={(event) => setFixtureId(event.target.value)}
           >
@@ -1169,7 +1171,7 @@ function MatchesDesk({
       {can(role, "fixtures.manage") && (
         <FixtureBuilderView
           data={builderData}
-          maxFixtures={Math.max(0, demoFixtureLimit - workspace.fixtures.length)}
+          maxFixtures={demoFixtureCapacity(workspace)}
           onCreate={createFixtures}
         />
       )}
@@ -1228,7 +1230,11 @@ function MatchesDesk({
       {match && innings && summary && fixture && (
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <section className={panel}>
-            <p className="panel-kicker">Practice innings {innings.number}</p>
+            <p className="panel-kicker">
+              {innings.kind === "super-over"
+                ? "Practice Super Over"
+                : "Practice innings " + innings.number}
+            </p>
             {reviewed && (
               <p className="office-meta">
                 Result signed off. An organiser must reopen it before corrections.
@@ -1266,6 +1272,16 @@ function MatchesDesk({
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
       )}
+      <DemoCupDesk
+        key={workspace.id + role}
+        workspace={workspace}
+        role={role}
+        dispatch={dispatch}
+        onOpenFixture={(id) => {
+          setFixtureId(id);
+          document.getElementById("practice-fixture-select")?.focus();
+        }}
+      />
       <DemoResultsDesk
         key={workspace.id + role}
         workspace={workspace}

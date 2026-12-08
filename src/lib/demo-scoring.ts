@@ -97,7 +97,9 @@ export function practiceScoringContext(match: CricketMatch) {
     nextAction: next
       ? next.kind === "complete"
         ? "Confirm match result"
-        : "Start next innings"
+        : next.kind === "super-over"
+          ? "Start Super Over innings"
+          : "Start next innings"
       : null,
     result: matchResult(match)?.text ?? null,
   };
