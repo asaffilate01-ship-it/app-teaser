@@ -178,10 +178,10 @@ export function demoAssessments(
       "Create a three- or four-team cup, approve the semifinals, create and score the final, then review its winner.",
       Boolean(
         workspace.cup?.finalId &&
-          workspace.cup.createdBy === role &&
-          did("cup:final", workspace.cup.id) &&
-          did("result:review", workspace.cup.finalId) &&
-          practiceCupWinner(workspace, workspace.cup.finalId),
+        workspace.cup.createdBy === role &&
+        did("cup:final", workspace.cup.id) &&
+        did("result:review", workspace.cup.finalId) &&
+        practiceCupWinner(workspace, workspace.cup.finalId),
       ),
     );
   if (allowed("competition.manage"))
