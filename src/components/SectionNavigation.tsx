@@ -97,7 +97,11 @@ export function SectionNavigation<T extends string>({
       </div>
       <nav
         aria-label={label}
-        style={layout === "rail" ? { maxHeight: "calc(100dvh - var(--criclume-header-height, 6rem) - 5rem)" } : undefined}
+        style={
+          layout === "rail"
+            ? { maxHeight: "calc(100dvh - var(--criclume-header-height, 6rem) - 5rem)" }
+            : undefined
+        }
         className={
           layout === "rail" ? "workspace-rail hidden lg:flex" : "hidden flex-wrap gap-2 lg:flex"
         }
