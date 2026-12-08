@@ -88,9 +88,12 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
 
   const summary = report && !stale ? summarizeIntegrationReport(report) : null;
 
-  const visibleChecks = report && summary ? integrationChecksForDisplay(report, needsActionOnly) : [];
+  const visibleChecks =
+    report && summary ? integrationChecksForDisplay(report, needsActionOnly) : [];
   const copyReport = async () => {
-    if (!report || stale) return;
+    if (!report || stale || !mounted.current) return;
+    const id = request.current;
+    const active = () => mounted.current && request.current === id;
     const safe = safeIntegrationSummary(report, Date.now());
     if (!safe) {
       setStale(true);
@@ -98,9 +101,9 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
     }
     try {
       await navigator.clipboard.writeText(safe);
-      setCopyStatus("Configuration summary copied.");
+      if (active()) setCopyStatus("Configuration summary copied.");
     } catch {
-      setCopyStatus("Clipboard unavailable. Use the on-screen report instead.");
+      if (active()) setCopyStatus("Clipboard unavailable. Use the on-screen report instead.");
     }
   };
 
@@ -160,7 +163,9 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
           </dl>
           {summary.missingChecks.length > 0 && (
             <div role="alert" className="mt-3 rounded-lg border border-amber-300/20 p-3">
-              <p className="text-sm font-semibold text-amber-700 dark:text-amber-200">Incomplete report</p>
+              <p className="text-sm font-semibold text-amber-700 dark:text-amber-200">
+                Incomplete report
+              </p>
               <p className="mt-1 text-xs text-foreground">
                 Not returned: {summary.missingChecks.join(", ")}. Verify the deployed function
                 version before relying on this report.
@@ -168,11 +173,17 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
             </div>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <div role="group" aria-label="Filter integration checks" className="flex flex-wrap gap-2">
+            <div
+              role="group"
+              aria-label="Filter integration checks"
+              className="flex flex-wrap gap-2"
+            >
               <button
                 type="button"
                 aria-pressed={!needsActionOnly}
-                className={!needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"}
+                className={
+                  !needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"
+                }
                 onClick={() => setNeedsActionOnly(false)}
               >
                 All checks ({report.checks.length})
@@ -180,7 +191,9 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
               <button
                 type="button"
                 aria-pressed={needsActionOnly}
-                className={needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"}
+                className={
+                  needsActionOnly ? "action-primary min-h-11" : "action-secondary min-h-11"
+                }
                 onClick={() => setNeedsActionOnly(true)}
               >
                 Needs action ({summary.needsAttention + summary.unverified})
