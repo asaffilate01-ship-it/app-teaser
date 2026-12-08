@@ -6,7 +6,8 @@ export function publicScoreboardShareUrl(origin: string, slug: string): string |
     slug.trim() !== slug ||
     slug === "." ||
     slug === ".." ||
-    /[\\/\\\\?#\u0000-\u001f\u007f]/u.test(slug)
+    ["/", "\\", "?", "#"].some((character) => slug.includes(character)) ||
+    Array.from(slug).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
   )
     return null;
   try {
