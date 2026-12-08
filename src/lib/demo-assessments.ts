@@ -1,4 +1,8 @@
 import { can, type Permission } from "./platform.ts";
+import {
+  practiceConfirmationSide,
+  practiceConfirmationsComplete,
+} from "./demo-result-confirmations.ts";
 import { demoIsJunior, demoLinkedPlayers, isFamilyPersona } from "./demo-family.ts";
 import { demoSeatCounts, approvedDemoDrivers } from "./demo-travel.ts";
 import type { DemoRole } from "./demo-commerce.ts";
@@ -138,6 +142,33 @@ export function demoAssessments(
       ),
     );
   }
+  const side = role === "supplier" ? null : practiceConfirmationSide(role);
+  if (side)
+    add(
+      "confirm-side",
+      "Confirm your fictional side's result",
+      "matches",
+      "Switch to your assigned fictional representative after a confirmation request and verify the result.",
+      workspace.fixtures.some((fixture) => {
+        const round = workspace.resultConfirmations[fixture.id];
+        return (
+          round?.[side]?.status === "confirmed" && did("result:confirm", fixture.id, round.round)
+        );
+      }),
+    );
+  if (allowed("competition.manage"))
+    add(
+      "dual-confirmation",
+      "Complete a two-side result handover",
+      "matches",
+      "Request both confirmations, switch to the two fictional representatives, then approve the result.",
+      workspace.reviewedResults.some(
+        (id) =>
+          practiceConfirmationsComplete(workspace.resultConfirmations[id]) &&
+          did("result:request-confirmations", id) &&
+          did("result:review", id),
+      ),
+    );
   if (allowed("competition.manage"))
     add(
       "competition-policy",
