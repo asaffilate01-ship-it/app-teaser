@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MatchAlerts } from "@/components/scoreboard/MatchAlerts";
+import { SharePublicScoreboard } from "@/components/scoreboard/SharePublicScoreboard";
 import { FanVote } from "@/components/scoreboard/FanVote";
 import { PromoSlot } from "@/components/promo/PromoSlot";
 import { usePromos } from "@/hooks/use-promos";
@@ -235,11 +236,11 @@ function ScopedScoreboard({ slug }: { slug: string }) {
   return (
     <div className="scoreboard-stage min-h-screen pb-24">
       <header className="scoreboard-topbar">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
           <Link to="/" aria-label="CricLume home">
             <BrandLogo className="h-9 w-auto md:h-10" />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <ThemeToggle />
             {(state.superOver || state.freeHit) && (
               <span className="hero-chip hero-chip-alert" role="status">
@@ -271,6 +272,7 @@ function ScopedScoreboard({ slug }: { slug: string }) {
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-3 py-4 md:px-8 md:py-8">
         <PromoSlot items={promos.top} slot="top" onPlay={onPlay} className="mb-4" />
+        <SharePublicScoreboard slug={slug} />
         <div className={promos.side.length > 0 ? "promo-with-side" : ""}>
           <section className="scoreboard-frame min-w-0">
             <div className="scoreboard-meta">
