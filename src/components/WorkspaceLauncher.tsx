@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Search, type LucideIcon } from "lucide-react";
 import {
   Command,
@@ -22,12 +22,33 @@ export function WorkspaceLauncher<T extends string>({
   sections,
   current,
   onChange,
+  keyboardShortcut = false,
 }: {
   sections: { label: string; items: Array<readonly [T, LucideIcon, string]> }[];
   current: T;
   onChange: (value: T) => void;
+  keyboardShortcut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!keyboardShortcut || open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "k"
+      )
+        return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [keyboardShortcut, open]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -39,6 +60,11 @@ export function WorkspaceLauncher<T extends string>({
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Find section</span>
+          {keyboardShortcut && (
+            <kbd className="ml-auto hidden text-[10px] text-muted-foreground lg:inline">
+              Ctrl/⌘ K
+            </kbd>
+          )}
         </button>
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-md gap-3 overflow-hidden rounded-2xl border-border bg-card p-4">

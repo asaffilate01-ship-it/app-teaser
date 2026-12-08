@@ -45,6 +45,31 @@ export function MatchDayDesk({
 
   return (
     <div className="space-y-4">
+      <div
+        role="group"
+        aria-label="Match status shortcuts"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
+      >
+        {matchDeskFilters.map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={filter === item}
+            onClick={() => {
+              setFilter(item);
+              setLimit(pageSize);
+            }}
+            className={`min-h-16 min-w-0 rounded-xl border p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+              filter === item
+                ? "border-primary/60 bg-primary/10"
+                : "border-border bg-card hover:bg-muted"
+            }`}
+          >
+            <span className="block text-xs text-muted-foreground">{labels[item]}</span>
+            <span className="mt-1 block text-xl font-bold tabular-nums">{counts[item]}</span>
+          </button>
+        ))}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="relative block min-w-0">
           <span className="sr-only">Search matches by team or ground</span>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import logoOnDark from "@/assets/criclume-logo-on-dark.png.asset.json";
@@ -21,8 +21,29 @@ export function AppHeader({
   backLabel?: string;
   right?: ReactNode;
 }) {
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty(
+        "--criclume-header-height",
+        Math.ceil(element.getBoundingClientRect().height) + "px",
+      );
+    };
+    update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--criclume-header-height");
+    };
+  }, []);
   return (
-    <header className="app-header">
+    <header ref={header} className="app-header">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
           {onBack && (

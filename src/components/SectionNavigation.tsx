@@ -23,6 +23,7 @@ export function SectionNavigation<T extends string>({
   mobilePrimary,
   groups,
   layout = "pills",
+  keyboardShortcut = false,
 }: {
   label: string;
   value: T;
@@ -32,6 +33,7 @@ export function SectionNavigation<T extends string>({
   groups?: readonly NavigationGroup<T>[];
   /** "rail" renders a sticky vertical side menu on large screens. */
   layout?: "pills" | "rail";
+  keyboardShortcut?: boolean;
 }) {
   const { primary, secondary } = groupWorkspaceNavigation(items, groups ?? [], mobilePrimary);
   const sections = [
@@ -86,11 +88,20 @@ export function SectionNavigation<T extends string>({
             ))}
           </select>
         ) : null}
-        <WorkspaceLauncher sections={sections} current={value} onChange={onChange} />
+        <WorkspaceLauncher
+          sections={sections}
+          current={value}
+          onChange={onChange}
+          keyboardShortcut={keyboardShortcut}
+        />
       </div>
       <nav
         aria-label={label}
-        style={layout === "rail" ? { maxHeight: "calc(100dvh - 11rem)" } : undefined}
+        style={
+          layout === "rail"
+            ? { maxHeight: "calc(100dvh - var(--criclume-header-height, 6rem) - 5rem)" }
+            : undefined
+        }
         className={
           layout === "rail" ? "workspace-rail hidden lg:flex" : "hidden flex-wrap gap-2 lg:flex"
         }

@@ -25,6 +25,7 @@ import {
   type OrganisationDraft,
 } from "@/lib/onboarding-request";
 import { SectionNavigation } from "@/components/SectionNavigation";
+import { RoleActionCentre } from "@/components/RoleActionCentre";
 import { DeferredWorkspaceSection } from "@/components/DeferredWorkspaceSection";
 import { readLimitedOvers, validateCloudMatchSetup } from "@/lib/match-setup";
 import { fixtureCalendarIcs } from "@/lib/fixture-calendar";
@@ -850,6 +851,7 @@ function OperationalPlatform({
             mobilePrimary={priority}
             groups={workspaceGroups}
             layout="rail"
+            keyboardShortcut
           />
           <div className="min-w-0 lg:pt-6">
             {search.billing && (
@@ -1097,6 +1099,20 @@ function Overview({
   ] as const;
   return (
     <div className="space-y-5">
+      <RoleActionCentre
+        role={role}
+        kind={kind}
+        available={platformSections}
+        onOpen={onOpenSection}
+      />
+      <div className="grid grid-cols-2 gap-2 sm:hidden" aria-label="Match-day tools">
+        <Link to="/umpire" className="action-secondary min-h-11 justify-center">
+          Umpiring
+        </Link>
+        <Link to="/check" className="action-secondary min-h-11 justify-center">
+          Check scoring
+        </Link>
+      </div>
       {can(role, "match.manage") && (
         <SetupChecklist
           counts={{
