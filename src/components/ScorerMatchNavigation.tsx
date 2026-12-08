@@ -22,7 +22,7 @@ export function ScorerMatchNavigation({
     <>
       <nav
         aria-label="Match sections"
-        className="no-scrollbar sticky top-[65px] z-30 mx-0 hidden gap-1 overflow-x-auto border-b border-border bg-card/95 px-3 py-2 backdrop-blur-xl md:top-[77px] md:mt-4 md:flex md:rounded-xl md:border md:px-2"
+        className="no-scrollbar sticky top-[var(--criclume-header-height,65px)] z-30 mx-0 hidden gap-1 overflow-x-auto border-b border-border bg-card/95 px-3 py-2 backdrop-blur-xl md:mt-4 md:flex md:rounded-xl md:border md:px-2"
       >
         {scorerDestinations.map(({ id, label }) => {
           const Icon = icons[id];
