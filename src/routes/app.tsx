@@ -1358,7 +1358,7 @@ function LiveMatch({
       {tab === "score" && (
         <aside
           aria-label="Compact live score"
-          className="sticky top-[68px] z-30 grid grid-cols-[1fr_auto] items-center gap-2 border-b border-amber-300/20 bg-card/95 px-4 py-2 text-slate-100 shadow-lg backdrop-blur-xl md:hidden"
+          className="sticky top-[var(--criclume-header-height,68px)] z-30 grid grid-cols-[1fr_auto] items-center gap-2 border-b border-amber-300/20 bg-card/95 px-4 py-2 text-slate-100 shadow-lg backdrop-blur-xl md:hidden"
         >
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold">
