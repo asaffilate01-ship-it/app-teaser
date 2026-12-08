@@ -1078,7 +1078,8 @@ function MatchesDesk({
         <label className="block">
           <span className="office-label">Fixture</span>
           <select
-            className="scorer-input"
+            id="practice-fixture-select"
+            className="scorer-input scroll-mt-24"
             value={fixtureId}
             onChange={(event) => setFixtureId(event.target.value)}
           >
@@ -1276,7 +1277,10 @@ function MatchesDesk({
         workspace={workspace}
         role={role}
         dispatch={dispatch}
-        onOpenFixture={setFixtureId}
+        onOpenFixture={(id) => {
+          setFixtureId(id);
+          document.getElementById("practice-fixture-select")?.focus();
+        }}
       />
       <DemoResultsDesk
         key={workspace.id + role}
