@@ -52,7 +52,9 @@ export function SharePublicScoreboard({ slug }: { slug: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-foreground">Share this scoreboard</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Invite supporters to follow the match.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Invite supporters to follow the match.
+          </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <button
@@ -63,11 +65,7 @@ export function SharePublicScoreboard({ slug }: { slug: string }) {
           >
             <Share2 className="size-4" aria-hidden="true" /> Share
           </button>
-          <button
-            type="button"
-            onClick={() => void copy()}
-            className="action-secondary min-h-11"
-          >
+          <button type="button" onClick={() => void copy()} className="action-secondary min-h-11">
             <Copy className="size-4" aria-hidden="true" /> Copy link
           </button>
           <a
