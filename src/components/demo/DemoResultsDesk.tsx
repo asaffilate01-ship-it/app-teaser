@@ -87,7 +87,9 @@ export function DemoResultsDesk({
         {visible.map(({ fixture, result }) => {
           const reviewed = workspace.reviewedResults.includes(fixture.id);
           const confirmation = workspace.resultConfirmations[fixture.id];
-          const mayReview = manager && (!confirmation || can(role, "competition.manage"));
+          const mayReview =
+            manager && (!(confirmation || fixture.cupStage) || can(role, "competition.manage"));
+          const locked = fixture.cupStage === "semifinal" && !!workspace.cup?.finalId;
           return (
             <div key={fixture.id} className="space-y-2 rounded-lg border border-border p-3">
               <h3 className="break-words text-sm font-semibold">
@@ -95,7 +97,11 @@ export function DemoResultsDesk({
               </h3>
               <p className="text-sm">{result.text}</p>
               <p className="office-meta">
-                {reviewed ? "Reviewed; counted in table" : "Awaiting organiser review"}
+                {reviewed
+                  ? fixture.cupStage
+                    ? "Reviewed cup result"
+                    : "Reviewed; counted in table"
+                  : "Awaiting organiser review"}
               </p>
               <DemoConfirmationDesk
                 key={confirmation?.round ?? "not-requested"}
@@ -107,7 +113,14 @@ export function DemoResultsDesk({
                 role={role}
                 dispatch={dispatch}
               />
+              {fixture.cupStage && !result.winnerTeamId && (
+                <p className="office-meta">A decisive result is required before cup approval.</p>
+              )}
+              {locked && (
+                <p className="office-meta">Semifinal locked because its winner has advanced.</p>
+              )}
               {mayReview &&
+                !locked &&
                 (reviewed ? (
                   <ReopenResultForm
                     onReopen={(reason) => dispatch("result:reopen-reason", fixture.id, reason)}
@@ -116,7 +129,10 @@ export function DemoResultsDesk({
                   <button
                     type="button"
                     className="action-secondary min-h-11"
-                    disabled={!!confirmation && !practiceConfirmationsComplete(confirmation)}
+                    disabled={
+                      (!!confirmation && !practiceConfirmationsComplete(confirmation)) ||
+                      (!!fixture.cupStage && !result.winnerTeamId)
+                    }
                     onClick={() => dispatch("result:review", fixture.id)}
                   >
                     {confirmation && !practiceConfirmationsComplete(confirmation)
