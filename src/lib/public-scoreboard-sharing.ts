@@ -7,7 +7,9 @@ export function publicScoreboardShareUrl(origin: string, slug: string): string |
     slug === "." ||
     slug === ".." ||
     ["/", "\\", "?", "#"].some((character) => slug.includes(character)) ||
-    Array.from(slug).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    Array.from(slug).some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
   )
     return null;
   try {
