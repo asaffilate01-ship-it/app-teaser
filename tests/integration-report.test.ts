@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  integrationChecksForDisplay,
   integrationReportCurrent,
   integrationReportLifetimeMs,
   parseIntegrationReport,
+  safeIntegrationSummary,
   summarizeIntegrationReport,
 } from "../src/lib/integration-report.ts";
 
@@ -63,4 +65,43 @@ test("missing expected checks remain visible and configuration never counts as v
   assert.equal(summary.needsAttention, 1);
   assert.ok(summary.missingChecks.includes("Cloud camera recording"));
   assert.ok(!summary.missingChecks.includes("Backup recovery"));
+});
+
+test("readiness prioritises unresolved checks and filters only actionable statuses", () => {
+  const report = parseIntegrationReport({
+    checkedAt,
+    checks: [
+      core,
+      { ...core, id: "paid-ai", status: "disabled" },
+      { ...core, id: "backup", status: "unverified" },
+      { ...core, id: "email", status: "missing" },
+      { ...core, id: "video", status: "unavailable" },
+      { ...core, id: "billing", status: "configured" },
+    ],
+  });
+  assert.ok(report);
+  assert.deepEqual(
+    integrationChecksForDisplay(report, true).map((check) => check.id),
+    ["email", "video", "backup"],
+  );
+  assert.equal(integrationChecksForDisplay(report, false).length, 6);
+  assert.equal(report.checks[0]?.id, "core");
+});
+
+test("copied summaries omit supplied labels, details and unknown checks, and expire", () => {
+  const report = parseIntegrationReport({
+    checkedAt,
+    checks: [
+      { ...core, label: "private organisation", detail: "private provider detail" },
+      { ...core, id: "unknown-service", status: "missing" },
+    ],
+  });
+  assert.ok(report);
+  const summary = safeIntegrationSummary(report, now);
+  assert.ok(summary);
+  assert.match(summary, /Core database schema: Check responded/);
+  assert.match(summary, /Billing: Not returned/);
+  assert.match(summary, /not production release approval/);
+  assert.doesNotMatch(summary, /private organisation|private provider detail|unknown-service/);
+  assert.equal(safeIntegrationSummary(report, now + integrationReportLifetimeMs), null);
 });
