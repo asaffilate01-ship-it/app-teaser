@@ -10,7 +10,11 @@ export type WorkspaceTask = {
 
 const tasks: Record<PlatformRole, readonly WorkspaceTask[]> = {
   owner: [
-    { section: "office", title: "Run the club", detail: "Membership, fees and match-day operations." },
+    {
+      section: "office",
+      title: "Run the club",
+      detail: "Membership, fees and match-day operations.",
+    },
     {
       section: "competitions",
       title: "Plan the season",
@@ -68,27 +72,51 @@ const tasks: Record<PlatformRole, readonly WorkspaceTask[]> = {
     { section: "operations", title: "Review audit", detail: "Operational and audit information." },
   ],
   treasurer: [
-    { section: "office", title: "Manage club fees", detail: "Charges, payment claims and receipts." },
-    { section: "operations", title: "Review operations", detail: "Available billing and club records." },
+    {
+      section: "office",
+      title: "Manage club fees",
+      detail: "Charges, payment claims and receipts.",
+    },
+    {
+      section: "operations",
+      title: "Review operations",
+      detail: "Available billing and club records.",
+    },
     { section: "messages", title: "Club messages", detail: "Coordinate with the club committee." },
   ],
   team_manager: [
-    { section: "office", title: "Prepare match day", detail: "Availability, team selection and travel." },
+    {
+      section: "office",
+      title: "Prepare match day",
+      detail: "Availability, team selection and travel.",
+    },
     { section: "training", title: "Training schedule", detail: "Sessions and attendance." },
     { section: "messages", title: "Contact the team", detail: "Team updates and announcements." },
   ],
   scorer: [
-    { section: "league", title: "Match results", detail: "View matches and competition standings." },
+    {
+      section: "league",
+      title: "Match results",
+      detail: "View matches and competition standings.",
+    },
     {
       section: "capture",
       title: "Camera workspace",
       detail: "Review camera rooms and match capture options.",
       permission: "video.capture",
     },
-    { section: "analysis", title: "Match analysis", detail: "Review scoring and delivery evidence." },
+    {
+      section: "analysis",
+      title: "Match analysis",
+      detail: "Review scoring and delivery evidence.",
+    },
   ],
   coach: [
-    { section: "training", title: "Plan training", detail: "Sessions, attendance and player development." },
+    {
+      section: "training",
+      title: "Plan training",
+      detail: "Sessions, attendance and player development.",
+    },
     {
       section: "players",
       title: "Review players",
@@ -105,19 +133,35 @@ const tasks: Record<PlatformRole, readonly WorkspaceTask[]> = {
   player: [
     { section: "office", title: "My cricket", detail: "Personal schedule and club arrangements." },
     { section: "training", title: "My training", detail: "Sessions and development activities." },
-    { section: "league", title: "Scores and results", detail: "Matches, standings and statistics." },
+    {
+      section: "league",
+      title: "Scores and results",
+      detail: "Matches, standings and statistics.",
+    },
   ],
   viewer: [
-    { section: "office", title: "My club", detail: "Your available schedule and family arrangements." },
+    {
+      section: "office",
+      title: "My club",
+      detail: "Your available schedule and family arrangements.",
+    },
     { section: "league", title: "Follow cricket", detail: "Scores, fixtures and standings." },
     { section: "messages", title: "Club updates", detail: "Available messages and announcements." },
   ],
 };
 
 const academyTasks: readonly WorkspaceTask[] = [
-  { section: "academy", title: "Academy workspace", detail: "Player development and programme oversight." },
+  {
+    section: "academy",
+    title: "Academy workspace",
+    detail: "Player development and programme oversight.",
+  },
   { section: "training", title: "Plan sessions", detail: "Training activities and attendance." },
-  { section: "players", title: "Review players", detail: "Manage available player and squad records." },
+  {
+    section: "players",
+    title: "Review players",
+    detail: "Manage available player and squad records.",
+  },
 ];
 
 /** Shortcuts only: downstream permission checks and plan gates remain authoritative. */
@@ -134,7 +178,6 @@ export function workspaceTasks(
         ? academyTasks
         : tasks[role];
   return (selected ?? []).filter(
-    (task) =>
-      available.includes(task.section) && (!task.permission || can(role, task.permission)),
+    (task) => available.includes(task.section) && (!task.permission || can(role, task.permission)),
   );
 }
