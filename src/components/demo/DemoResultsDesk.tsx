@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { DemoPointsDesk } from "@/components/demo/DemoPointsDesk";
+import { DemoConfirmationDesk } from "@/components/demo/DemoConfirmationDesk";
+import { practiceConfirmationsComplete } from "@/lib/demo-result-confirmations";
 import { DemoCompetitionRulesDesk } from "@/components/demo/DemoCompetitionRulesDesk";
 import { currentPracticeRules } from "@/lib/demo-competition-rules";
 import { downloadCsv, toCsv } from "@/lib/stats-export";
@@ -84,6 +86,8 @@ export function DemoResultsDesk({
       <div className="grid gap-2 xl:grid-cols-2">
         {visible.map(({ fixture, result }) => {
           const reviewed = workspace.reviewedResults.includes(fixture.id);
+          const confirmation = workspace.resultConfirmations[fixture.id];
+          const mayReview = manager && (!confirmation || can(role, "competition.manage"));
           return (
             <div key={fixture.id} className="space-y-2 rounded-lg border border-border p-3">
               <h3 className="break-words text-sm font-semibold">
@@ -93,7 +97,17 @@ export function DemoResultsDesk({
               <p className="office-meta">
                 {reviewed ? "Reviewed; counted in table" : "Awaiting organiser review"}
               </p>
-              {manager &&
+              <DemoConfirmationDesk
+                key={confirmation?.round ?? "not-requested"}
+                fixtureId={fixture.id}
+                home={name(fixture.home)}
+                away={name(fixture.away)}
+                round={confirmation}
+                reviewed={reviewed}
+                role={role}
+                dispatch={dispatch}
+              />
+              {mayReview &&
                 (reviewed ? (
                   <ReopenResultForm
                     onReopen={(reason) => dispatch("result:reopen-reason", fixture.id, reason)}
@@ -102,9 +116,12 @@ export function DemoResultsDesk({
                   <button
                     type="button"
                     className="action-secondary min-h-11"
+                    disabled={!!confirmation && !practiceConfirmationsComplete(confirmation)}
                     onClick={() => dispatch("result:review", fixture.id)}
                   >
-                    Approve practice result
+                    {confirmation && !practiceConfirmationsComplete(confirmation)
+                      ? "Awaiting both confirmations"
+                      : "Approve practice result"}
                   </button>
                 ))}
             </div>
