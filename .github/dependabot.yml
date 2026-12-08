@@ -1,14 +1,27 @@
 version: 2
 updates:
-  # This repository commits the text-based bun.lock, not package-lock.json.
+  # Bun is authoritative; keep unrelated compatibility families out of one giant PR.
   - package-ecosystem: bun
     directory: "/"
     schedule:
       interval: weekly
     groups:
-      application-dependencies:
-        patterns: ["*"]
+      radix-ui:
+        patterns: ["@radix-ui/*"]
         update-types: ["minor", "patch"]
+      react-runtime:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: ["minor", "patch"]
+      tanstack-framework:
+        patterns: ["@tanstack/react-router", "@tanstack/react-start", "@tanstack/router-plugin", "@lovable.dev/vite-tanstack-config"]
+        update-types: ["minor", "patch"]
+      ai-sdk:
+        patterns: ["ai", "@ai-sdk/*"]
+        update-types: ["minor", "patch"]
+      three-renderer:
+        patterns: ["three", "@types/three"]
+        update-types: ["minor", "patch"]
+    # All other dependencies are updated individually. Security checks remain mandatory.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
