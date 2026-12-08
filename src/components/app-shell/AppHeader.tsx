@@ -27,7 +27,10 @@ export function AppHeader({
     if (!element) return;
     const root = document.documentElement;
     const update = () => {
-      root.style.setProperty("--criclume-header-height", Math.ceil(element.getBoundingClientRect().height) + "px");
+      root.style.setProperty(
+        "--criclume-header-height",
+        Math.ceil(element.getBoundingClientRect().height) + "px",
+      );
     };
     update();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
