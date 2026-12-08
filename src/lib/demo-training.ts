@@ -880,7 +880,8 @@ export type DemoResultReview = {
   sequence: number;
   fixtureId: string;
   role: PlatformRole;
-  action: "approved" | "reopened";
+  action: "approved" | "reopened" | "requested" | "confirmed" | "disputed" | "reset";
+  side?: "home" | "away";
   reason: string | null;
 };
 
@@ -896,17 +897,45 @@ export function demoResultReviewHistory(
       entry.workspaceId !== workspace.id ||
       entry.officialId ||
       entry.role === "supplier" ||
-      !can(entry.role, "fixtures.manage") ||
-      !fixtureIds.has(entry.target) ||
-      !["result:review", "result:reopen", "result:reopen-reason"].includes(entry.action)
+      !fixtureIds.has(entry.target)
     )
       return;
+    let action: DemoResultReview["action"];
+    let reason: string | null = null;
+    let side: DemoResultReview["side"];
+    switch (entry.action) {
+      case "result:review":
+      case "result:reopen":
+      case "result:reopen-reason":
+        if (!can(entry.role, "fixtures.manage")) return;
+        action = entry.action === "result:review" ? "approved" : "reopened";
+        reason = entry.action === "result:reopen-reason" ? entry.value.trim() : null;
+        break;
+      case "result:request-confirmations":
+      case "result:reset-confirmations":
+        if (!can(entry.role, "competition.manage")) return;
+        action = entry.action === "result:request-confirmations" ? "requested" : "reset";
+        reason = action === "reset" ? entry.other.trim() : null;
+        break;
+      case "result:confirm":
+      case "result:dispute": {
+        const representative = practiceConfirmationSide(entry.role);
+        if (!representative) return;
+        side = representative;
+        action = entry.action === "result:confirm" ? "confirmed" : "disputed";
+        reason = action === "disputed" ? entry.other.trim() : null;
+        break;
+      }
+      default:
+        return;
+    }
     history.push({
       sequence: index + 1,
       fixtureId: entry.target,
       role: entry.role,
-      action: entry.action === "result:review" ? "approved" : "reopened",
-      reason: entry.action === "result:reopen-reason" ? entry.value.trim() : null,
+      action,
+      reason,
+      ...(side ? { side } : {}),
     });
   });
   return history;
