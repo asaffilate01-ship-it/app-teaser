@@ -78,7 +78,9 @@ export function practiceCupFinalists(workspace: DemoWorkspace): string[] | null 
   const teams = cup.semifinals.map((tie) =>
     tie.fixtureId ? practiceCupWinner(workspace, tie.fixtureId) : tie.home,
   );
-  return teams.length === 2 && teams.every((team): team is string => !!team) && teams[0] !== teams[1]
+  return teams.length === 2 &&
+    teams.every((team): team is string => !!team) &&
+    teams[0] !== teams[1]
     ? teams
     : null;
 }
