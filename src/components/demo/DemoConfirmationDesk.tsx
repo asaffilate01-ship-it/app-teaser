@@ -32,8 +32,8 @@ export function DemoConfirmationDesk({
     return (
       <div className="space-y-2 rounded-lg border border-border p-3">
         <p className="office-meta">
-          Optional two-side practice handover. Once requested, both fictional representatives
-          must confirm before a competition administrator can approve this result.
+          Optional two-side practice handover. Once requested, both fictional representatives must
+          confirm before a competition administrator can approve this result.
         </p>
         <button
           type="button"
