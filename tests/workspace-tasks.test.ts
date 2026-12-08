@@ -26,5 +26,7 @@ test("administrative shortcuts adapt to the organisation and available sections"
     ["messages"],
   );
   assert.deepEqual(workspaceTasks("viewer", "club", []), []);
-  assert.ok(!workspaceTasks("viewer", "club", platformSections).some((task) => task.section === "safety"));
+  assert.ok(
+    !workspaceTasks("viewer", "club", platformSections).some((task) => task.section === "safety"),
+  );
 });
