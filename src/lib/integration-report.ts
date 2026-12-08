@@ -109,3 +109,31 @@ export const integrationStatusLabels: Record<IntegrationCheckStatus, string> = {
   disabled: "Disabled",
   unverified: "Not verified",
 };
+
+/** Put blockers and missing proof ahead of optional or configured services. */
+export function integrationChecksForDisplay(report: IntegrationReport, needsActionOnly: boolean) {
+  const priorities: Record<IntegrationCheckStatus, number> = {
+    missing: 0,
+    unavailable: 1,
+    unverified: 2,
+    configured: 3,
+    verified: 4,
+    disabled: 5,
+  };
+  return report.checks
+    .filter((check) => !needsActionOnly || priorities[check.status] < 3)
+    .sort((a, b) => priorities[a.status] - priorities[b.status]);
+}
+
+/** Copy only known check names and enum values, never provider details or identifiers. */
+export function safeIntegrationSummary(report: IntegrationReport, nowMs: number): string | null {
+  if (!integrationReportCurrent(report, nowMs)) return null;
+  return [
+    "CricLume configuration report — not production release approval",
+    "Checked: " + new Date(report.checkedAt).toISOString(),
+    ...requiredChecks.map(([id, label]) => {
+      const check = report.checks.find((item) => item.id === id);
+      return label + ": " + (check ? integrationStatusLabels[check.status] : "Not returned");
+    }),
+  ].join("\n");
+}
