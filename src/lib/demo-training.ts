@@ -41,6 +41,7 @@ import { applyDemoConsent, type DemoConsent } from "./demo-consent.ts";
 import { applyDemoFamily, demoLinkedPlayers } from "./demo-family.ts";
 import { applyDemoOfficials, seedDemoOfficials, type DemoOfficials } from "./demo-officials.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
+import { createPracticeCup, practiceCupFinalists, type PracticeCup } from "./demo-cup.ts";
 import {
   practiceConfirmationSide,
   practiceConfirmationsComplete,
@@ -254,6 +255,7 @@ export type DemoWorkspace = {
   store: DemoStore;
   travel: DemoTravel;
   fixtures: DemoFixture[];
+  cup: PracticeCup | null;
   grounds: DemoGround[];
   groundBookings: DemoGroundBookings;
   coaching: DemoCoaching;
@@ -321,6 +323,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
       { id: "ground-2", name: "Practice Oval" },
     ],
     fixtures,
+    cup: null,
     matchday: seedDemoMatchday(id, teams, fixtures),
     store: seedDemoStore(id),
     travel: seedDemoTravel(id),
@@ -399,7 +402,7 @@ function practiceMatch(workspace: DemoWorkspace, fixture: DemoFixture) {
         "Practice ground",
       weather: "Dry",
       startTime: fixture.startsAt ?? new Date().toISOString(),
-      rules: { freeHit: true },
+      rules: { freeHit: true, ...(fixture.cupStage ? { superOver: true } : {}) },
     },
   });
 }
@@ -600,6 +603,42 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       if (workspace.responses[role] === response) return state;
       return commit({ ...workspace, responses: { ...workspace.responses, [role]: response } });
     }
+    case "cup:create": {
+      if (!can(role, "competition.manage") || workspace.cup) return state;
+      const created = createPracticeCup(workspace, command.value, "cup-" + id, role);
+      if (!created || workspace.fixtures.length + created.fixtures.length + 1 > demoFixtureLimit)
+        return state;
+      return commit({
+        ...workspace,
+        cup: created.cup,
+        fixtures: [...workspace.fixtures, ...created.fixtures],
+      });
+    }
+    case "cup:final": {
+      const cup = workspace.cup;
+      if (
+        !can(role, "competition.manage") ||
+        !cup ||
+        command.target !== cup.id ||
+        cup.finalId ||
+        workspace.fixtures.length >= demoFixtureLimit
+      )
+        return state;
+      const finalists = practiceCupFinalists(workspace);
+      if (!finalists) return state;
+      const final: DemoFixture = {
+        id: cup.id + "-final",
+        home: finalists[0]!,
+        away: finalists[1]!,
+        cupStage: "final",
+        roundName: "Cup final",
+      };
+      return commit({
+        ...workspace,
+        cup: { ...cup, finalId: final.id },
+        fixtures: [...workspace.fixtures, final],
+      });
+    }
     case "competition:rules": {
       if (
         !can(role, "competition.manage") ||
@@ -730,6 +769,11 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       const confirmation = workspace.resultConfirmations[fixture.id];
       if (command.action === "result:review" && !reviewed) {
         if (
+          fixture.cupStage &&
+          (!can(role, "competition.manage") || !matchResult(match)?.winnerTeamId)
+        )
+          return state;
+        if (
           confirmation &&
           (!can(role, "competition.manage") || !practiceConfirmationsComplete(confirmation))
         )
@@ -745,7 +789,8 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       )
         return state;
       if (command.action !== "result:review" && reviewed) {
-        if (confirmation && !can(role, "competition.manage")) return state;
+        if ((confirmation || fixture.cupStage) && !can(role, "competition.manage")) return state;
+        if (fixture.cupStage === "semifinal" && workspace.cup?.finalId) return state;
         return commit({
           ...workspace,
           reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
@@ -988,7 +1033,7 @@ function practiceNrrFacts(match: CricketMatch, winnerTeamId: string | null) {
 export function demoLeagueTable(workspace: DemoWorkspace) {
   const fixtures: CompletedFixture[] = [];
   for (const fixture of workspace.fixtures) {
-    if (!workspace.reviewedResults.includes(fixture.id)) continue;
+    if (fixture.cupStage || !workspace.reviewedResults.includes(fixture.id)) continue;
     const match = workspace.matches[fixture.id];
     if (!match || match.status !== "completed") continue;
     const result = matchResult(match);
