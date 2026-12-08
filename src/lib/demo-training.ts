@@ -42,6 +42,11 @@ import { applyDemoFamily, demoLinkedPlayers } from "./demo-family.ts";
 import { applyDemoOfficials, seedDemoOfficials, type DemoOfficials } from "./demo-officials.ts";
 import type { ProposedFixture } from "./fixture-builder.ts";
 import {
+  practiceConfirmationSide,
+  practiceConfirmationsComplete,
+  type PracticeConfirmationRound,
+} from "./demo-result-confirmations.ts";
+import {
   currentPracticeRules,
   initialPracticeRules,
   parsePracticePoints,
@@ -256,6 +261,7 @@ export type DemoWorkspace = {
   officials: DemoOfficials;
   matches: Record<string, CricketMatch>;
   reviewedResults: string[];
+  resultConfirmations: Record<string, PracticeConfirmationRound>;
   pointAdjustments: DemoPointAdjustment[];
   ruleHistory: PracticeRuleVersion[];
   steps: string[];
@@ -324,6 +330,7 @@ function seedWorkspace(id: string, name: string, kind: DemoKind): DemoWorkspace 
     officials: seedDemoOfficials(id),
     matches: {},
     reviewedResults: [],
+    resultConfirmations: {},
     pointAdjustments: [],
     ruleHistory: initialPracticeRules(),
     steps: [],
@@ -665,6 +672,55 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         pointAdjustments: [...workspace.pointAdjustments, adjustment],
       });
     }
+    case "result:request-confirmations":
+    case "result:reset-confirmations":
+    case "result:confirm":
+    case "result:dispute": {
+      const fixture = workspace.fixtures.find((item) => item.id === command.target);
+      const match = fixture && workspace.matches[fixture.id];
+      if (
+        !fixture ||
+        !match ||
+        match.status !== "completed" ||
+        !matchResult(match) ||
+        workspace.reviewedResults.includes(fixture.id)
+      )
+        return state;
+      const previous = workspace.resultConfirmations[fixture.id];
+      let next: PracticeConfirmationRound;
+      if (command.action === "result:request-confirmations") {
+        if (!can(role, "competition.manage") || previous) return state;
+        next = { round: id };
+      } else if (command.action === "result:reset-confirmations") {
+        if (
+          !can(role, "competition.manage") ||
+          !previous ||
+          command.value !== previous.round ||
+          (!previous.home && !previous.away) ||
+          command.other.trim().length < 3
+        )
+          return state;
+        next = { round: id };
+      } else {
+        const side = practiceConfirmationSide(role);
+        if (!side || !previous || previous[side] || command.value !== previous.round)
+          return state;
+        const reason = command.other.trim();
+        if (command.action === "result:dispute" ? reason.length < 3 : reason !== "")
+          return state;
+        next = {
+          ...previous,
+          [side]: {
+            status: command.action === "result:confirm" ? "confirmed" : "disputed",
+            reason,
+          },
+        };
+      }
+      return commit({
+        ...workspace,
+        resultConfirmations: { ...workspace.resultConfirmations, [fixture.id]: next },
+      });
+    }
     case "result:review":
     case "result:reopen":
     case "result:reopen-reason": {
@@ -673,11 +729,18 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
       const match = fixture && workspace.matches[fixture.id];
       if (!fixture || !match || match.status !== "completed" || !matchResult(match)) return state;
       const reviewed = workspace.reviewedResults.includes(fixture.id);
-      if (command.action === "result:review" && !reviewed)
+      const confirmation = workspace.resultConfirmations[fixture.id];
+      if (command.action === "result:review" && !reviewed) {
+        if (
+          confirmation &&
+          (!can(role, "competition.manage") || !practiceConfirmationsComplete(confirmation))
+        )
+          return state;
         return commit({
           ...workspace,
           reviewedResults: [...workspace.reviewedResults, fixture.id],
         });
+      }
       if (
         command.action === "result:reopen-reason" &&
         (command.value.trim().length < 3 || command.value.length > 160)
@@ -687,6 +750,9 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         return commit({
           ...workspace,
           reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
+          resultConfirmations: confirmation
+            ? { ...workspace.resultConfirmations, [fixture.id]: { round: id } }
+            : workspace.resultConfirmations,
         });
       return state;
     }
@@ -711,7 +777,13 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
               ? startNextInnings(match)
               : match;
       if (updated === previous) return state;
-      return commit({ ...workspace, matches: { ...workspace.matches, [fixture.id]: updated } });
+      return commit({
+        ...workspace,
+        matches: { ...workspace.matches, [fixture.id]: updated },
+        resultConfirmations: workspace.resultConfirmations[fixture.id]
+          ? { ...workspace.resultConfirmations, [fixture.id]: { round: id } }
+          : workspace.resultConfirmations,
+      });
     }
     default:
       return state;
