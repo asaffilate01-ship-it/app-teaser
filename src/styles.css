@@ -650,7 +650,7 @@
 }
 .workspace-rail {
   position: sticky;
-  top: 5.5rem;
+  top: calc(var(--criclume-header-height, 5.5rem) + 0.5rem);
   /* Phones and tablets use the bottom menu; the side list only shows on wide screens. */
   display: none;
   flex-direction: column;
@@ -747,7 +747,7 @@
 @media (min-width: 1024px) {
   .workspace-nav:has(> .workspace-rail) {
     position: sticky;
-    top: 5.5rem;
+    top: calc(var(--criclume-header-height, 5.5rem) + 0.5rem);
     margin: 1.5rem 0 0;
     padding: 0;
     border: 0;
@@ -755,7 +755,7 @@
   }
   .workspace-rail {
     position: static;
-    max-height: calc(100dvh - 6.5rem);
+    max-height: calc(100dvh - var(--criclume-header-height, 5.5rem) - 1rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
