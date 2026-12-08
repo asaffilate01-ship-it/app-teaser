@@ -746,7 +746,8 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
         (command.value.trim().length < 3 || command.value.length > 160)
       )
         return state;
-      if (command.action !== "result:review" && reviewed)
+      if (command.action !== "result:review" && reviewed) {
+        if (confirmation && !can(role, "competition.manage")) return state;
         return commit({
           ...workspace,
           reviewedResults: workspace.reviewedResults.filter((id) => id !== fixture.id),
@@ -754,6 +755,7 @@ export function applyDemoCommand(state: DemoState, command: DemoCommand): DemoSt
             ? { ...workspace.resultConfirmations, [fixture.id]: { round: id } }
             : workspace.resultConfirmations,
         });
+      }
       return state;
     }
     case "start":
