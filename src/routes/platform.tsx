@@ -1105,6 +1105,14 @@ function Overview({
         available={platformSections}
         onOpen={onOpenSection}
       />
+      <div className="grid grid-cols-2 gap-2 sm:hidden" aria-label="Match-day tools">
+        <Link to="/umpire" className="action-secondary min-h-11 justify-center">
+          Umpiring
+        </Link>
+        <Link to="/check" className="action-secondary min-h-11 justify-center">
+          Check scoring
+        </Link>
+      </div>
       {can(role, "match.manage") && (
         <SetupChecklist
           counts={{
