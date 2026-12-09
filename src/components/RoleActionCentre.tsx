@@ -30,8 +30,7 @@ export function RoleActionCentre({
         Where would you like to start?
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Shortcuts to your day-to-day work. Counts reflect the last loaded records; access and plan checks still
-        apply.
+        Shortcuts to your work. Counts reflect loaded records; access and plan checks apply.
       </p>
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {actions.map((action) => (
