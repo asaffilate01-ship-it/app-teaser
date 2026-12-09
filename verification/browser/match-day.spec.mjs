@@ -95,3 +95,64 @@ test("language preference remains accessible and persists across a page reload",
   await page.goto("/app");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("a loaded scorer continues offline and restores a separate private backup", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/app");
+  const main = page.locator("main");
+  await expect(main.getByRole("heading", { name: "Your matches" })).toBeVisible();
+  await main.getByRole("button", { name: "New match", exact: true }).click();
+  await main.getByPlaceholder("Enter home team").fill("Offline North");
+  await main.getByPlaceholder("Enter away team").fill("Offline South");
+  await main.locator("textarea").nth(0).fill("Batter One\nBatter Two\nBatter Three");
+  await main.locator("textarea").nth(1).fill("Bowler One\nBowler Two\nBowler Three");
+  await main.getByRole("button", { name: "Start scoring", exact: true }).click();
+  await expect(page.getByRole("button", { name: "4 runs", exact: true })).toBeVisible();
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "4 runs", exact: true }).click();
+    await page.getByRole("button", { name: "2 runs", exact: true }).click();
+    await page.getByRole("button", { name: "Undo last ball", exact: true }).click();
+    await page.getByRole("button", { name: "Back to matches", exact: true }).click();
+    await expect(main.getByText("4/0", { exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const rows = JSON.parse(localStorage.getItem("criclume.matches.v1") ?? "[]");
+          return rows[0]?.innings?.[0]?.deliveries?.length;
+        }),
+      )
+      .toBe(1);
+  } finally {
+    await context.setOffline(false);
+  }
+  await page.reload();
+  await expect(main.getByText("4/0", { exact: true })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await main.getByRole("button", { name: /Download private backup for/ }).click();
+  const backup = await download;
+  const file = await backup.path();
+  expect(file).not.toBeNull();
+  const more = main.locator("#scorer-more");
+  await more.locator("summary").click();
+  await more.locator('input[type="file"]').setInputFiles(file);
+  await expect(more.getByRole("button", { name: "Import 1 local copy" })).toBeVisible();
+  await expect(main.locator("article.match-card")).toHaveCount(1);
+  await more.getByRole("button", { name: "Import 1 local copy" }).click();
+  await expect(main.locator("article.match-card")).toHaveCount(2);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const rows = JSON.parse(localStorage.getItem("criclume.matches.v1") ?? "[]");
+        return rows.length === 2 &&
+          new Set(rows.map((row) => row.id)).size === 2 &&
+          rows.some((row) => row.id.startsWith("restored-")) &&
+          rows.every((row) => row.innings[0].deliveries.length === 1);
+      }),
+    )
+    .toBe(true);
+  await page.reload();
+  await expect(main.locator("article.match-card")).toHaveCount(2);
+});
