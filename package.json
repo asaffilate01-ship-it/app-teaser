@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "npm run typecheck && npm run test && npm run lint && npm run build",
-    "test:database": "node verification/analysis-database.mjs"
+    "test:database": "node verification/analysis-database.mjs",
+    "test:browser": "playwright test --config playwright.config.mjs"
   },
   "overrides": {
     "js-yaml": "^4.3.2",
@@ -90,6 +91,7 @@
     "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "2.28.0",
+    "@playwright/test": "1.65.2",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
