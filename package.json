@@ -21,7 +21,7 @@
     "rolldown": "1.2.1",
     "seroval": "1.6.11",
     "source-map-js": "^1.2.2",
-    "@tanstack/start-server-core": "1.169.39",
+    "@tanstack/start-server-core": "1.169.45",
     "vite": "8.1.6",
     "zod": "^4.6.7"
   },
