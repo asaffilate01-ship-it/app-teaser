@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { Download, Share, SquarePlus, X } from "lucide-react";
 import {
   Dialog,
@@ -34,36 +35,65 @@ if (typeof window !== "undefined") {
   });
 }
 
+function subscribeInstallMode(notify: () => void) {
+  const media = window.matchMedia("(display-mode: standalone)");
+  listeners.add(notify);
+  media.addEventListener("change", notify);
+  return () => {
+    listeners.delete(notify);
+    media.removeEventListener("change", notify);
+  };
+}
+
+function currentInstallMode(): InstallMode {
+  return installMode({
+    userAgent: navigator.userAgent,
+    standalone:
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as { standalone?: boolean }).standalone === true,
+    canPrompt: deferredPrompt !== null,
+    maxTouchPoints: navigator.maxTouchPoints,
+  });
+}
+
 function useInstallMode(): InstallMode {
-  const [mode, setMode] = useState<InstallMode>("none");
-  useEffect(() => {
-    const update = () =>
-      setMode(
-        installMode({
-          userAgent: navigator.userAgent,
-          standalone:
-            window.matchMedia("(display-mode: standalone)").matches ||
-            (navigator as { standalone?: boolean }).standalone === true,
-          canPrompt: deferredPrompt !== null,
-          maxTouchPoints: navigator.maxTouchPoints,
-        }),
-      );
-    update();
-    listeners.add(update);
-    return () => {
-      listeners.delete(update);
-    };
-  }, []);
-  return mode;
+  return useSyncExternalStore(subscribeInstallMode, currentInstallMode, () => "none");
+}
+
+let dismissedForVisit = false;
+const snoozeListeners = new Set<() => void>();
+
+function subscribeSnooze(notify: () => void) {
+  snoozeListeners.add(notify);
+  const changed = (event: StorageEvent) => {
+    if (event.key === null || event.key === INSTALL_DISMISS_KEY) notify();
+  };
+  window.addEventListener("storage", changed);
+  return () => {
+    snoozeListeners.delete(notify);
+    window.removeEventListener("storage", changed);
+  };
+}
+
+function currentSnooze() {
+  try {
+    return dismissedForVisit || installSnoozed(window.localStorage.getItem(INSTALL_DISMISS_KEY));
+  } catch {
+    return dismissedForVisit;
+  }
 }
 
 async function runPrompt() {
   const prompt = deferredPrompt;
   if (!prompt) return;
-  await prompt.prompt();
-  await prompt.userChoice.catch(() => null);
   deferredPrompt = null;
   listeners.forEach((notify) => notify());
+  try {
+    await prompt.prompt();
+    await prompt.userChoice;
+  } catch {
+    toast.error("The browser could not open installation. Use its install or share menu.");
+  }
 }
 
 function IosSteps({ mode }: { mode: InstallMode }) {
@@ -125,22 +155,16 @@ export function InstallButton() {
 /** One-time banner on phones, dismissible for 30 days. */
 export function InstallBanner() {
   const mode = useInstallMode();
-  const [snoozed, setSnoozed] = useState(true);
-  useEffect(() => {
-    try {
-      setSnoozed(installSnoozed(window.localStorage.getItem(INSTALL_DISMISS_KEY)));
-    } catch {
-      setSnoozed(false);
-    }
-  }, []);
+  const snoozed = useSyncExternalStore(subscribeSnooze, currentSnooze, () => true);
   if (snoozed || mode === "installed" || mode === "none") return null;
   const dismiss = () => {
     try {
       window.localStorage.setItem(INSTALL_DISMISS_KEY, new Date().toISOString());
     } catch {
-      // Private mode: the banner simply comes back next visit.
+      // Private mode: remember the choice only for the current visit.
     }
-    setSnoozed(true);
+    dismissedForVisit = true;
+    snoozeListeners.forEach((notify) => notify());
   };
   return (
     <aside className="install-banner" aria-label="Install the app">

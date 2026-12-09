@@ -60,6 +60,7 @@ import { RainPanel } from "@/components/scorer/RainPanel";
 import { DayPanel } from "@/components/scorer/DayPanel";
 import { StoppagePanel } from "@/components/scorer/StoppagePanel";
 import { InstallBanner } from "@/components/app-shell/InstallApp";
+import { OfflinePreparation } from "@/components/scorer/OfflinePreparation";
 import {
   RetirePanel,
   SquadPanel,
@@ -501,6 +502,7 @@ export function CricketApp() {
         <>
           <Dashboard
             matches={matches}
+            deviceSaved={saved && !storageIssue}
             onNew={() => setScreen("setup")}
             onOpen={openMatch}
             onDelete={removeMatch}
@@ -542,12 +544,14 @@ function openMoreSection() {
 
 function Dashboard({
   matches,
+  deviceSaved,
   onNew,
   onOpen,
   onDelete,
   onImport,
 }: {
   matches: CricketMatch[];
+  deviceSaved: boolean;
   onNew: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
@@ -588,6 +592,7 @@ function Dashboard({
             </button>
           </section>
 
+          <OfflinePreparation deviceSaved={deviceSaved} />
           <section className="space-y-4">
             <div className="flex items-end justify-between gap-3">
               <div>

@@ -29,3 +29,5 @@ not treated as a finished camera product.
 ## Eight-phase acceptance evidence
 
 The administrator integration-readiness report now separates the Omniqora connector switch, approved selected-organisation binding, MCP switch and paid-AI configuration. These are read-only presence checks and do not call a model or grant an entitlement. The eight-phase evidence panel is a checklist of remaining operational tests, not a release certificate. Keep paid AI, external recording and MCP disabled until separately approved and tested. Older deployed functions that omit new checks will be marked incomplete.
+
+The scorer dashboard includes a read-only offline preparation check for worker control, cached shell, readable device storage, coordinated writes and persistence. This does not certify the current cache version or cloud match recovery; run the physical offline pilot before launch.
