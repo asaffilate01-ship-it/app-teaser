@@ -36,6 +36,8 @@ const requiredChecks = [
   ["video", "Video processing"],
   ["rain", "Rain-rule provider"],
   ["omniqora", "Omniqora"],
+  ["omniqora-link", "Selected organisation AI binding"],
+  ["mcp", "Read-only MCP connector"],
   ["cloud-capture", "Cloud camera recording"],
   ["cloud-match-auto", "Automatic cloud recording"],
   ["cloud-archive-check", "Cloud archive inspection"],
@@ -143,4 +145,72 @@ export function safeIntegrationSummary(report: IntegrationReport, nowMs: number)
 /** Matches the integration-readiness Edge Function's active membership roles. */
 export function canCheckIntegrationReadiness(role: PlatformRole): boolean {
   return ["owner", "league_admin", "club_admin"].includes(role);
+}
+
+export const releaseEvidencePhases = [
+  {
+    title: "1. Infrastructure",
+    checks: ["core", "backup"],
+    evidence:
+      "Confirm deployed schema, TLS, monitoring, access policies and database/Storage restore.",
+  },
+  {
+    title: "2. Match-day reliability",
+    checks: ["core"],
+    evidence:
+      "Test two-device scoring, offline replay, conflicts, corrections and result sign-off.",
+  },
+  {
+    title: "3. Role-based workspaces",
+    checks: ["core", "analysis"],
+    evidence: "Test each authorised role, tenant switching, safeguarding and restricted records.",
+  },
+  {
+    title: "4. Native and PWA",
+    checks: [],
+    evidence: "Test supported iOS/Android devices, offline installation and signed native builds.",
+  },
+  {
+    title: "5. Club commerce",
+    checks: ["billing", "email"],
+    evidence: "Reconcile test payments, subscription changes, receipts and webhook retries.",
+  },
+  {
+    title: "6. Broadcasting",
+    checks: [
+      "media",
+      "video",
+      "cloud-capture",
+      "cloud-match-auto",
+      "cloud-archive-check",
+      "private-media-import",
+    ],
+    evidence:
+      "Test consented camera pairing, network recovery, recording, private storage and deletion.",
+  },
+  {
+    title: "7. AI and MCP",
+    checks: ["intelligence", "omniqora", "omniqora-link", "mcp", "paid-ai"],
+    evidence:
+      "Verify tenant credentials, worker certification, privacy, budget limits and read-only tools.",
+  },
+  {
+    title: "8. Public experience",
+    checks: ["core", "rain"],
+    evidence:
+      "Test public scores, publication revocation, accessibility, sharing and fixture calendars.",
+  },
+] as const;
+
+/** Evidence roadmap, never a release approval or inference of live provider acceptance. */
+export function releaseEvidence(report: IntegrationReport) {
+  return releaseEvidencePhases.map((phase) => ({
+    title: phase.title,
+    evidence: phase.evidence,
+    checks: phase.checks.map((id) => ({
+      id,
+      label: requiredChecks.find(([key]) => key === id)?.[1] ?? id,
+      status: report.checks.find((check) => check.id === id)?.status ?? ("not-returned" as const),
+    })),
+  }));
 }

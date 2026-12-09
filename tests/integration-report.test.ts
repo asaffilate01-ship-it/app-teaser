@@ -6,6 +6,7 @@ import {
   integrationReportCurrent,
   integrationReportLifetimeMs,
   parseIntegrationReport,
+  releaseEvidence,
   safeIntegrationSummary,
   summarizeIntegrationReport,
 } from "../src/lib/integration-report.ts";
@@ -114,4 +115,29 @@ test("configuration access matches server role checks and does not grant billing
   assert.equal(canCheckIntegrationReadiness("viewer"), false);
   assert.equal(canCheckIntegrationReadiness("treasurer"), false);
   assert.equal(canCheckIntegrationReadiness("coach"), false);
+});
+
+test("all eight release phases show missing and configured evidence without certifying deployment", () => {
+  const report = parseIntegrationReport({
+    checkedAt,
+    checks: [
+      core,
+      { ...core, id: "mcp", status: "configured", detail: "private value" },
+      { ...core, id: "paid-ai", status: "disabled" },
+    ],
+  });
+  assert.ok(report);
+  const phases = releaseEvidence(report);
+  assert.equal(phases.length, 8);
+  assert.equal(phases[3]?.checks.length, 0);
+  assert.equal(phases[6]?.checks.find((check) => check.id === "mcp")?.status, "configured");
+  assert.equal(
+    phases[6]?.checks.find((check) => check.id === "omniqora-link")?.status,
+    "not-returned",
+  );
+  assert.doesNotMatch(JSON.stringify(phases), /private value/);
+  assert.match(
+    safeIntegrationSummary(report, now) ?? "",
+    /Read-only MCP connector: Configuration present/,
+  );
 });

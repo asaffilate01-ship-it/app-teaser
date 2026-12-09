@@ -6,6 +6,7 @@ import {
   integrationReportLifetimeMs,
   integrationStatusLabels,
   parseIntegrationReport,
+  releaseEvidence,
   safeIntegrationSummary,
   summarizeIntegrationReport,
   type IntegrationReport,
@@ -172,6 +173,35 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
               </p>
             </div>
           )}
+          <details className="mt-4 rounded-xl border border-border p-3">
+            <summary className="cursor-pointer py-2 text-sm font-semibold">
+              Eight-phase release acceptance
+            </summary>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Configuration is not release approval. Each phase still needs live tests.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {releaseEvidence(report).map((phase) => (
+                <section key={phase.title} className="min-w-0 rounded-lg border border-border p-3">
+                  <h4 className="text-sm font-semibold">{phase.title}</h4>
+                  <p className="mt-2 text-xs text-muted-foreground">{phase.evidence}</p>
+                  <ul className="mt-2 space-y-1 text-xs">
+                    {phase.checks.map((check) => (
+                      <li key={check.id} className="flex flex-wrap justify-between gap-x-2">
+                        <span>{check.label}</span>
+                        <span className="font-semibold">
+                          {check.status === "not-returned"
+                            ? "Not returned"
+                            : integrationStatusLabels[check.status]}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs font-semibold">Live acceptance required</p>
+                </section>
+              ))}
+            </div>
+          </details>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <div
               role="group"

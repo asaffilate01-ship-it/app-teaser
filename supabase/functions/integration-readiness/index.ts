@@ -41,7 +41,6 @@ Deno.serve(async (request) => {
         ["VIDEO_TRANSCODE_ENDPOINT", "VIDEO_TRANSCODE_API_KEY", "VIDEO_CALLBACK_SECRET"],
       ],
       ["rain", "Rain-rule provider", ["RAIN_RULE_PROVIDER_URL", "RAIN_RULE_PROVIDER_KEY"]],
-      ["omniqora", "Omniqora", ["OMNIQORA_INTELLIGENCE_URL", "OMNIQORA_SERVICE_AUTH"]],
     ] as const)
       checks.push({
         id,
@@ -49,6 +48,42 @@ Deno.serve(async (request) => {
         status: keys.every((k) => Boolean(Deno.env.get(k)?.trim())) ? "configured" : "missing",
         detail: "Configuration presence only. Provider acceptance requires a live test.",
       });
+    const omniqoraEnabled = Deno.env.get("OMNIQORA_CRICLUME_ENABLED") === "true";
+    const omniqoraConfigured = ["OMNIQORA_INTELLIGENCE_URL", "OMNIQORA_SERVICE_AUTH"].every((key) =>
+      Boolean(Deno.env.get(key)?.trim()),
+    );
+    const { data: link, error: linkError } = await client
+      .from("criclume_omniqora_links")
+      .select("enabled,approved_at,approved_by")
+      .eq("organisation_id", body.organisationId)
+      .maybeSingle();
+    const linkApproved = Boolean(link?.enabled && link.approved_at && link.approved_by);
+    checks.push({
+      id: "omniqora",
+      label: "Omniqora connector",
+      status: !omniqoraEnabled ? "disabled" : omniqoraConfigured ? "configured" : "missing",
+      detail: "Switch and configuration only. Tenant binding and service acceptance are separate.",
+    });
+    checks.push({
+      id: "omniqora-link",
+      label: "Selected organisation AI binding",
+      status: linkError
+        ? "unavailable"
+        : linkApproved
+          ? "configured"
+          : link
+            ? "disabled"
+            : "missing",
+      detail:
+        "Checks approved binding presence for this organisation only. No tenant ID is returned.",
+    });
+    checks.push({
+      id: "mcp",
+      label: "Read-only MCP evidence connector",
+      status: Deno.env.get("CRICLUME_MCP_ENABLED") === "true" ? "configured" : "disabled",
+      detail:
+        "Switch only. Test authentication, tenant isolation and evidence minimisation separately.",
+    });
     const cloudCaptureKeys = [
       "LIVEKIT_URL",
       "LIVEKIT_API_KEY",
@@ -118,7 +153,12 @@ Deno.serve(async (request) => {
     checks.push({
       id: "paid-ai",
       label: "Paid AI switch",
-      status: Deno.env.get("OMNIQORA_CRICLUME_PAID_ENABLED") === "true" ? "configured" : "disabled",
+      status:
+        Deno.env.get("OMNIQORA_CRICLUME_PAID_ENABLED") !== "true"
+          ? "disabled"
+          : omniqoraEnabled && omniqoraConfigured && linkApproved && !linkError
+            ? "configured"
+            : "missing",
       detail: "Worker certification, tenant approval and metering are separate checks.",
     });
     checks.push({
