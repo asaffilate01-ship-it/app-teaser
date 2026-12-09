@@ -34,6 +34,8 @@ import { SafeguardingWorkspace } from "@/components/office/SafeguardingWorkspace
 import { canViewDemoCoaching } from "@/lib/demo-coaching";
 import { canViewDemoSafety } from "@/lib/demo-consent";
 import { projectDemoOffice } from "@/lib/demo-matchday";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { practiceCalendarAnchor, practiceScopeCurrent } from "@/lib/practice-calendar";
 import { canViewDemoBookings, projectDemoBookings } from "@/lib/demo-bookings";
 import { DemoTrainingEvidence } from "@/components/demo/DemoTrainingEvidence";
 import { demoAssessments } from "@/lib/demo-assessments";
@@ -111,6 +113,7 @@ function DemoRoute() {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [storageFailed, setStorageFailed] = useState(false);
+  const now = useMatchdayClock();
 
   useEffect(() => {
     try {
@@ -168,13 +171,14 @@ function DemoRoute() {
           )
         }
       />
-      {!ready ? (
+      {!ready || now === null ? (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg p-6">
           Loading training centre…
         </main>
       ) : state ? (
         <DemoWorkspaceView
           state={state}
+          now={now}
           save={save}
           readCurrent={() => currentState.current}
           storageFailed={storageFailed}
@@ -226,11 +230,13 @@ function DemoRoute() {
 
 function DemoWorkspaceView({
   state,
+  now,
   save,
   readCurrent,
   storageFailed,
 }: {
   state: DemoState;
+  now: number;
   save: (state: DemoState) => void;
   readCurrent: () => DemoState | null;
   storageFailed: boolean;
@@ -243,8 +249,14 @@ function DemoWorkspaceView({
   const [tab, setTab] = useState<Destination>("overview");
   const [feedback, setFeedback] = useState("");
   const scopeVersion = useRef(0);
-  const renderVersion = scopeVersion.current;
-  const currentScope = () => readCurrent() === state && scopeVersion.current === renderVersion;
+  const [renderVersion, setRenderVersion] = useState(0);
+  const advanceScope = () => {
+    scopeVersion.current += 1;
+    setRenderVersion(scopeVersion.current);
+  };
+  const currentScope = () =>
+    practiceScopeCurrent(readCurrent(), state, scopeVersion.current, renderVersion);
+  const practiceNow = practiceCalendarAnchor(now);
   const workspace =
     state.workspaces.find((item) => item.id === workspaceId) ?? state.workspaces[0]!;
   const activeOfficial =
@@ -259,12 +271,12 @@ function DemoWorkspaceView({
   const activeSupplier =
     workspace.suppliers.find((item) => item.id === supplierId)?.id ?? workspace.suppliers[0]!.id;
   const academyClub =
-    role !== "supplier" ? projectDemoOffice(workspace, role, Date.now()).club : null;
+    role !== "supplier" ? projectDemoOffice(workspace, role, practiceNow).club : null;
   const assessments = demoAssessments(
     workspace,
     role,
     state.journal,
-    localPaymentDay(),
+    localPaymentDay(new Date(now)),
     activeSupplier,
     projectDemoBookings(state.workspaces, workspace, role).bookings,
   );
@@ -295,7 +307,7 @@ function DemoWorkspaceView({
     save(next);
     setFeedback("Practice change recorded. Switch roles to see the handover.");
     if (action === "workspace") {
-      scopeVersion.current += 1;
+      advanceScope();
       setWorkspaceId(next.workspaces.at(-1)!.id);
       setSupplierId("supplier-1");
       setOfficialId("official-1");
@@ -315,7 +327,7 @@ function DemoWorkspaceView({
   };
   const reset = () => {
     if (!window.confirm("Reset all five practice organisations and remove added records?")) return;
-    scopeVersion.current += 1;
+    advanceScope();
     save(createDemoState());
     setWorkspaceId("demo-1");
     setRole("owner");
@@ -349,7 +361,7 @@ function DemoWorkspaceView({
             className="scorer-input"
             value={workspace.id}
             onChange={(event) => {
-              scopeVersion.current += 1;
+              advanceScope();
               setWorkspaceId(event.target.value);
               setSupplierId("supplier-1");
               setOfficialId("official-1");
@@ -370,7 +382,7 @@ function DemoWorkspaceView({
             value={officialMode ? "official" : role}
             onChange={(event) => {
               if (event.target.value === "official") {
-                scopeVersion.current += 1;
+                advanceScope();
                 setRole("viewer");
                 setOfficialMode(true);
                 setFeedback("");
@@ -378,7 +390,7 @@ function DemoWorkspaceView({
               }
               const next = demoRoles.find((item) => item === event.target.value);
               if (!next) return;
-              scopeVersion.current += 1;
+              advanceScope();
               setRole(next);
               setOfficialMode(false);
               setTab(
@@ -426,7 +438,7 @@ function DemoWorkspaceView({
               className="scorer-input"
               value={activeOfficial}
               onChange={(event) => {
-                scopeVersion.current += 1;
+                advanceScope();
                 setOfficialId(event.target.value);
                 setFeedback("");
               }}
@@ -454,7 +466,7 @@ function DemoWorkspaceView({
             role={role}
             supplierId={activeSupplier}
             onSelectSupplier={(id) => {
-              scopeVersion.current += 1;
+              advanceScope();
               setSupplierId(id);
             }}
             dispatch={dispatch}
@@ -636,7 +648,7 @@ function DemoWorkspaceView({
                   role={role}
                   supplierId={activeSupplier}
                   onSelectSupplier={(id) => {
-                    scopeVersion.current += 1;
+                    advanceScope();
                     setSupplierId(id);
                   }}
                   dispatch={dispatch}
@@ -661,6 +673,7 @@ function DemoWorkspaceView({
             )}
             {tab === "matchday" && demoMatchdayEnabled(role) && (
               <DemoMatchdayDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspace={workspace}
                 role={role}
@@ -680,6 +693,7 @@ function DemoWorkspaceView({
             )}
             {tab === "access" && (
               <DemoFamilyDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspace={workspace}
                 role={role}
@@ -698,6 +712,7 @@ function DemoWorkspaceView({
             )}
             {tab === "coaching" && canViewDemoCoaching(role) && (
               <DemoCoachingDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspace={workspace}
                 role={role}
@@ -731,6 +746,7 @@ function DemoWorkspaceView({
             )}
             {tab === "bookings" && canViewDemoBookings(role) && (
               <DemoBookingsDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspaces={state.workspaces}
                 workspace={workspace}
@@ -740,6 +756,7 @@ function DemoWorkspaceView({
             )}
             {tab === "travel" && (
               <DemoTravelDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspace={workspace}
                 role={role}
@@ -748,6 +765,7 @@ function DemoWorkspaceView({
             )}
             {tab === "store" && (
               <DemoStoreDesk
+                practiceNow={practiceNow}
                 key={workspace.id + role}
                 workspace={workspace}
                 role={role}
