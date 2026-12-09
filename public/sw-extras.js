@@ -18,6 +18,24 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Notification navigation may only open a public match or the CricLume home page.
+function safeNotificationPath(value) {
+  if (typeof value !== "string" || value.length > 300 || !value.startsWith("/")) return "/";
+  try {
+    const url = new URL(value, self.location.origin);
+    if (
+      url.origin !== self.location.origin ||
+      url.search ||
+      url.hash ||
+      !/^\/(?:scoreboard\/[a-z0-9]+(?:-[a-z0-9]+)*\/?|live\/?|)$/.test(url.pathname)
+    )
+      return "/";
+    return url.pathname;
+  } catch {
+    return "/";
+  }
+}
+
 // Match alerts for fans who turned them on from a public scoreboard. Text is name-free.
 self.addEventListener("push", (event) => {
   let data = {};
@@ -26,7 +44,8 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { title: "CricLume", body: event.data ? event.data.text() : "" };
   }
-  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
+  const url = safeNotificationPath(data.url);
   event.waitUntil(
     self.registration.showNotification(
       String(data.title || "CricLume match update").slice(0, 120),
@@ -43,7 +62,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(
-    (event.notification.data && event.notification.data.url) || "/",
+    safeNotificationPath(event.notification.data && event.notification.data.url),
     self.location.origin,
   ).href;
   event.waitUntil(
