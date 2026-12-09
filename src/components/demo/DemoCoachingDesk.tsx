@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { TrainingWorkspace } from "@/components/training/TrainingWorkspace";
 import { projectDemoOffice } from "@/lib/demo-matchday";
 import { visibleDemoCoaching } from "@/lib/demo-coaching";
@@ -12,18 +12,22 @@ type Dispatch = (action: string, target?: string, value?: string, other?: string
 
 export function DemoCoachingDesk({
   workspace,
+  practiceNow,
   role,
   dispatch,
   readCurrent,
 }: {
   workspace: DemoWorkspace;
+  practiceNow: number;
   role: PlatformRole;
   dispatch: Dispatch;
   readCurrent: () => DemoState | null;
 }) {
   const dispatchRef = useRef(dispatch);
-  dispatchRef.current = dispatch;
-  const { club } = projectDemoOffice(workspace, role, Date.now());
+  useLayoutEffect(() => {
+    dispatchRef.current = dispatch;
+  }, [dispatch]);
+  const { club } = projectDemoOffice(workspace, role, practiceNow);
   const linked = demoLinkedPlayers(workspace, role);
   const coachingClub = can(role, "events.manage")
     ? club
