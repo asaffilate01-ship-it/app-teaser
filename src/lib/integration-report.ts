@@ -1,3 +1,5 @@
+import type { PlatformRole } from "./platform.ts";
+
 /** Configuration evidence only. This report does not authorise production release. */
 export const integrationReportLifetimeMs = 10 * 60_000;
 
@@ -136,4 +138,9 @@ export function safeIntegrationSummary(report: IntegrationReport, nowMs: number)
       return label + ": " + (check ? integrationStatusLabels[check.status] : "Not returned");
     }),
   ].join("\n");
+}
+
+/** Matches the integration-readiness Edge Function's active membership roles. */
+export function canCheckIntegrationReadiness(role: PlatformRole): boolean {
+  return ["owner", "league_admin", "club_admin"].includes(role);
 }
