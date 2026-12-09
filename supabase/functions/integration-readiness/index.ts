@@ -49,8 +49,8 @@ Deno.serve(async (request) => {
         detail: "Configuration presence only. Provider acceptance requires a live test.",
       });
     const omniqoraEnabled = Deno.env.get("OMNIQORA_CRICLUME_ENABLED") === "true";
-    const omniqoraConfigured = ["OMNIQORA_INTELLIGENCE_URL", "OMNIQORA_SERVICE_AUTH"].every(
-      (key) => Boolean(Deno.env.get(key)?.trim()),
+    const omniqoraConfigured = ["OMNIQORA_INTELLIGENCE_URL", "OMNIQORA_SERVICE_AUTH"].every((key) =>
+      Boolean(Deno.env.get(key)?.trim()),
     );
     const { data: link, error: linkError } = await client
       .from("criclume_omniqora_links")
@@ -67,14 +67,22 @@ Deno.serve(async (request) => {
     checks.push({
       id: "omniqora-link",
       label: "Selected organisation AI binding",
-      status: linkError ? "unavailable" : linkApproved ? "configured" : link ? "disabled" : "missing",
-      detail: "Checks approved binding presence for this organisation only. No tenant ID is returned.",
+      status: linkError
+        ? "unavailable"
+        : linkApproved
+          ? "configured"
+          : link
+            ? "disabled"
+            : "missing",
+      detail:
+        "Checks approved binding presence for this organisation only. No tenant ID is returned.",
     });
     checks.push({
       id: "mcp",
       label: "Read-only MCP evidence connector",
       status: Deno.env.get("CRICLUME_MCP_ENABLED") === "true" ? "configured" : "disabled",
-      detail: "Switch only. Test authentication, tenant isolation and evidence minimisation separately.",
+      detail:
+        "Switch only. Test authentication, tenant isolation and evidence minimisation separately.",
     });
     const cloudCaptureKeys = [
       "LIVEKIT_URL",
