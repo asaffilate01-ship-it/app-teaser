@@ -1,0 +1,29 @@
+name: Temporary Node 24 declaration lockfile refresh
+on:
+  push:
+    branches: [fix/node24-declarations]
+    paths: [.github/workflows/temporary-node24-lock.yml]
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Resolve lockfile without lifecycle scripts
+        run: |
+          bun install --lockfile-only --ignore-scripts
+          git diff --exit-code -- package.json
+      - name: Commit only lockfile on isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- bun.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "Resolve Node 24 type declarations"
+            git push origin HEAD:refs/heads/fix/node24-declarations
+          fi
