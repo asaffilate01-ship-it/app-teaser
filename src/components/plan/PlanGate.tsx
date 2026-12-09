@@ -6,6 +6,7 @@ import { Lock, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   currentPlanAccess,
+  planEvidenceMaxAgeMs,
   gateWhenPlanUnknown,
   planGate,
   parsePlanAccess,
@@ -23,9 +24,15 @@ export function useClubPlan(organisationId: string): PlanAccess | null {
     let active = true;
     let revision = 0;
     let controller: AbortController | null = null;
+    let expiry: number | undefined;
+    const clearExpiry = () => {
+      if (expiry !== undefined) window.clearTimeout(expiry);
+      expiry = undefined;
+    };
     const invalidate = () => {
       revision += 1;
       controller?.abort();
+      clearExpiry();
       setSnapshot(null);
     };
     const poller = createLivePolling({
@@ -39,12 +46,12 @@ export function useClubPlan(organisationId: string): PlanAccess | null {
           const { data, error } = await supabase
             .rpc("club_plan_access", { p_org: organisationId })
             .abortSignal(request.signal);
-          if (active && current === revision)
-            setSnapshot({
-              organisationId,
-              access: error || request.signal.aborted ? null : parsePlanAccess(data),
-              verifiedAt: Date.now(),
-            });
+          if (active && current === revision) {
+            const access = error || request.signal.aborted ? null : parsePlanAccess(data);
+            clearExpiry();
+            setSnapshot({ organisationId, access, verifiedAt: Date.now() });
+            expiry = window.setTimeout(() => setSnapshot(null), planEvidenceMaxAgeMs);
+          }
         } catch {
           if (active && current === revision) setSnapshot(null);
         } finally {
@@ -58,7 +65,10 @@ export function useClubPlan(organisationId: string): PlanAccess | null {
     });
     const refresh = () => void poller.request();
     const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") {
+        invalidate();
+        refresh();
+      }
     };
     const reconnect = () => {
       invalidate();
@@ -72,14 +82,16 @@ export function useClubPlan(organisationId: string): PlanAccess | null {
       active = false;
       revision += 1;
       controller?.abort();
+      clearExpiry();
       poller.dispose();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", reconnect);
       window.removeEventListener("offline", invalidate);
     };
   }, [organisationId]);
-  return currentPlanAccess(snapshot, organisationId, online, now);
-
+  // The shared clock is sampled. The exact expiry timer also clears the latest snapshot.
+  const time = now === null ? null : Math.max(now, snapshot?.verifiedAt ?? now);
+  return currentPlanAccess(snapshot, organisationId, online, time);
 }
 
 const featureName: Record<PlanFeature, string> = {
