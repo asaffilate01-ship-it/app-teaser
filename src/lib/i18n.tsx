@@ -77,7 +77,11 @@ export function useI18n() {
 
 export function LanguageSelect({ className = "" }: { className?: string }) {
   const { lang, setLang } = useI18n();
-  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
   return (
     <select
       value={lang}
