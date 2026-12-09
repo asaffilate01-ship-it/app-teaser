@@ -74,7 +74,9 @@ test("practice code and organisation/role switching stay in the fictional worksp
   expect(new URL(page.url()).origin).toBe(origin);
 });
 
-test("language preference remains accessible and persists across a page reload", async ({ page }) => {
+test("language preference remains accessible and persists across a page reload", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("language-test-started")) {
       localStorage.setItem("criclume-lang", "__proto__");
