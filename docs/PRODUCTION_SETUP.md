@@ -139,3 +139,7 @@ identification is disabled even when general coaching analysis is permitted.
 - Pilot complete matches on current iPhone and Android devices, including offline recovery and conflicts.
 - Obtain the rain-rule licence, App Store/Play Console accounts and production payment/email accounts.
 - Complete the app-store checklist in `docs/RELEASE_CHECKLIST.md` before submitting a native wrapper.
+
+### Privacy-minimised monitoring
+
+The optional `VITE_MONITORING_ENDPOINT` now receives only a bounded event category, broad route group, release SHA and timestamp. Raw exceptions, match/club identifiers, URL parameters, user agents and custom context are not transmitted by this reporter. Configure an approved HTTPS endpoint and its exact web-runtime `CRICLUME_MONITORING_ORIGIN`; leave both blank until the processor and retention policy are approved. The endpoint must support credential-free CORS POSTs. Test receipt, alert routing and recovery without real match data. No monitoring service is enabled by this source change.
