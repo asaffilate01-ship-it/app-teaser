@@ -1,55 +1,59 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getCloudClient } from "@/lib/cloud";
-import { shouldSignOut } from "@/lib/device-limit";
-import { checkThisDevice, claimThisDevice, hasClaimed, setClaimed } from "@/lib/device-limit-cloud";
+import { currentDeviceScope, shouldSignOut } from "@/lib/device-limit";
+import {
+  checkThisDevice,
+  claimThisDevice,
+  hasClaimed,
+  setClaimed,
+  verifyDeviceAccount,
+} from "@/lib/device-limit-cloud";
 
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 
-/**
- * Keeps a login to two devices. A fresh sign-in claims this device (the server signs out the oldest extra one);
- * afterwards the device checks in on open, on return to the screen and every few minutes.
- * Only a clear "signed out" answer from the server signs this device out — never a failed or offline check.
- */
 export function useDeviceLimit(session: Session | null) {
-  const [signedOutHere, setSignedOutHere] = useState(false);
-  const [pushedOut, setPushedOut] = useState(0);
-  const busy = useRef(false);
   const userId = session?.user.id ?? null;
+  const [notice, setNotice] = useState<{ userId: string; signedOut: boolean; pushed: number } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
-    setSignedOutHere(false);
     let stopped = false;
+    let busy = false;
+    const current = () => currentDeviceScope(() => !stopped, () => verifyDeviceAccount(userId));
+    const claim = async () => {
+      if (!(await current())) return;
+      const count = await claimThisDevice();
+      if (!(await current())) return;
+      setClaimed(userId, true);
+      if (count > 0) setNotice({ userId, signedOut: false, pushed: count });
+    };
     const run = async () => {
-      if (
-        busy.current ||
-        stopped ||
-        (typeof navigator !== "undefined" && navigator.onLine === false)
-      )
-        return;
-      busy.current = true;
+      if (busy || stopped || !navigator.onLine) return;
+      busy = true;
       try {
+        if (!(await current())) return;
         if (!hasClaimed(userId)) {
-          const count = await claimThisDevice();
-          setClaimed(userId, true);
-          if (count > 0 && !stopped) setPushedOut(count);
+          await claim();
           return;
         }
         const status = await checkThisDevice();
+        if (!(await current())) return;
         if (status === "unknown") {
-          await claimThisDevice();
+          await claim();
           return;
         }
-        if (shouldSignOut(status) && !stopped) {
+        if (shouldSignOut(status)) {
+          const { data, error } = await getCloudClient().auth.getSession();
+          if (stopped || error || data.session?.user.id !== userId) return;
           setClaimed(userId, false);
-          setSignedOutHere(true);
+          setNotice({ userId, signedOut: true, pushed: 0 });
           await getCloudClient().auth.signOut({ scope: "local" });
         }
       } catch {
-        /* Offline or a hiccup: try again later, never sign out on an error. */
+        // Failed or offline checks are not evidence of a revoked login.
       } finally {
-        busy.current = false;
+        busy = false;
       }
     };
     void run();
@@ -68,10 +72,11 @@ export function useDeviceLimit(session: Session | null) {
     };
   }, [userId]);
 
+  const visible = notice && (!userId || notice.userId === userId) ? notice : null;
   return {
-    signedOutHere,
-    pushedOut,
-    dismissPushedOut: () => setPushedOut(0),
-    dismissSignedOut: () => setSignedOutHere(false),
+    signedOutHere: Boolean(visible?.signedOut),
+    pushedOut: userId ? (visible?.pushed ?? 0) : 0,
+    dismissPushedOut: () => setNotice(null),
+    dismissSignedOut: () => setNotice(null),
   };
 }
