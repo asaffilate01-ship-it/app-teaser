@@ -151,12 +151,14 @@ export const releaseEvidencePhases = [
   {
     title: "1. Infrastructure",
     checks: ["core", "backup"],
-    evidence: "Confirm deployed schema, TLS, monitoring, access policies and database/Storage restore.",
+    evidence:
+      "Confirm deployed schema, TLS, monitoring, access policies and database/Storage restore.",
   },
   {
     title: "2. Match-day reliability",
     checks: ["core"],
-    evidence: "Test two-device scoring, offline replay, conflicts, corrections and result sign-off.",
+    evidence:
+      "Test two-device scoring, offline replay, conflicts, corrections and result sign-off.",
   },
   {
     title: "3. Role-based workspaces",
@@ -175,18 +177,28 @@ export const releaseEvidencePhases = [
   },
   {
     title: "6. Broadcasting",
-    checks: ["media", "video", "cloud-capture", "cloud-match-auto", "cloud-archive-check", "private-media-import"],
-    evidence: "Test consented camera pairing, network recovery, recording, private storage and deletion.",
+    checks: [
+      "media",
+      "video",
+      "cloud-capture",
+      "cloud-match-auto",
+      "cloud-archive-check",
+      "private-media-import",
+    ],
+    evidence:
+      "Test consented camera pairing, network recovery, recording, private storage and deletion.",
   },
   {
     title: "7. AI and MCP",
     checks: ["intelligence", "omniqora", "omniqora-link", "mcp", "paid-ai"],
-    evidence: "Verify tenant credentials, worker certification, privacy, budget limits and read-only tools.",
+    evidence:
+      "Verify tenant credentials, worker certification, privacy, budget limits and read-only tools.",
   },
   {
     title: "8. Public experience",
     checks: ["core", "rain"],
-    evidence: "Test public scores, publication revocation, accessibility, sharing and fixture calendars.",
+    evidence:
+      "Test public scores, publication revocation, accessibility, sharing and fixture calendars.",
   },
 ] as const;
 
