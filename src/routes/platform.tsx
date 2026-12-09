@@ -26,6 +26,8 @@ import {
 } from "@/lib/onboarding-request";
 import { SectionNavigation } from "@/components/SectionNavigation";
 import { RoleActionCentre } from "@/components/RoleActionCentre";
+import { useBrowserOnline } from "@/hooks/use-browser-online";
+import { workspaceConnectionStatus } from "@/lib/workspace-evidence";
 import { DeferredWorkspaceSection } from "@/components/DeferredWorkspaceSection";
 import { readLimitedOvers, validateCloudMatchSetup } from "@/lib/match-setup";
 import { fixtureCalendarIcs } from "@/lib/fixture-calendar";
@@ -760,6 +762,14 @@ function OperationalPlatform({
   const setTab = (section: PlatformTab) =>
     void navigate({ search: { section }, resetScroll: true });
   const dashboard = usePlatformDashboard(membership.organisationId, membership.role);
+  const online = useBrowserOnline();
+  const connection = workspaceConnectionStatus({
+    online,
+    hasData: dashboard.data !== null,
+    loading: dashboard.loading,
+    refreshing: dashboard.refreshing,
+    error: dashboard.error !== null,
+  });
   const priority = workspacePriority(membership.role, membership.organisationKind);
   const navigationItems = orderWorkspaceItems(tabDefinitions, priority);
   const [leagueStart, setLeagueStart] = useState<"live" | "stats">("live");
@@ -811,13 +821,7 @@ function OperationalPlatform({
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-amber-200">
               <span className="size-2 rounded-full bg-amber-300" />{" "}
-              {dashboard.error
-                ? dashboard.data
-                  ? "Last loaded records"
-                  : "Connection unavailable"
-                : dashboard.loading
-                  ? "Connecting"
-                  : "Connected"}{" "}
+              {connection.label}{" "}
               <span aria-hidden="true">·</span>
               <span>{membership.role.replaceAll("_", " ")}</span>
             </div>
@@ -827,6 +831,11 @@ function OperationalPlatform({
             <p className="mt-2 text-sm text-slate-400">
               Your club, match day and coaching work in one place.
             </p>
+            {connection.detail && (
+              <p role="status" className="mt-2 text-sm text-muted-foreground">
+                {connection.detail}
+              </p>
+            )}
             {dashboard.lastUpdated !== null && (
               <p className="mt-1 text-xs text-slate-400">
                 Last loaded {new Date(dashboard.lastUpdated).toLocaleTimeString()}
@@ -1104,6 +1113,7 @@ function Overview({
         role={role}
         kind={kind}
         available={platformSections}
+        data={data}
         onOpen={onOpenSection}
       />
       <div className="grid grid-cols-2 gap-2 sm:hidden" aria-label="Match-day tools">
