@@ -235,16 +235,36 @@ function ScopedReplayLibrary({
     return device ? device.label : "Camera " + id.slice(0, 6);
   };
   const filteredClips = useMemo(
-    () => now === null ? [] : clips.filter((clip) => isReviewableClip(clip, now) && (selectedDevice === "all" || clip.device_id === selectedDevice)),
+    () =>
+      now === null
+        ? []
+        : clips.filter(
+            (clip) =>
+              isReviewableClip(clip, now) &&
+              (selectedDevice === "all" || clip.device_id === selectedDevice),
+          ),
     [clips, selectedDevice, now],
   );
   const clipsById = useMemo(() => new Map(clips.map((clip) => [clip.id, clip])), [clips]);
   const cues = useMemo(
-    () => now === null ? [] : filterReplayCues(estimateDeliveryCues(filteredClips, deliveries, now), deliveries, cueFilter),
+    () =>
+      now === null
+        ? []
+        : filterReplayCues(
+            estimateDeliveryCues(filteredClips, deliveries, now),
+            deliveries,
+            cueFilter,
+          ),
     [filteredClips, deliveries, now, cueFilter],
   );
   const selectedClip = selectedClipId ? clipsById.get(selectedClipId) : undefined;
-  const canShowPreview = Boolean(now !== null && deadline !== null && now < deadline && selectedClip && isReviewableClip(selectedClip, now));
+  const canShowPreview = Boolean(
+    now !== null &&
+    deadline !== null &&
+    now < deadline &&
+    selectedClip &&
+    isReviewableClip(selectedClip, now),
+  );
 
   const play = async (clip: CameraClip, seconds = 0) => {
     const request = ++playRequest.current;
