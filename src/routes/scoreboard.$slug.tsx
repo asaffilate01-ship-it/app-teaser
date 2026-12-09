@@ -297,7 +297,10 @@ function ScopedScoreboard({ slug }: { slug: string }) {
               onClick={() => void refreshRef.current()}
               className="app-icon-button min-h-11"
             >
-              <RotateCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+              <RotateCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
             </button>
             {(state.superOver || state.freeHit) && (
               <span className="hero-chip hero-chip-alert" role="status">
