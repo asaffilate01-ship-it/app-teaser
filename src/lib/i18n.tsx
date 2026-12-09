@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import {
   isSupportedLanguage,
   languageStorageKey,
@@ -53,13 +53,18 @@ const I18nContext = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: C
   t: languages.en,
 });
 
+export function usePublicLanguage(): Lang {
+  return useSyncExternalStore<Lang>(subscribeLanguage, languageSnapshot, () => "en");
+}
+
+function subscribeHydration() {
+  return () => undefined;
+}
+
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const lang = useSyncExternalStore<Lang>(subscribeLanguage, languageSnapshot, () => "en");
-  useEffect(() => {
-    const html = document.documentElement;
-    const previous = html.lang;
-    html.lang = lang;
-    return () => {
+  const lang = usePublicLanguage();
+
+  return () => {
       html.lang = previous;
     };
   }, [lang]);
@@ -77,9 +82,11 @@ export function useI18n() {
 
 export function LanguageSelect({ className = "" }: { className?: string }) {
   const { lang, setLang } = useI18n();
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   return (
     <select
       value={lang}
+      disabled={!hydrated}
       onChange={(event) => {
         if (isSupportedLanguage(event.target.value)) setLang(event.target.value);
       }}
