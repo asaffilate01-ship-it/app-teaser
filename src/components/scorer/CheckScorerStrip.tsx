@@ -68,6 +68,8 @@ function MatchCheckScorerStrip({ matchId }: { matchId: string }) {
     const subscription = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
         invalidate();
+        setEmail("");
+        setMessage(null);
         if (event !== "SIGNED_OUT") refresh();
       }
     });
