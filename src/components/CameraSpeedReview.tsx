@@ -32,7 +32,8 @@ export function CameraSpeedReview({
     errorMetres.trim() &&
     metres >= 1 &&
     metres <= 25 &&
-    now !== null && now < deadline
+    now !== null &&
+    now < deadline
       ? ballSpeed(first, last, metres, Number(fps), Number(timeScale), uncertainty)
       : null;
   const reset = () => {
