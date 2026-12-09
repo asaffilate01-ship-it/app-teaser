@@ -59,7 +59,9 @@ export function extendMonitoringConnectPolicy(policy: string, origin: unknown): 
   if (!source) return policy;
   return policy
     .split("; ")
-    .map((directive) => (directive.startsWith("connect-src ") ? directive + " " + source : directive))
+    .map((directive) =>
+      directive.startsWith("connect-src ") ? directive + " " + source : directive,
+    )
     .join("; ");
 }
 
