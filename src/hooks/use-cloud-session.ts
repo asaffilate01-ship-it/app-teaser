@@ -17,9 +17,6 @@ export function useCloudSession() {
   const observerRef = useRef<ReturnType<typeof createCloudSessionObserver<Session>> | null>(null);
 
   useEffect(() => {
-    setSession(null);
-    setError(null);
-    setLoading(configured);
     if (!configured) return;
     const observer = createCloudSessionObserver<Session>({
       session: setSession,
