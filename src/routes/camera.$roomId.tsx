@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { lockDarkWhileMounted } from "@/lib/theme";
+import { CameraDevicePreflight } from "@/components/CameraDevicePreflight";
+import { supportedRecordingMime } from "@/lib/camera-device-preflight";
 import {
   BatteryCharging,
   Camera,
@@ -284,6 +286,10 @@ function MatchCamera() {
 
   const startPreview = async () => {
     if (previewLock.current || streamRef.current?.active) return;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setMessage("Camera preview requires a secure HTTPS page and a supported browser.");
+      return;
+    }
     const request = ++previewRequest.current;
     previewLock.current = true;
     setOpeningPreview(true);
@@ -553,13 +559,7 @@ function MatchCamera() {
       setMessage("This browser does not support MediaRecorder. Use another camera device.");
       return;
     }
-    const mimeType = [
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
-      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-      "video/webm",
-      "video/mp4",
-    ].find((format) => MediaRecorder.isTypeSupported(format));
+    const mimeType = supportedRecordingMime((format) => MediaRecorder.isTypeSupported(format));
     if (!mimeType) {
       setMessage("This device has no supported WebM or MP4 recording format.");
       return;
@@ -1154,6 +1154,7 @@ function MatchCamera() {
           </div>
         </section>
         <aside className="space-y-4">
+          <CameraDevicePreflight />
           <section className="broadcast-panel">
             <h2 className="panel-kicker flex items-center gap-2">
               <ShieldCheck className="size-4" aria-hidden="true" />
