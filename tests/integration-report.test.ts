@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   integrationChecksForDisplay,
+  canCheckIntegrationReadiness,
   integrationReportCurrent,
   integrationReportLifetimeMs,
   parseIntegrationReport,
@@ -104,4 +105,13 @@ test("copied summaries omit supplied labels, details and unknown checks, and exp
   assert.match(summary, /not production release approval/);
   assert.doesNotMatch(summary, /private organisation|private provider detail|unknown-service/);
   assert.equal(safeIntegrationSummary(report, now + integrationReportLifetimeMs), null);
+});
+
+test("configuration access matches server role checks and does not grant billing", () => {
+  assert.equal(canCheckIntegrationReadiness("owner"), true);
+  assert.equal(canCheckIntegrationReadiness("club_admin"), true);
+  assert.equal(canCheckIntegrationReadiness("league_admin"), true);
+  assert.equal(canCheckIntegrationReadiness("viewer"), false);
+  assert.equal(canCheckIntegrationReadiness("treasurer"), false);
+  assert.equal(canCheckIntegrationReadiness("coach"), false);
 });

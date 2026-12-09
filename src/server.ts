@@ -6,6 +6,7 @@ import { handleStripeWebhook } from "./lib/stripe-webhook.server";
 import { clubDomainRedirect, isPlatformHost } from "./lib/club-domains";
 import { resolveClubHost } from "./lib/club-domains.server";
 import { frameHeaders } from "./lib/frame-policy";
+import { extendCameraConnectPolicy } from "./lib/camera-connect-policy";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -38,15 +39,19 @@ const securityHeaders: Record<string, string> = {
   "x-frame-options": "DENY",
 };
 
-function applySecurityHeaders(response: Response, pathname = "/"): Response {
+function applySecurityHeaders(response: Response, pathname = "/", env?: unknown): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value);
   const frame = frameHeaders(pathname);
   headers.set(
     "content-security-policy",
-    securityHeaders["content-security-policy"]!.replace(
-      "frame-ancestors 'none'",
-      frame.frameAncestors,
+    extendCameraConnectPolicy(
+      securityHeaders["content-security-policy"]!.replace(
+        "frame-ancestors 'none'",
+        frame.frameAncestors,
+      ),
+      pathname,
+      (env as Record<string, unknown> | undefined)?.["CRICLUME_CAMERA_CONNECT_ORIGINS"],
     ),
   );
   headers.set("cross-origin-resource-policy", frame.resourcePolicy);
@@ -110,7 +115,11 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response), url.pathname);
+      return applySecurityHeaders(
+        await normalizeCatastrophicSsrResponse(response),
+        url.pathname,
+        env,
+      );
     } catch (error) {
       console.error(error);
       return applySecurityHeaders(
