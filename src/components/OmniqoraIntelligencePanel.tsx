@@ -3,6 +3,7 @@ import { LoaderCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { buildCricketPreview } from "@/lib/cricket-insights";
 import { assessCricketAIRequest, assessIntelligenceHistory } from "@/lib/ai-readiness";
 import { advisoryCurrent } from "@/lib/intelligence-evidence";
+import { McpEvidencePanel } from "@/components/McpEvidencePanel";
 import { coachBriefingMarkdown } from "@/lib/coach-briefing";
 import type { MatchRecord } from "@/lib/platform-cloud";
 import {
@@ -284,6 +285,14 @@ function ScopedIntelligencePanel({
                 Download source-labelled coach briefing
               </button>
             </div>
+          )}
+          {selectedMatch && (
+            <McpEvidencePanel
+              key={`${selectedMatch.id}:${selectedMatch.updatedAt}`}
+              organisationId={organisationId}
+              matchId={selectedMatch.id}
+              sourceRevision={selectedMatch.updatedAt}
+            />
           )}
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
