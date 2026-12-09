@@ -37,3 +37,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local browser acceptance artefacts
+/test-results/
+/playwright-report/
