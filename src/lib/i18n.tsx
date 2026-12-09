@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
-import { isSupportedLanguage, languageStorageKey, preferredLanguage, readLanguage } from "./language-preference";
+import {
+  isSupportedLanguage,
+  languageStorageKey,
+  preferredLanguage,
+  readLanguage,
+} from "./language-preference";
 import { languages, langOrder, type Content, type Lang } from "./content";
 
 let memoryLanguage: Lang | null = null;
