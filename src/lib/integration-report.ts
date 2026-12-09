@@ -210,7 +210,7 @@ export function releaseEvidence(report: IntegrationReport) {
     checks: phase.checks.map((id) => ({
       id,
       label: requiredChecks.find(([key]) => key === id)?.[1] ?? id,
-      status: report.checks.find((check) => check.id === id)?.status ?? "not-returned",
+      status: report.checks.find((check) => check.id === id)?.status ?? ("not-returned" as const),
     })),
   }));
 }
