@@ -14,10 +14,9 @@ async function inspectOfflineDevice(): Promise<OfflinePreparationEvidence> {
   try {
     const names = (await caches.keys()).filter((name) => name.startsWith("workbox-precache"));
     for (const name of names) {
-      const response = await (await caches.open(name)).match(
-        new URL("/app", window.location.origin),
-        { ignoreSearch: true },
-      );
+      const response = await (
+        await caches.open(name)
+      ).match(new URL("/app", window.location.origin), { ignoreSearch: true });
       if (
         response &&
         isScorerShellResponse({
