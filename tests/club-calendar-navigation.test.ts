@@ -32,7 +32,12 @@ test("calendar excludes other clubs, cancelled and invalid events, retaining rec
 test("calendar search uses visible labels and combines event kind and team filters", () => {
   const teams = () => "First XI";
   const rows = [event, whole];
-  assert.deepEqual(filterClubEvents(rows, { query: "winter first", kind: "training", teamId: "team-a" }, teams), [event]);
-  assert.deepEqual(filterClubEvents(rows, { query: "", kind: "", teamId: "whole" }, teams), [whole]);
+  assert.deepEqual(
+    filterClubEvents(rows, { query: "winter first", kind: "training", teamId: "team-a" }, teams),
+    [event],
+  );
+  assert.deepEqual(filterClubEvents(rows, { query: "", kind: "", teamId: "whole" }, teams), [
+    whole,
+  ]);
   assert.deepEqual(filterClubEvents(rows, { query: "team-a", kind: "", teamId: "" }, teams), []);
 });

@@ -59,7 +59,8 @@ export function BookingsWorkspace(props: BookingProps) {
   const visible = ours.filter(
     (booking) =>
       history ||
-      (now !== null && Date.parse(booking.ends_at) > now &&
+      (now !== null &&
+        Date.parse(booking.ends_at) > now &&
         ["requested", "approved"].includes(booking.status)),
   );
   return (

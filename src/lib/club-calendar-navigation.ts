@@ -38,9 +38,11 @@ export function filterClubEvents<T extends CalendarEvent>(
     if (input.teamId === "whole" && event.team_id !== null) return false;
     if (input.teamId && input.teamId !== "whole" && event.team_id !== input.teamId) return false;
     const labels = normalise(
-      [event.title, event.location ?? "", event.team_id ? teamName(event.team_id) : "Whole club"].join(
-        " ",
-      ),
+      [
+        event.title,
+        event.location ?? "",
+        event.team_id ? teamName(event.team_id) : "Whole club",
+      ].join(" "),
     );
     return words.every((word) => labels.includes(word));
   });
