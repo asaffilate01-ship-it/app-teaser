@@ -1,6 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { friendly } from "./club-office-cloud";
+import { collectVerifiedDashboardPages } from "./dashboard-load";
+import { readTicketGateResult, type CheckInResult } from "./tickets";
+export type { CheckInResult } from "./tickets";
 
 type Tables = Database["public"]["Tables"];
 export type TicketListing = Tables["ticket_listings"]["Row"];
@@ -44,17 +47,6 @@ export interface TicketPaymentOption {
   instructions: string | null;
 }
 
-export type CheckInResult =
-  | { result: "unknown" }
-  | {
-      result: "admitted" | "already" | "not_valid";
-      title: string;
-      name: string;
-      quantity: number;
-      at?: string;
-      status?: string;
-    };
-
 function fail(error: { message: string } | null) {
   if (error) throw new Error(friendly(error.message));
 }
@@ -63,30 +55,45 @@ export async function loadTicketDesk(
   organisationId: string,
 ): Promise<{ listings: TicketListing[]; orders: TicketOrder[] }> {
   const [listings, orders] = await Promise.all([
-    supabase
-      .from("ticket_listings")
-      .select("*")
-      .eq("organisation_id", organisationId)
-      .order("starts_at", { ascending: false })
-      .limit(100),
-    supabase
-      .from("ticket_orders")
-      .select("*")
-      .eq("organisation_id", organisationId)
-      .order("created_at", { ascending: false })
-      .limit(1000),
+    collectVerifiedDashboardPages<TicketListing>((from, to) =>
+      supabase
+        .from("ticket_listings")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", organisationId)
+        .order("starts_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    collectVerifiedDashboardPages<TicketOrder>((from, to) =>
+      supabase
+        .from("ticket_orders")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", organisationId)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  fail(listings.error);
-  fail(orders.error);
-  return { listings: listings.data ?? [], orders: orders.data ?? [] };
+  const listingIds = new Set(listings.map((listing) => listing.id));
+  if (
+    listings.some((listing) => listing.organisation_id !== organisationId) ||
+    orders.some(
+      (order) => order.organisation_id !== organisationId || !listingIds.has(order.listing_id),
+    )
+  )
+    throw new Error("Ticket records changed or could not be verified. Refresh the ticket office.");
+  return { listings, orders };
 }
 
 export const ticketDesk = {
   async addListing(input: Tables["ticket_listings"]["Insert"]) {
-    fail((await supabase.from("ticket_listings").insert(input)).error);
+    fail((await supabase.from("ticket_listings").insert(input).select("id").single()).error);
   },
   async updateListing(id: string, patch: Tables["ticket_listings"]["Update"]) {
-    fail((await supabase.from("ticket_listings").update(patch).eq("id", id)).error);
+    fail(
+      (await supabase.from("ticket_listings").update(patch).eq("id", id).select("id").single())
+        .error,
+    );
   },
   async decide(orderId: string, confirm: boolean, note = "") {
     fail(
@@ -108,7 +115,7 @@ export const ticketDesk = {
       p_code: code,
     });
     fail(error);
-    return data as unknown as CheckInResult;
+    return readTicketGateResult(data);
   },
 };
 
