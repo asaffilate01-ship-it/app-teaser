@@ -85,7 +85,9 @@ export function CameraReplayWorkbench({
   const label = (deviceId: string) =>
     devices.find((item) => item.id === deviceId)?.label ?? "Camera " + deviceId.slice(0, 6);
   const eligibleClips = now === null ? [] : clips.filter((clip) => isReviewableClip(clip, now));
-  const availablePairs = eligibleClips.some((a) => eligibleClips.some((b) => b.device_id !== a.device_id));
+  const availablePairs = eligibleClips.some((a) =>
+    eligibleClips.some((b) => b.device_id !== a.device_id),
+  );
 
   useEffect(() => {
     if (clips.length === 0) {
