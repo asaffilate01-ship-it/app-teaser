@@ -10,15 +10,17 @@ type Dispatch = (action: string, target?: string, value?: string, other?: string
 
 export function DemoFamilyDesk({
   workspace,
+  practiceNow,
   role,
   dispatch,
 }: {
   workspace: DemoWorkspace;
+  practiceNow: number;
   role: PlatformRole;
   dispatch: Dispatch;
 }) {
   const [error, setError] = useState("");
-  const { club, data } = projectDemoOffice(workspace, role, Date.now());
+  const { club, data } = projectDemoOffice(workspace, role, practiceNow);
   const linked = demoLinkedPlayers(workspace, role);
   const write = async (action: string, target: string, value = "", other = "") => {
     if (!dispatch(action, target, value, other)) {
