@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  isScorerShellResponse,
-  offlinePreparationChecks,
-} from "../src/lib/offline-preparation.ts";
+import { isScorerShellResponse, offlinePreparationChecks } from "../src/lib/offline-preparation.ts";
 
 const origin = "https://criclume.com";
 const shell = { ok: true, url: origin + "/app", contentType: "text/html; charset=utf-8", origin };
