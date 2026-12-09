@@ -28,7 +28,9 @@ test("create, score and search a fictional device match", async ({ page }) => {
   await search.fill("No such team");
   await expect(main.getByText("No matches fit these filters.")).toBeVisible();
   await search.fill("Practice North");
-  await expect(main.getByRole("button", { name: /Open Practice North versus Practice South/ })).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: /Open Practice North versus Practice South/ }),
+  ).toBeVisible();
   const card = main.locator("article.match-card");
   const box = await card.boundingBox();
   expect(box).not.toBeNull();
@@ -37,7 +39,9 @@ test("create, score and search a fictional device match", async ({ page }) => {
   await expect(main.getByRole("button", { name: /Download private backup for/ })).toBeVisible();
 });
 
-test("practice code and organisation/role switching stay in the fictional workspace", async ({ page }) => {
+test("practice code and organisation/role switching stay in the fictional workspace", async ({
+  page,
+}) => {
   await page.goto("/demo");
   await page.getByLabel("Demo code").fill("CRICLUME");
   await page.getByRole("button", { name: "Enter training centre" }).click();
