@@ -135,7 +135,12 @@ export function readTicketGateResult(value: unknown): CheckInResult {
     row["quantity"] > 100_000
   )
     throw new Error("Ticket check-in could not be confirmed.");
-  const base = { result, title: row["title"], name: row["name"], quantity: row["quantity"] };
+  const base: Exclude<CheckInResult, { result: "unknown" }> = {
+    result,
+    title: row["title"],
+    name: row["name"],
+    quantity: row["quantity"],
+  };
   if (result === "already") {
     if (typeof row["at"] !== "string" || !Number.isFinite(Date.parse(row["at"])))
       throw new Error("Previous admission could not be verified.");
