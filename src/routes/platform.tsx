@@ -820,7 +820,8 @@ function OperationalPlatform({
         <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-amber-200">
-              <span className="size-2 rounded-full bg-amber-300" />{connection.label}{" "}
+              <span className="size-2 rounded-full bg-amber-300" />
+              <span>{connection.label}</span>
               <span aria-hidden="true">·</span>
               <span>{membership.role.replaceAll("_", " ")}</span>
             </div>
