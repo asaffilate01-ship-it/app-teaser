@@ -225,7 +225,9 @@ export function filterResultFixtures(
   const words = normalise(search).split(/\s+/).filter(Boolean);
   return fixtures.filter((fixture) => {
     if (state !== "all" && deskState(fixture, now) !== state) return false;
-    const labels = normalise([fixture.home, fixture.away, fixture.competition, fixture.round ?? ""].join(" "));
+    const labels = normalise(
+      [fixture.home, fixture.away, fixture.competition, fixture.round ?? ""].join(" "),
+    );
     return words.every((word) => labels.includes(word));
   });
 }
