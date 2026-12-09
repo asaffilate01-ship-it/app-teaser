@@ -1,6 +1,21 @@
 import { readBillingOrganisation } from "./billing-return.ts";
 
-type RecordValue = Record<string, unknown>;
+type RecordValue = {
+  id?: unknown;
+  type?: unknown;
+  data?: unknown;
+  object?: unknown;
+  mode?: unknown;
+  metadata?: unknown;
+  organisation_id?: unknown;
+  subscription?: unknown;
+  customer?: unknown;
+  status?: unknown;
+  items?: unknown;
+  price?: unknown;
+  current_period_end?: unknown;
+  cancel_at_period_end?: unknown;
+};
 const object = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as RecordValue) : {};
 const id = (value: unknown, prefix: string): value is string =>
@@ -54,8 +69,8 @@ export function stripeSubscriptionTrigger(value: unknown): StripeSubscriptionTri
 
 export type StripePricePolicy = {
   club: string;
-  league?: string;
-  video?: string;
+  league?: string | undefined;
+  video?: string | undefined;
 };
 
 export type VerifiedSubscription = {
