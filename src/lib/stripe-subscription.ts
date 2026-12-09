@@ -82,7 +82,8 @@ export function verifiedStripeSubscription(
   prices: StripePricePolicy,
 ): VerifiedSubscription {
   const source = object(value);
-  const customer = typeof source.customer === "string" ? source.customer : object(source.customer).id;
+  const customer =
+    typeof source.customer === "string" ? source.customer : object(source.customer).id;
   if (
     source.id !== trigger.subscriptionId ||
     readBillingOrganisation(object(source.metadata).organisation_id) !== trigger.organisationId ||

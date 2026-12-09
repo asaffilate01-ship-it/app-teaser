@@ -95,8 +95,10 @@ export async function handleStripeWebhook(request: Request, env: unknown): Promi
     const runtime = env as RuntimeEnvironment;
     const prices = {
       club: requiredEnvironmentValue(env, "STRIPE_PRICE_CLUB"),
-      league: typeof runtime.STRIPE_PRICE_LEAGUE === "string" ? runtime.STRIPE_PRICE_LEAGUE : undefined,
-      video: typeof runtime.STRIPE_PRICE_VIDEO === "string" ? runtime.STRIPE_PRICE_VIDEO : undefined,
+      league:
+        typeof runtime.STRIPE_PRICE_LEAGUE === "string" ? runtime.STRIPE_PRICE_LEAGUE : undefined,
+      video:
+        typeof runtime.STRIPE_PRICE_VIDEO === "string" ? runtime.STRIPE_PRICE_VIDEO : undefined,
     };
     const { data: prior, error: lookupError } = await client
       .from("billing_events")
@@ -116,12 +118,15 @@ export async function handleStripeWebhook(request: Request, env: unknown): Promi
         return data;
       },
       retrieve: async () => {
-        const current = await fetch("https://api.stripe.com/v1/subscriptions/" + trigger.subscriptionId, {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(10_000),
-          headers: { authorization: "Bearer " + stripeKey },
-        });
+        const current = await fetch(
+          "https://api.stripe.com/v1/subscriptions/" + trigger.subscriptionId,
+          {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: { authorization: "Bearer " + stripeKey },
+          },
+        );
         if (!current.ok) throw new Error("Stripe subscription could not be verified.");
         return verifiedStripeSubscription(await current.json(), trigger, prices);
       },
