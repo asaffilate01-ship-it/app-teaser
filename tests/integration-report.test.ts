@@ -131,7 +131,13 @@ test("all eight release phases show missing and configured evidence without cert
   assert.equal(phases.length, 8);
   assert.equal(phases[3]?.checks.length, 0);
   assert.equal(phases[6]?.checks.find((check) => check.id === "mcp")?.status, "configured");
-  assert.equal(phases[6]?.checks.find((check) => check.id === "omniqora-link")?.status, "not-returned");
+  assert.equal(
+    phases[6]?.checks.find((check) => check.id === "omniqora-link")?.status,
+    "not-returned",
+  );
   assert.doesNotMatch(JSON.stringify(phases), /private value/);
-  assert.match(safeIntegrationSummary(report, now) ?? "", /Read-only MCP connector: Configuration present/);
+  assert.match(
+    safeIntegrationSummary(report, now) ?? "",
+    /Read-only MCP connector: Configuration present/,
+  );
 });
