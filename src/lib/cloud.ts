@@ -848,7 +848,9 @@ function cloudRain(value: unknown) {
 export async function fetchMyMatchDuties(matchId: string): Promise<ScoringDuty[]> {
   const { data, error } = await getCloudClient().rpc("my_match_duties", { p_match_id: matchId });
   if (error) throw error;
-  return ((data as unknown[] | null) ?? []).filter(isScoringDuty);
+  if (!Array.isArray(data) || !data.every(isScoringDuty))
+    throw new Error("Scoring duties could not be verified.");
+  return data;
 }
 
 /** Scoring team for a match plus club members who could be added. Scoring team members only. */
