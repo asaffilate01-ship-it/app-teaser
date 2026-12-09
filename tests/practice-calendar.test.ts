@@ -6,10 +6,7 @@ test("undated practice fixtures keep the same calendar time across role switches
   const morning = Date.parse("2026-12-09T08:00:00Z");
   const afternoon = Date.parse("2026-12-09T16:00:00Z");
   assert.equal(practiceCalendarAnchor(morning), practiceCalendarAnchor(afternoon));
-  assert.equal(
-    practiceCalendarAnchor(morning),
-    Date.parse("2026-12-09T10:00:00Z"),
-  );
+  assert.equal(practiceCalendarAnchor(morning), Date.parse("2026-12-09T10:00:00Z"));
   assert.equal(
     practiceCalendarAnchor(afternoon + 86_400_000) - practiceCalendarAnchor(afternoon),
     86_400_000,
