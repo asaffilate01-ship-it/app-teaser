@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { CalendarDays, ClipboardCheck, MapPin, Radio, Trophy, Users } from "lucide-react";
 import { competitionOverview } from "@/lib/competition-overview";
 import type { PlatformDashboardData } from "@/lib/platform-cloud";
 
 export function CompetitionControlCentre({ data }: { data: PlatformDashboardData }) {
   const [selectedId, setSelectedId] = useState("");
+  const now = useMatchdayClock();
   const competition = selectedId
     ? data.competitions.find((item) => item.id === selectedId)
     : data.competitions[0];
@@ -21,7 +23,8 @@ export function CompetitionControlCentre({ data }: { data: PlatformDashboardData
       </section>
     );
   }
-  const summary = competitionOverview(competition.id, data.fixtures, data.matches, Date.now());
+  if (now === null) return <p role="status">Preparing competition dates…</p>;
+  const summary = competitionOverview(competition.id, data.fixtures, data.matches, now);
   const cards = [
     [Trophy, "Fixtures", summary.total],
     [Users, "Teams in fixtures", summary.teams],
