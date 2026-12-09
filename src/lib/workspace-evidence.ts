@@ -53,7 +53,9 @@ export function workspaceTaskEvidence(
   if (section === "competitions" && can(role, "fixtures.manage"))
     return `${data.fixtures.length} loaded fixtures`;
   if (section === "capture" && can(role, "video.capture")) {
-    const rooms = data.matches.flatMap((match) => match.cameraRooms).filter((room) => room.status === "open");
+    const rooms = data.matches
+      .flatMap((match) => match.cameraRooms)
+      .filter((room) => room.status === "open");
     return `${rooms.length} open rooms · ${rooms.reduce((n, room) => n + room.devices.length, 0)} registered devices`;
   }
   if (section === "players" && can(role, "player.manage"))
