@@ -146,10 +146,12 @@ test("a loaded scorer continues offline and restores a separate private backup",
     .poll(() =>
       page.evaluate(() => {
         const rows = JSON.parse(localStorage.getItem("criclume.matches.v1") ?? "[]");
-        return rows.length === 2 &&
+        return (
+          rows.length === 2 &&
           new Set(rows.map((row) => row.id)).size === 2 &&
           rows.some((row) => row.id.startsWith("restored-")) &&
-          rows.every((row) => row.innings[0].deliveries.length === 1);
+          rows.every((row) => row.innings[0].deliveries.length === 1)
+        );
       }),
     )
     .toBe(true);
