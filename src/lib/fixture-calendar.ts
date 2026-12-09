@@ -39,13 +39,29 @@ function foldLine(line: string): string {
   return folded;
 }
 
-function startUtc(value: string | null): string | null {
+export function fixtureStartUtc(value: string | null): string | null {
+  if (!value) return null;
+  const parts =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(
+      value,
+    );
+  if (!parts) return null;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (
-    !value ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
-  ) {
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > (days[month - 1] ?? 0) ||
+    Number(parts[4]) > 23 ||
+    Number(parts[5]) > 59 ||
+    Number(parts[6] ?? 0) > 59
+  )
     return null;
-  }
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return null;
   return date
@@ -66,7 +82,7 @@ export function fixtureCalendarIcs(input: {
   fixtures: CricLumeCalendarFixture[];
   generatedAt?: Date;
 }) {
-  const stamp = startUtc((input.generatedAt ?? new Date()).toISOString());
+  const stamp = fixtureStartUtc((input.generatedAt ?? new Date()).toISOString());
   if (!stamp) throw new Error("A valid calendar generation date is required.");
   const items = input.fixtures.slice(0, 5000);
   const lines = [
@@ -80,7 +96,7 @@ export function fixtureCalendarIcs(input: {
   let included = 0;
   const seen = new Set<string>();
   for (const fixture of items) {
-    const starts = startUtc(fixture.startsAt);
+    const starts = fixtureStartUtc(fixture.startsAt);
     if (!starts) continue;
     const reference = plain(`${input.competitionId}-${fixture.id}`)
       .replace(/[^a-zA-Z0-9._-]/g, "-")

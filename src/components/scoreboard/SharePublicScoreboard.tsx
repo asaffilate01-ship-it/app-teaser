@@ -1,21 +1,49 @@
-import { useEffect, useState } from "react";
-import { Copy, Share2, MessageCircle } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { CalendarPlus, Copy, Share2, MessageCircle } from "lucide-react";
 import {
   publicScoreboardShareUrl,
   publicScoreboardWhatsAppUrl,
 } from "@/lib/public-scoreboard-sharing";
+import {
+  publicFixtureCalendarAvailable,
+  publicFixtureCalendarIcs,
+  type PublicFixtureCalendar,
+} from "@/lib/public-fixture-calendar";
 
 /** Only mounted after the anonymous public scoreboard RPC has returned a published board. */
-export function SharePublicScoreboard({ slug }: { slug: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+export function SharePublicScoreboard({
+  slug,
+  fixture,
+}: {
+  slug: string;
+  fixture?: PublicFixtureCalendar;
+}) {
+  const origin = useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.origin,
+    () => null,
+  );
+  const url = origin ? publicScoreboardShareUrl(origin, slug) : null;
   const [feedback, setFeedback] = useState("");
   const [sharing, setSharing] = useState(false);
 
-  useEffect(() => {
-    setUrl(publicScoreboardShareUrl(window.location.origin, slug));
-  }, [slug]);
-
   if (!url) return null;
+
+  const downloadCalendar = () => {
+    if (!fixture) return;
+    const calendar = publicFixtureCalendarIcs(fixture, new Date());
+    if (!calendar) {
+      setFeedback("This fixture no longer has a confirmed calendar time.");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(new Blob([calendar], { type: "text/calendar" }));
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "criclume-fixture.ics";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setFeedback("Calendar file requested. Open it in your calendar app.");
+  };
 
   const copy = async () => {
     try {
@@ -68,6 +96,11 @@ export function SharePublicScoreboard({ slug }: { slug: string }) {
           <button type="button" onClick={() => void copy()} className="action-secondary min-h-11">
             <Copy className="size-4" aria-hidden="true" /> Copy link
           </button>
+          {fixture && publicFixtureCalendarAvailable(fixture) && (
+            <button type="button" onClick={downloadCalendar} className="action-secondary min-h-11">
+              <CalendarPlus className="size-4" aria-hidden="true" /> Add to calendar
+            </button>
+          )}
           <a
             href={publicScoreboardWhatsAppUrl(url)}
             target="_blank"
