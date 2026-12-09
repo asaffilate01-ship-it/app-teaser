@@ -50,4 +50,6 @@ test("dismissing hides the offer for 30 days", () => {
   assert.equal(installSnoozed("2027-01-02T00:00:00Z", now), true);
   assert.equal(installSnoozed("2026-12-31T00:00:00Z", now), false);
   assert.equal(installSnoozed(null, now), false);
+  assert.equal(installSnoozed("2027-02-01T00:00:00Z", now), false);
+  assert.equal(installSnoozed("2027-01-02T00:00:00Z", NaN), false);
 });
