@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRefreshCoordinator } from "@/lib/refresh-coordinator";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { toast } from "sonner";
-import { CheckCircle2, LoaderCircle, ScanLine, Ticket, XCircle } from "lucide-react";
+import { CheckCircle2, ScanLine, Ticket, XCircle } from "lucide-react";
 import { formatMoney, toMinor, transferMethods } from "@/lib/club-office";
 import {
   formatTicketCode,
