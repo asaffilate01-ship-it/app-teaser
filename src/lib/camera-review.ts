@@ -246,3 +246,30 @@ export function cameraRecordingBacklogFull<T extends { blob: { size: number } }>
   }
   return false;
 }
+
+export type ReplayCueFilter = "all" | "wickets" | "four-plus";
+
+/** Match scope is verified before combining independently loaded recording and scoring records. */
+export function cameraReviewScopeMatches(
+  room: { id: string; match_id: string } | null,
+  roomId: string,
+  matchId: string,
+): boolean {
+  return Boolean(room && room.id === roomId && room.match_id === matchId);
+}
+
+/** Filters use recorded deliveries, not guesses about whether the batter struck a boundary. */
+export function filterReplayCues(
+  cues: readonly ReplayCue[],
+  deliveries: readonly CameraDelivery[],
+  filter: ReplayCueFilter,
+): ReplayCue[] {
+  const byId = new Map(deliveries.map((delivery) => [delivery.id, delivery]));
+  return cues.filter((cue) => {
+    const delivery = byId.get(cue.deliveryId);
+    if (!delivery) return false;
+    if (filter === "wickets") return delivery.wicket === true;
+    if (filter === "four-plus") return delivery.total_runs >= 4;
+    return true;
+  });
+}
