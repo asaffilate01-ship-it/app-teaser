@@ -50,7 +50,10 @@ export function useMatchDuties(cloudMatchId: string | null, userId: string | nul
         const request = ++revision;
         const valid = () => active && request === revision;
         if (!navigator.onLine) {
-          publish(evidence ? "cached" : "unavailable", "Offline: using only duties saved for this match and account.");
+          publish(
+            evidence ? "cached" : "unavailable",
+            "Offline: using only duties saved for this match and account.",
+          );
           return;
         }
         if (evidence) publish("cached", null);
@@ -85,7 +88,10 @@ export function useMatchDuties(cloudMatchId: string | null, userId: string | nul
           }
         } catch {
           if (valid())
-            publish(evidence ? "cached" : "unavailable", "Could not check scoring duties. Reconnect or retry.");
+            publish(
+              evidence ? "cached" : "unavailable",
+              "Could not check scoring duties. Reconnect or retry.",
+            );
         }
       },
       interval: () => 60_000,
@@ -100,7 +106,10 @@ export function useMatchDuties(cloudMatchId: string | null, userId: string | nul
     };
     const offline = () => {
       revision += 1;
-      publish(evidence ? "cached" : "unavailable", "Offline: using only duties saved for this match and account.");
+      publish(
+        evidence ? "cached" : "unavailable",
+        "Offline: using only duties saved for this match and account.",
+      );
     };
     refresh();
     document.addEventListener("visibilitychange", visible);
@@ -119,15 +128,14 @@ export function useMatchDuties(cloudMatchId: string | null, userId: string | nul
 
   const refresh = useCallback(async () => {
     const scope = scopeRef.current;
-    if (scope?.matchId === cloudMatchId && scope.userId === userId)
-      await scope.poller.request();
+    if (scope?.matchId === cloudMatchId && scope.userId === userId) await scope.poller.request();
   }, [cloudMatchId, userId]);
 
   const current = currentDutyEvidence(snapshot, cloudMatchId, userId);
   return {
-    duties: cloudMatchId ? current?.evidence?.duties ?? null : everything,
+    duties: cloudMatchId ? (current?.evidence?.duties ?? null) : everything,
     team: current?.evidence?.team ?? [],
-    source: cloudMatchId ? current?.source ?? "unavailable" : "local",
+    source: cloudMatchId ? (current?.source ?? "unavailable") : "local",
     error: current?.error ?? null,
     refresh,
   };

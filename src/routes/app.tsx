@@ -1616,9 +1616,24 @@ function LiveMatch({
         )}
         {cloudMatchId && dutyState.source !== "verified" && (
           <section role="status" className="broadcast-panel mb-5 space-y-2 text-sm">
-            <h2 className="font-semibold">{dutyState.duties === null ? "Scoring duties not verified" : "Last saved scoring duties"}</h2>
-            <p className="text-xs text-muted-foreground">{dutyState.error ?? (dutyState.duties === null ? "Sign in and verify duties before recording cloud scoring changes." : "These duties are from the last check on this device. The server must accept any queued changes.")}</p>
-            <button type="button" className="action-secondary min-h-11" onClick={() => void dutyState.refresh()}>Check scoring duties</button>
+            <h2 className="font-semibold">
+              {dutyState.duties === null
+                ? "Scoring duties not verified"
+                : "Last saved scoring duties"}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {dutyState.error ??
+                (dutyState.duties === null
+                  ? "Sign in and verify duties before recording cloud scoring changes."
+                  : "These duties are from the last check on this device. The server must accept any queued changes.")}
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => void dutyState.refresh()}
+            >
+              Check scoring duties
+            </button>
           </section>
         )}
         {cloudMatchId && dutyState.duties && access.onTeam && (

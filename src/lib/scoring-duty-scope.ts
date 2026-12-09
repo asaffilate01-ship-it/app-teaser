@@ -1,4 +1,9 @@
-import { dutyAccess, isScoringDuty, type ScoringDuty, type ScoringTeamMember } from "./scoring-duties.ts";
+import {
+  dutyAccess,
+  isScoringDuty,
+  type ScoringDuty,
+  type ScoringTeamMember,
+} from "./scoring-duties.ts";
 
 export type DutyEvidence = {
   duties: ScoringDuty[];
@@ -68,7 +73,7 @@ export function scorerDutyDisposition(
   cloudMatchId: string | null,
   duties: readonly ScoringDuty[] | null,
 ) {
-  const access = dutyAccess(cloudMatchId ? duties ?? [] : ["lead"]);
+  const access = dutyAccess(cloudMatchId ? (duties ?? []) : ["lead"]);
   const follower = Boolean(cloudMatchId && duties !== null && !access.recordBalls);
   return { access, follower };
 }
