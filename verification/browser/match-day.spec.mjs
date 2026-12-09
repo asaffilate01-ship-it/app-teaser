@@ -37,6 +37,14 @@ test("create, score and search a fictional device match", async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   await expect(main.getByRole("button", { name: /Download private backup for/ })).toBeVisible();
+  // The actual local save must survive a page reload on each browser.
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem("criclume.matches.v1");
+    return Boolean(raw && raw.includes("Practice North") && JSON.parse(raw)[0]?.innings?.[0]?.deliveries?.length === 1);
+  })).toBe(true);
+  await page.reload();
+  await expect(main.getByText("4/0", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Open Practice North versus Practice South/ })).toBeVisible();
 });
 
 test("practice code and organisation/role switching stay in the fictional workspace", async ({
