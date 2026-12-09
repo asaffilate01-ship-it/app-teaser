@@ -139,7 +139,9 @@ function ScopedFanVote({ slug }: { slug: string }) {
     if (!error && !busy) return null;
     return (
       <section className="broadcast-panel" aria-label="Fan voting status">
-        <p role="status" className="text-sm">{busy ? "Checking vote…" : error}</p>
+        <p role="status" className="text-sm">
+          {busy ? "Checking vote…" : error}
+        </p>
         <button
           type="button"
           className="action-secondary mt-2 min-h-11"
