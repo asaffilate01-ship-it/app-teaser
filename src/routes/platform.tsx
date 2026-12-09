@@ -94,6 +94,7 @@ import { matchDeskCounts } from "@/lib/match-desk";
 import { TeamCrest } from "@/components/scorer/Broadcast";
 import scoreboardShot from "@/assets/shot-ground-score.webp";
 import { IntegrationReadinessPanel } from "@/components/IntegrationReadinessPanel";
+import { canCheckIntegrationReadiness } from "@/lib/integration-report";
 import { PlanGate } from "@/components/plan/PlanGate";
 import { PakistanSubscriptionEstimate } from "@/components/plan/PakistanSubscriptionEstimate";
 import { sectionFeature } from "@/lib/plans";
@@ -2684,11 +2685,11 @@ function Operations({
     );
   };
   const integrations = [
-    [Database, "CricLume Cloud database", "Connected", true],
+    [Database, "CricLume Cloud database", "Workspace records loaded", true],
     [
       CircleDollarSign,
       "Stripe Billing",
-      priceId ? "Plan configured" : "Price ID required",
+      priceId ? "Price ID present; provider unverified" : "Price ID required",
       Boolean(priceId),
     ],
     [Mail, "Transactional email", "Server verification required", false],
@@ -2724,7 +2725,7 @@ function Operations({
           </div>
         ))}
       </div>
-      {can(role, "billing.manage") && (
+      {canCheckIntegrationReadiness(role) && (
         <IntegrationReadinessPanel key={organisationId} organisationId={organisationId} />
       )}
       {can(role, "members.manage") && (
