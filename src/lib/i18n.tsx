@@ -1,7 +1,46 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { isSupportedLanguage, languageStorageKey, preferredLanguage, readLanguage } from "./language-preference";
 import { languages, langOrder, type Content, type Lang } from "./content";
 
-const STORAGE_KEY = "criclume-lang";
+let memoryLanguage: Lang | null = null;
+const subscribers = new Set<() => void>();
+
+function languageSnapshot(): Lang {
+  if (memoryLanguage) return memoryLanguage;
+  try {
+    return readLanguage(window.localStorage, navigator.language);
+  } catch {
+    return preferredLanguage(null, navigator.language);
+  }
+}
+
+function subscribeLanguage(notify: () => void) {
+  subscribers.add(notify);
+  const storageChanged = (event: StorageEvent) => {
+    if (event.key === null || event.key === languageStorageKey) {
+      memoryLanguage = null;
+      notify();
+    }
+  };
+  window.addEventListener("storage", storageChanged);
+  window.addEventListener("languagechange", notify);
+  return () => {
+    subscribers.delete(notify);
+    window.removeEventListener("storage", storageChanged);
+    window.removeEventListener("languagechange", notify);
+  };
+}
+
+function changeLanguage(value: Lang) {
+  if (!isSupportedLanguage(value)) return;
+  memoryLanguage = value;
+  try {
+    window.localStorage.setItem(languageStorageKey, value);
+  } catch {
+    // Remember the choice for the visit even if the browser blocks persistence.
+  }
+  subscribers.forEach((notify) => notify());
+}
 
 const I18nContext = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: Content }>({
   lang: "en",
@@ -10,34 +49,18 @@ const I18nContext = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: C
 });
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>("en");
-
+  const lang = useSyncExternalStore(subscribeLanguage, languageSnapshot, () => "en");
   useEffect(() => {
-    let stored: Lang | null = null;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY) as Lang | null;
-    } catch {
-      // Public pages remain usable when browser storage is blocked.
-    }
-    if (stored && stored in languages) {
-      setLang(stored);
-      return;
-    }
-    const browser = navigator.language?.slice(0, 2).toLowerCase() as Lang;
-    if (browser && langOrder.includes(browser)) setLang(browser);
-  }, []);
-
-  const change = (l: Lang) => {
-    setLang(l);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, l);
-    } catch {
-      /* ignore */
-    }
-  };
+    const html = document.documentElement;
+    const previous = html.lang;
+    html.lang = lang;
+    return () => {
+      html.lang = previous;
+    };
+  }, [lang]);
 
   return (
-    <I18nContext.Provider value={{ lang, setLang: change, t: languages[lang] }}>
+    <I18nContext.Provider value={{ lang, setLang: changeLanguage, t: languages[lang] }}>
       {children}
     </I18nContext.Provider>
   );
@@ -52,9 +75,11 @@ export function LanguageSelect({ className = "" }: { className?: string }) {
   return (
     <select
       value={lang}
-      onChange={(e) => setLang(e.target.value as Lang)}
+      onChange={(event) => {
+        if (isSupportedLanguage(event.target.value)) setLang(event.target.value);
+      }}
       aria-label="Language"
-      className={`h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 ${className}`}
+      className={`min-h-11 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 ${className}`}
     >
       {langOrder.map((l) => (
         <option key={l} value={l}>
