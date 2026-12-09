@@ -1,24 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
+import {
+  reconcileStripeSubscription,
+  stripeSubscriptionTrigger,
+  verifiedStripeSubscription,
+} from "./stripe-subscription.ts";
 
 type RuntimeEnvironment = Record<string, unknown>;
-
-type StripeWebhookObject = {
-  metadata?: { organisation_id?: unknown };
-  customer?: string | { id?: string };
-  subscription?: string;
-  id?: string;
-  items?: { data?: Array<{ price?: { id?: string; lookup_key?: string } }> };
-  status?: string;
-  current_period_end?: number;
-  cancel_at_period_end?: boolean;
-  payment_status?: string;
-};
-
-type StripeEvent = {
-  id: string;
-  type: string;
-  data?: { object?: StripeWebhookObject };
-};
 
 function requiredEnvironmentValue(env: unknown, key: string): string {
   const value = (env as RuntimeEnvironment | undefined)?.[key];
@@ -86,69 +73,96 @@ function response(data: unknown, status = 200): Response {
 
 export async function handleStripeWebhook(request: Request, env: unknown): Promise<Response> {
   if (request.method !== "POST") return response({ error: "Method not allowed." }, 405);
+  let trigger: ReturnType<typeof stripeSubscriptionTrigger>;
   try {
     const webhookSecret = requiredEnvironmentValue(env, "STRIPE_WEBHOOK_SECRET");
     const signatureHeader = request.headers.get("stripe-signature");
     if (!signatureHeader) throw new Error("Stripe signature is missing.");
     const raw = await request.text();
     await verifyStripeSignature(raw, signatureHeader, webhookSecret);
-    const event = JSON.parse(raw) as StripeEvent;
-    if (!event.id || !event.type) throw new Error("Stripe event is malformed.");
-
+    trigger = stripeSubscriptionTrigger(JSON.parse(raw));
+  } catch {
+    return response({ error: "Webhook rejected." }, 400);
+  }
+  if (!trigger) return response({ received: true, ignored: true });
+  try {
     const client = createClient(
       requiredEnvironmentValue(env, "SUPABASE_URL"),
       requiredEnvironmentValue(env, "SUPABASE_SECRET_KEY"),
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
-    const { data: prior } = await client
+    const stripeKey = requiredEnvironmentValue(env, "STRIPE_SECRET_KEY");
+    const runtime = env as RuntimeEnvironment;
+    const leaguePrice = runtime["STRIPE_PRICE_LEAGUE"];
+    const videoPrice = runtime["STRIPE_PRICE_VIDEO"];
+    const prices = {
+      club: requiredEnvironmentValue(env, "STRIPE_PRICE_CLUB"),
+      league: typeof leaguePrice === "string" ? leaguePrice : undefined,
+      video: typeof videoPrice === "string" ? videoPrice : undefined,
+    };
+    const { data: prior, error: lookupError } = await client
       .from("billing_events")
       .select("id")
-      .eq("id", event.id)
+      .eq("id", trigger.eventId)
       .maybeSingle();
+    if (lookupError) throw lookupError;
     if (prior) return response({ received: true, duplicate: true });
-
-    const object = event.data?.object ?? {};
-    const organisationId = object.metadata?.organisation_id;
-    if (typeof organisationId === "string" && event.type.startsWith("customer.subscription.")) {
-      const { error } = await client.from("subscriptions").upsert(
-        {
-          organisation_id: organisationId,
-          stripe_customer_id:
-            typeof object.customer === "string" ? object.customer : object.customer?.id,
-          stripe_subscription_id: object.id,
-          plan: object.items?.data?.[0]?.price?.lookup_key ?? "paid",
-          status: object.status,
-          current_period_end: object.current_period_end
-            ? new Date(object.current_period_end * 1000).toISOString()
-            : null,
-          cancel_at_period_end: Boolean(object.cancel_at_period_end),
-          entitlements: { priceId: object.items?.data?.[0]?.price?.id ?? null },
-        },
-        { onConflict: "organisation_id" },
-      );
-      if (error) throw error;
-    }
-    if (typeof organisationId === "string" && event.type === "checkout.session.completed") {
-      const { error } = await client.from("subscriptions").upsert(
-        {
-          organisation_id: organisationId,
-          stripe_customer_id: typeof object.customer === "string" ? object.customer : null,
-          stripe_subscription_id:
-            typeof object.subscription === "string" ? object.subscription : null,
-          plan: "paid",
-          status: object.payment_status === "paid" ? "active" : "pending",
-        },
-        { onConflict: "organisation_id" },
-      );
-      if (error) throw error;
-    }
-    const { error } = await client
-      .from("billing_events")
-      .insert({ id: event.id, event_type: event.type, payload: event });
+    const outcome = await reconcileStripeSubscription({
+      read: async () => {
+        const { data, error } = await client
+          .from("subscriptions")
+          .select("stripe_customer_id,stripe_subscription_id,status,updated_at")
+          .eq("organisation_id", trigger.organisationId)
+          .maybeSingle();
+        if (error) throw error;
+        return data;
+      },
+      retrieve: async () => {
+        const current = await fetch(
+          "https://api.stripe.com/v1/subscriptions/" + trigger.subscriptionId,
+          {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: { authorization: "Bearer " + stripeKey },
+          },
+        );
+        if (!current.ok) throw new Error("Stripe subscription could not be verified.");
+        return verifiedStripeSubscription(await current.json(), trigger, prices);
+      },
+      write: async (previous, next) => {
+        if (!previous) {
+          const { error } = await client.from("subscriptions").insert(next);
+          if (error?.code === "23505") return false;
+          if (error) throw error;
+          return true;
+        }
+        const { data, error } = await client
+          .from("subscriptions")
+          .update(next)
+          .eq("organisation_id", trigger.organisationId)
+          .eq("updated_at", previous.updated_at)
+          .select("organisation_id")
+          .maybeSingle();
+        if (error?.code === "23505") return false;
+        if (error) throw error;
+        return Boolean(data);
+      },
+    });
+    const { error } = await client.from("billing_events").insert({
+      id: trigger.eventId,
+      event_type: trigger.eventType,
+      payload: {
+        organisationId: trigger.organisationId,
+        subscriptionId: trigger.subscriptionId,
+        reconciliation: outcome,
+      },
+    });
     if (error && error.code !== "23505") throw error;
     return response({ received: true });
-  } catch (error) {
-    console.error("Stripe webhook rejected", error);
-    return response({ error: "Webhook rejected." }, 400);
+  } catch {
+    // A non-2xx response permits provider retry. Do not log event payloads or credentials.
+    console.error("Stripe subscription reconciliation failed; provider retry required.");
+    return response({ error: "Subscription reconciliation unavailable." }, 503);
   }
 }
