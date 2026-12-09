@@ -18,7 +18,10 @@ const summarySchema = z.object({
   evidence: z.object({
     runs: count(2000).nullable(),
     wickets: count(10).nullable(),
-    overs: z.string().regex(/^\d{1,3}\.\d$/).nullable(),
+    overs: z
+      .string()
+      .regex(/^\d{1,3}\.\d$/)
+      .nullable(),
     target: count(3000).nullable(),
     recent: z.array(z.enum(["0", "1", "2", "3", "4", "5", "6", "W", "Wd", "Nb", "·", "?"])).max(6),
     matchStatus: z.enum(["live", "completed", "innings_break", "draft", "scheduled", "unknown"]),
@@ -79,7 +82,12 @@ export async function verifyMcpEvidence(
   const read = async (name: (typeof tools)[number]) => {
     const id = requestId();
     return readTool(
-      await invoke({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: scope } }),
+      await invoke({
+        jsonrpc: "2.0",
+        id,
+        method: "tools/call",
+        params: { name, arguments: scope },
+      }),
       id,
     );
   };
