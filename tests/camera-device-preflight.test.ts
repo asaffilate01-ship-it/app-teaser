@@ -8,9 +8,18 @@ import {
 
 test("preflight selects exactly the same first supported format as recording", () => {
   assert.equal(supportedRecordingMime(undefined), null);
-  assert.equal(supportedRecordingMime(() => false), null);
-  assert.equal(supportedRecordingMime(() => true), recordingMimeTypes[0]);
-  assert.equal(supportedRecordingMime((mime) => mime === "video/mp4"), "video/mp4");
+  assert.equal(
+    supportedRecordingMime(() => false),
+    null,
+  );
+  assert.equal(
+    supportedRecordingMime(() => true),
+    recordingMimeTypes[0],
+  );
+  assert.equal(
+    supportedRecordingMime((mime) => mime === "video/mp4"),
+    "video/mp4",
+  );
   assert.equal(
     supportedRecordingMime((mime) => {
       if (mime.includes("vp9")) throw new Error("unsupported");
