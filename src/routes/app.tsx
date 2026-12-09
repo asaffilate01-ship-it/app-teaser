@@ -3,7 +3,8 @@ import { ScorerBackupImport } from "@/components/ScorerBackupImport";
 import { ScorerMatchNavigation } from "@/components/ScorerMatchNavigation";
 import { defaultScorerDestination, type ScorerDestination } from "@/lib/scorer-navigation";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { mayFollowRemoteScore, scorerDutyDisposition } from "@/lib/scoring-duty-scope";
 import {
   Activity,
   Ban,
@@ -1212,17 +1213,15 @@ function LiveMatch({
   const dutyState = useMatchDuties(cloudMatchId, myUserId);
   // Ads sit above the score, away from the scoring buttons.
   const { promos, onPlay } = useAppPromos(cloudMatchId);
-  // Until the first check finishes (or for a match only on this phone) the screen offers everything;
-  // the server still refuses anything this person isn't allowed to do.
-  const access = dutyAccess(dutyState.duties ?? ["lead"]);
+  const { access, follower } = scorerDutyDisposition(cloudMatchId, dutyState.duties);
   const showSpeedInsights = !cloudMatchId || (dutyState.duties !== null && access.onTeam);
   const bowlingByOther = Boolean(cloudMatchId) && bowlingHandledByOther(dutyState.team, myUserId);
-  // People who don't record balls follow the batting scorer's score and never send their own.
-  const follower = Boolean(cloudMatchId) && !access.recordBalls;
 
   // Bowling & fielding notes, kept so they survive a newer score arriving from the ball scorer.
   const matchRef = useRef(match);
-  matchRef.current = match;
+  useLayoutEffect(() => {
+    matchRef.current = match;
+  }, [match]);
   const ledger = useRef(new Map<string, ScoringPatch>());
   const pendingPatches = useCallback(() => {
     if (!cloudMatchId) return [];
@@ -1254,7 +1253,13 @@ function LiveMatch({
       const pending = pendingPatches();
       if (!pending) return false;
       const merged = applyPatches(remote, [...ledger.current.values(), ...pending]);
-      if (!follower) {
+      let pendingCount: number | null = null;
+      try {
+        pendingCount = cloudMatchId ? readPendingEvents(cloudMatchId).length : 0;
+      } catch {
+        // Unknown queue state always requires comparison before replacing a score.
+      }
+      if (!mayFollowRemoteScore(follower, pendingCount)) {
         const review = reviewRemoteScorerSnapshot(matchRef.current, merged);
         if (!review.safe) {
           setCloudConflict(review.reason);
@@ -1266,7 +1271,7 @@ function LiveMatch({
       onSave(merged);
       return true;
     },
-    [cloudConflict, follower, match.id, onSave, pendingPatches],
+    [cloudConflict, cloudMatchId, follower, match.id, onSave, pendingPatches],
   );
   const cloudSync = useMatchCloudSync(
     cloudMatchId,
@@ -1275,6 +1280,7 @@ function LiveMatch({
     acceptRemotePatch,
   );
   const sendOwnPatch = (patch: ScoringPatch, payload: Record<string, unknown>) => {
+    if (cloudConflict || !access.bowlingFielding) return;
     const next = applyPatch(matchRef.current, patch);
     if (next === matchRef.current) return;
     if (cloudMatchId && !cloudSync.publishPatch(patch.kind, payload)) {
@@ -1330,7 +1336,7 @@ function LiveMatch({
     extraPayload?: Record<string, unknown>,
   ) => {
     if (cloudConflict) return;
-    if (follower) {
+    if (cloudMatchId && !access.recordBalls) {
       setCloudActionError(
         "Only the batting & runs scorer (or the lead scorer) can change the score for this match.",
       );
@@ -1606,6 +1612,28 @@ function LiveMatch({
               A requested download does not prove a backup was saved. Check the file before choosing
               the cloud version. No automated merge has been performed.
             </p>
+          </section>
+        )}
+        {cloudMatchId && dutyState.source !== "verified" && (
+          <section role="status" className="broadcast-panel mb-5 space-y-2 text-sm">
+            <h2 className="font-semibold">
+              {dutyState.duties === null
+                ? "Scoring duties not verified"
+                : "Last saved scoring duties"}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {dutyState.error ??
+                (dutyState.duties === null
+                  ? "Sign in and verify duties before recording cloud scoring changes."
+                  : "These duties are from the last check on this device. The server must accept any queued changes.")}
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => void dutyState.refresh()}
+            >
+              Check scoring duties
+            </button>
           </section>
         )}
         {cloudMatchId && dutyState.duties && access.onTeam && (
