@@ -1,0 +1,38 @@
+name: Temporary CSS selector diagnostic
+on:
+  push:
+    branches: [test/browser-device-acceptance]
+    paths: [.github/workflows/temporary-css-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Inspect compiled Tailwind selector
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          import { resolve, dirname } from "node:path";
+          import { compile } from "@tailwindcss/node";
+          import { Scanner } from "@tailwindcss/oxide";
+          import { transform } from "lightningcss";
+          const file=resolve("src/styles.css");
+          const compiler=await compile(readFileSync(file,"utf8"),{base:dirname(file),onDependency:()=>{}});
+          const scanner=new Scanner({sources:[{base:resolve("src"),pattern:"**/*",negated:false}]});
+          const css=compiler.build(scanner.scan());
+          const lines=css.split("\n");
+          console.log("COMPILED_LINES",lines.length);
+          for(let i=0;i<lines.length;i++) if(/::(?:before|after)[.#:\[]/.test(lines[i])) console.log("SUSPECT",i+1,lines[i]);
+          try { transform({filename:"compiled.css",code:Buffer.from(css),minify:false}); console.log("CSS_VALID"); }
+          catch(e) { console.log("CSS_ERROR", e.message, JSON.stringify(e.loc)); const n=e.loc?.line??6974; console.log(lines.slice(Math.max(0,n-7),n+7).map((l,i)=>String(Math.max(0,n-7)+i+1)+": "+l).join("\n")); process.exitCode=1; }
+          JS
