@@ -7,6 +7,7 @@ import { clubDomainRedirect, isPlatformHost } from "./lib/club-domains";
 import { resolveClubHost } from "./lib/club-domains.server";
 import { frameHeaders } from "./lib/frame-policy";
 import { extendCameraConnectPolicy } from "./lib/camera-connect-policy";
+import { extendMonitoringConnectPolicy } from "./lib/monitoring-policy";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -45,13 +46,16 @@ function applySecurityHeaders(response: Response, pathname = "/", env?: unknown)
   const frame = frameHeaders(pathname);
   headers.set(
     "content-security-policy",
-    extendCameraConnectPolicy(
-      securityHeaders["content-security-policy"]!.replace(
-        "frame-ancestors 'none'",
-        frame.frameAncestors,
+    extendMonitoringConnectPolicy(
+      extendCameraConnectPolicy(
+        securityHeaders["content-security-policy"]!.replace(
+          "frame-ancestors 'none'",
+          frame.frameAncestors,
+        ),
+        pathname,
+        (env as Record<string, unknown> | undefined)?.["CRICLUME_CAMERA_CONNECT_ORIGINS"],
       ),
-      pathname,
-      (env as Record<string, unknown> | undefined)?.["CRICLUME_CAMERA_CONNECT_ORIGINS"],
+      (env as Record<string, unknown> | undefined)?.["CRICLUME_MONITORING_ORIGIN"],
     ),
   );
   headers.set("cross-origin-resource-policy", frame.resourcePolicy);
