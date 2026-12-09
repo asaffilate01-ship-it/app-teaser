@@ -88,7 +88,9 @@ export function ReadAloud({ lines }: { lines: CommentaryLine[] }) {
         )}
         {on ? "Reading out" : "Read out balls"}
       </button>
-      {!voiceUri && <p className="text-xs text-muted-foreground">Local English voice unavailable.</p>}
+      {!voiceUri && (
+        <p className="text-xs text-muted-foreground">Local English voice unavailable.</p>
+      )}
       {error && (
         <p role="status" className="text-xs text-muted-foreground">
           {error}
