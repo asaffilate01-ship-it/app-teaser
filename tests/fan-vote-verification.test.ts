@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFanVoter, fanVoteId, verifyFanVote } from "../src/lib/fan-vote.ts";
+import { createFanVoter, fanVoterId, verifyFanVote } from "../src/lib/fan-vote.ts";
 
 const ref = "0123456789abcdef";
 const names = { [ref]: "Practice batter" };
@@ -31,7 +31,7 @@ test("blocked storage does not generate another anonymous voter on each click", 
   assert.equal(voter(), voter());
   assert.equal(calls, 1);
   assert.equal(
-    fanVoteId(
+    fanVoterId(
       {
         getItem: () => {
           throw new Error("blocked");
