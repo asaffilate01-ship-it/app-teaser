@@ -2,7 +2,7 @@ import { initialField } from "@/lib/spatial-analysis";
 import { AnalysisDashboard } from "./AnalysisDashboard";
 import { SpatialCricketLab } from "./SpatialCricketLab";
 import type { CoachingAnnotation } from "@/lib/coaching";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { normalizeAnalysisZone, type DeliveryEvidence, type Discipline } from "@/lib/analysis";
 import { summarizeGround, type GroundMetric } from "@/lib/analysis-ground";
 import type { createGroundScene, GroundView } from "@/lib/ground-scene";
@@ -31,7 +31,9 @@ function ZoneGround({
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof createGroundScene> | null>(null);
   const latest = useRef({ data, metric, selected, view });
-  latest.current = { data, metric, selected, view };
+  useLayoutEffect(() => {
+    latest.current = { data, metric, selected, view };
+  }, [data, metric, selected, view]);
   useEffect(() => {
     if (mode !== "3d") return;
     let active = true;
