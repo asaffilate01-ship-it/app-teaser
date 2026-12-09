@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isSupportedLanguage, preferredLanguage, readLanguage } from "../src/lib/language-preference.ts";
+import {
+  isSupportedLanguage,
+  preferredLanguage,
+  readLanguage,
+} from "../src/lib/language-preference.ts";
 
 test("only the five supported language keys can select translations", () => {
   for (const value of ["__proto__", "constructor", "toString", "ur", null, 1])
@@ -13,7 +17,14 @@ test("only the five supported language keys can select translations", () => {
 
 test("blocked preference storage falls back to the browser language", () => {
   assert.equal(
-    readLanguage({ getItem: () => { throw new Error("Blocked"); } }, "af-ZA"),
+    readLanguage(
+      {
+        getItem: () => {
+          throw new Error("Blocked");
+        },
+      },
+      "af-ZA",
+    ),
     "af",
   );
 });
