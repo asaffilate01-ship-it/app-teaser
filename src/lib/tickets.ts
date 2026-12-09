@@ -78,3 +78,74 @@ export const ticketStatusLabel: Record<TicketStatus, string> = {
   rejected: "Payment not found",
   cancelled: "Cancelled",
 };
+
+/** Query and display only records already authorised for the selected club. */
+export function ticketDeskSearch<T>(
+  rows: readonly T[],
+  query: string,
+  labels: (row: T) => readonly (string | null | undefined)[],
+): T[] {
+  const normalize = (value: string) => value.normalize("NFKC").toLowerCase().trim();
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  return rows.filter((row) => {
+    const haystack = normalize(labels(row).filter(Boolean).join(" "));
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+export function validTicketListingCapacity(capacity: number, maxPerOrder: number): boolean {
+  return (
+    Number.isSafeInteger(capacity) &&
+    capacity >= 1 &&
+    capacity <= 100_000 &&
+    Number.isSafeInteger(maxPerOrder) &&
+    maxPerOrder >= 1 &&
+    maxPerOrder <= 20 &&
+    maxPerOrder <= capacity
+  );
+}
+
+export type CheckInResult =
+  | { result: "unknown" }
+  | {
+      result: "admitted" | "already" | "not_valid";
+      title: string;
+      name: string;
+      quantity: number;
+      at?: string;
+      status?: string;
+    };
+
+/** The authoritative RPC must explicitly acknowledge admission; malformed responses are uncertain. */
+export function readTicketGateResult(value: unknown): CheckInResult {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Ticket check-in could not be confirmed.");
+  const row = value as Record<string, unknown>;
+  const result = row["result"];
+  if (result === "unknown") return { result };
+  if (
+    (result !== "admitted" && result !== "already" && result !== "not_valid") ||
+    typeof row["title"] !== "string" ||
+    row["title"].length > 200 ||
+    typeof row["name"] !== "string" ||
+    row["name"].length > 200 ||
+    typeof row["quantity"] !== "number" ||
+    !Number.isSafeInteger(row["quantity"]) ||
+    row["quantity"] < 1 ||
+    row["quantity"] > 100_000
+  )
+    throw new Error("Ticket check-in could not be confirmed.");
+  const base = { result, title: row["title"], name: row["name"], quantity: row["quantity"] };
+  if (result === "already") {
+    if (typeof row["at"] !== "string" || !Number.isFinite(Date.parse(row["at"])))
+      throw new Error("Previous admission could not be verified.");
+    return { ...base, at: row["at"] };
+  }
+  if (result === "not_valid") {
+    const status = row["status"];
+    if (status !== "pending" && status !== "rejected" && status !== "cancelled")
+      throw new Error("Ticket payment state could not be verified.");
+    return { ...base, status };
+  }
+  return base;
+}
