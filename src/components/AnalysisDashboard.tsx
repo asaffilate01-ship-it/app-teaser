@@ -1,5 +1,5 @@
 import { battingCrease, wagonWheelShots, type WagonShot } from "@/lib/wagon-wheel";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DeliveryEvidence, Discipline } from "@/lib/analysis";
 import { summarizeGround, type GroundZone } from "@/lib/analysis-ground";
 import { uniqueCurrent } from "@/lib/spatial-analysis";
@@ -26,7 +26,9 @@ export function Plot({
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const select = useRef(onSelect);
-  select.current = onSelect;
+  useLayoutEffect(() => {
+    select.current = onSelect;
+  }, [onSelect]);
   useEffect(() => {
     if (flat) return;
     let active = true;

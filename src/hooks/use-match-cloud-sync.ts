@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CricketMatch } from "@/lib/cricket";
 import type { ScorerSyncStatus } from "@/lib/scorer-sync-status";
 import { readScorerSnapshot } from "@/lib/scorer-storage";
@@ -44,9 +44,11 @@ export function useMatchCloudSync(
 ) {
   // Callbacks change every ball; keep them in refs so the live connection isn't rebuilt each time.
   const onRemoteMatchRef = useRef(onRemoteMatch);
-  onRemoteMatchRef.current = onRemoteMatch;
   const onRemotePatchRef = useRef(onRemotePatch);
-  onRemotePatchRef.current = onRemotePatch;
+  useLayoutEffect(() => {
+    onRemoteMatchRef.current = onRemoteMatch;
+    onRemotePatchRef.current = onRemotePatch;
+  }, [onRemoteMatch, onRemotePatch]);
   const enabled = Boolean(cloudMatchId && isCloudConfigured());
   const deviceId = useMemo(
     () => (typeof window === "undefined" ? "server" : scoringDeviceId()),

@@ -1,6 +1,6 @@
 import { parseFieldPlan, maxFieldPlanBytes } from "@/lib/field-plan";
 import type { FieldPosition } from "@/lib/spatial-analysis";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DeliveryEvidence } from "@/lib/analysis";
 import type { CoachingAnnotation } from "@/lib/coaching";
 import {
@@ -86,7 +86,9 @@ export function SpatialCricketLab({
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof createGroundScene> | null>(null);
   const latest = useRef({ marks: plottedMarks, selected, view });
-  latest.current = { marks: plottedMarks, selected, view };
+  useLayoutEffect(() => {
+    latest.current = { marks: plottedMarks, selected, view };
+  }, [plottedMarks, selected, view]);
   useEffect(() => {
     setSelected("");
     setPage(0);
