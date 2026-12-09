@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { PackagePlus, ShoppingBag } from "lucide-react";
 import { can } from "@/lib/platform";
 import { availableToLend, formatMoney, localPaymentDay, toMinor } from "@/lib/club-office";
@@ -456,7 +457,9 @@ function Loans({
   const [due, setDue] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("active");
-  const today = localPaymentDay();
+  const now = useMatchdayClock();
+  if (now === null) return <p role="status">Checking equipment due dates…</p>;
+  const today = localPaymentDay(new Date(now));
   const scope = { userId: data.userId, organisationId };
   const loans = data.loans.filter((loan) => loan.organisation_id === organisationId);
   const selected = loanable.find((item) => item.id === itemId);
