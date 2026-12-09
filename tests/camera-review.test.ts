@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cameraUploadFingerprint,
+  cameraReviewScopeMatches,
+  filterReplayCues,
   cameraRecordingBacklogBytes,
   cameraRecordingBacklogClips,
   cameraRecordingBacklogFull,
@@ -254,4 +256,23 @@ test("small recordings cannot accumulate indefinitely when uploads stall", () =>
   }));
   assert.equal(cameraRecordingBacklogFull(clips.slice(1), []), false);
   assert.equal(cameraRecordingBacklogFull(clips, []), true);
+});
+
+test("camera review cannot combine a room and unrelated match", () => {
+  const room = { id: "room", match_id: "match" };
+  assert.equal(cameraReviewScopeMatches(room, "room", "match"), true);
+  assert.equal(cameraReviewScopeMatches(room, "room", "another"), false);
+  assert.equal(cameraReviewScopeMatches(room, "other", "match"), false);
+  assert.equal(cameraReviewScopeMatches(null, "room", "match"), false);
+});
+
+test("delivery cue filters use recorded wickets and total runs, not inferred boundaries", () => {
+  const now = Date.parse("2026-11-21T12:00:00Z");
+  const wicket = { ...delivery, id: "wicket", sequence: 9, wicket: true, total_runs: 0 };
+  const extraRuns = { ...delivery, id: "extras", sequence: 10, total_runs: 5 };
+  const balls = [delivery, wicket, extraRuns];
+  const cues = estimateDeliveryCues([clip], balls, now);
+  assert.deepEqual(filterReplayCues(cues, balls, "wickets").map((cue) => cue.deliveryId), ["wicket"]);
+  assert.deepEqual(filterReplayCues(cues, balls, "four-plus").map((cue) => cue.deliveryId), ["ball-1", "extras"]);
+  assert.deepEqual(filterReplayCues(cues, [], "all"), []);
 });
