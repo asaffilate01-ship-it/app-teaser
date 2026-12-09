@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { can } from "@/lib/platform";
 import {
   matchesAvailabilityFilter,
@@ -28,16 +29,18 @@ export function AvailabilityPlanner({
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<AvailabilityPlanningFilter>("all");
+  const now = useMatchdayClock();
   const teams = club.teams.filter((item) => !item.external);
   const query = search.trim().toLowerCase();
   if (!can(role, "events.manage")) return null;
+  if (now === null) return <p role="status">Preparing availability dates…</p>;
   const scoped = planClubAvailability({
     organisationId,
     events: data.events,
     teams,
     playerIds: club.players.map((player) => player.id),
     replies: data.availability,
-    now: Date.now(),
+    now,
     days,
   }).filter(({ event }) => {
     const teamName = teams.find((item) => item.id === event.team_id)?.name ?? "";
