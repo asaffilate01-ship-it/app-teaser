@@ -278,13 +278,7 @@ export function Platform() {
   );
 }
 
-function PlatformWorkspace({
-  userId,
-  signOut,
-}: {
-  userId: string;
-  signOut: () => Promise<void>;
-}) {
+function PlatformWorkspace({ userId, signOut }: { userId: string; signOut: () => Promise<void> }) {
   const [memberships, setMemberships] = useState<OrganisationMembership[]>([]);
   const [membershipsLoading, setMembershipsLoading] = useState(true);
   const [selectedOrganisationId, setSelectedOrganisationId] = useState<string | null>(null);
@@ -347,8 +341,7 @@ function PlatformWorkspace({
     setSelectedOrganisationId(id);
   };
 
-  if (membershipsLoading)
-    return <FullPageStatus title="Loading your organisations…" />;
+  if (membershipsLoading) return <FullPageStatus title="Loading your organisations…" />;
   if (membershipError)
     return (
       <PageFrame>
