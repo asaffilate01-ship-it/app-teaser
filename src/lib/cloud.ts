@@ -1,5 +1,6 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { brandedEmailRedirect } from "./invite-redirect";
+import { deviceAccountMatches } from "./device-limit";
 import {
   collectScoringPatches,
   isScoringDuty,
@@ -129,9 +130,14 @@ export async function signOutCloud(): Promise<void> {
   if (error) throw error;
 }
 
-export async function listOrganisationMemberships(): Promise<OrganisationMembership[]> {
+export async function listOrganisationMemberships(
+  expectedUserId?: string,
+): Promise<OrganisationMembership[]> {
   const client = getCloudClient();
-  const { data: auth } = await client.auth.getUser();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (expectedUserId && !deviceAccountMatches(expectedUserId, auth.user?.id))
+    throw new Error("The signed-in account changed. Retry organisation access.");
   if (!auth.user) return [];
   // Members can see their club-mates' rows, so only take the signed-in person's own memberships.
   const { data, error } = await client
