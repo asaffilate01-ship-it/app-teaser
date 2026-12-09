@@ -35,9 +35,11 @@ export function localMatchList<T extends LocalMatchEntry>(
       if (filter === "completed" && match.status !== "completed") return false;
       if (filter === "restored" && !match.id.startsWith("restored-")) return false;
       const labels = normalize(
-        [...match.teams.map((team) => team.name), match.settings.ground, match.settings.format].join(
-          " ",
-        ),
+        [
+          ...match.teams.map((team) => team.name),
+          match.settings.ground,
+          match.settings.format,
+        ].join(" "),
       );
       return words.every((word) => labels.includes(word));
     })
@@ -52,7 +54,8 @@ export function localMatchList<T extends LocalMatchEntry>(
 }
 
 export function localRemovalProblem(saved: boolean, pending: number | null): string | null {
-  if (!saved) return "Confirm the latest device save and export a private backup before removing a match.";
+  if (!saved)
+    return "Confirm the latest device save and export a private backup before removing a match.";
   if (pending === null || !Number.isSafeInteger(pending) || pending < 0)
     return "The pending scoring queue cannot be verified. Preserve the match and recover the queue first.";
   if (pending > 0)
