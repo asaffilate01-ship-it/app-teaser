@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { clubUpcomingEvents, filterClubEvents } from "@/lib/club-calendar-navigation";
 import { BellRing, CalendarCheck, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { can } from "@/lib/platform";
@@ -23,7 +25,6 @@ import {
   Pill,
   fromLocal,
   nameOfPlayer,
-  upcoming,
   when,
   type OfficeProps,
 } from "./ui";
@@ -78,7 +79,13 @@ export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] 
 export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
-  const events = upcoming(data.events).filter((event) => event.organisation_id === organisationId);
+  const now = useMatchdayClock();
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [limit, setLimit] = useState(12);
+  const events = now === null ? [] : clubUpcomingEvents(data.events, organisationId, now);
+  const shown = filterClubEvents(events, { query: search, kind, teamId }, (id) => club.teams.find((team) => team.id === id)?.name ?? "Team");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const scope = { userId: data.userId, organisationId };
@@ -86,16 +93,38 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   return (
     <div className="space-y-4">
       {manager && <NewEvent {...props} />}
-      {events.length === 0 && (
+      <OfficeCard title="Find club events" description="Browse the loaded upcoming calendar by team, event type or venue.">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <OfficeField label="Search events">
+            <input type="search" className="scorer-input min-h-11 w-full" value={search} placeholder="Event, team or venue" onChange={(event) => { setSearch(event.target.value); setLimit(12); }} />
+          </OfficeField>
+          <OfficeField label="Event type">
+            <select className="scorer-input min-h-11 w-full" value={kind} onChange={(event) => { setKind(event.target.value); setLimit(12); }}>
+              <option value="">All event types</option>
+              {kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </OfficeField>
+          <OfficeField label="Team">
+            <select className="scorer-input min-h-11 w-full" value={teamId} onChange={(event) => { setTeamId(event.target.value); setLimit(12); }}>
+              <option value="">All teams</option>
+              <option value="whole">Whole club</option>
+              {club.teams.filter((team) => !team.external).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+            </select>
+          </OfficeField>
+        </div>
+        <p role="status" className="mt-3 office-meta">{now === null ? "Checking calendar…" : `Showing ${Math.min(limit, shown.length)} of ${shown.length} matching events`}</p>
+      </OfficeCard>
+      {now !== null && events.length === 0 && (
         <Empty>No upcoming events yet.{manager ? " Add the first one above." : ""}</Empty>
       )}
-      {events.map((event) => {
+      {now !== null && events.length > 0 && shown.length === 0 && <Empty>No events match these filters.</Empty>}
+      {now !== null && shown.slice(0, limit).map((event) => {
         const squad = squadFor(event, club);
         const answers = verifiedReplies.get(event.id) ?? new Map<string, Availability>();
         const summary = availabilitySummary(squad, answers);
         const mine = data.myPlayerIds.filter((id) => squad.includes(id));
         const team = club.teams.find((item) => item.id === event.team_id);
-        const closed = !personalReplyOpen(event, Date.now());
+        const closed = !personalReplyOpen(event, now);
         return (
           <OfficeCard
             key={event.id}
@@ -121,7 +150,7 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
             )}
             <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
               {event.reply_by && (
-                <Pill tone={repliesClosed(event.reply_by) ? "bad" : "warn"}>
+                <Pill tone={repliesClosed(event.reply_by, now) ? "bad" : "warn"}>
                   Reply by {when(event.reply_by)}
                 </Pill>
               )}
@@ -301,6 +330,9 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
           </OfficeCard>
         );
       })}
+      {shown.length > limit && (
+        <button type="button" className="action-secondary min-h-11 w-full" onClick={() => setLimit((value) => value + 12)}>Show more events ({shown.length - limit} remaining)</button>
+      )}
     </div>
   );
 }
