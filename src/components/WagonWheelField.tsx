@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import {
   matchesFilter,
@@ -90,7 +90,11 @@ export function WagonWheelField({
   const [batter, setBatter] = useState("");
   const [bowler, setBowler] = useState("");
   const [area, setArea] = useState("");
-  const [leftHanded, setLeftHanded] = useState(() => viewHandFor(balls));
+  const [handOverride, setHandOverride] = useState<boolean | null>(null);
+  const leftHanded = handOverride ?? viewHandFor(balls, batter);
+  const fieldId = useId();
+  const grassId = `${fieldId}-grass`;
+  const glowId = `${fieldId}-glow`;
   const [activeId, setActiveId] = useState("");
 
   const scoped = useMemo(
@@ -100,12 +104,15 @@ export function WagonWheelField({
       ),
     [balls, batter, bowler],
   );
-  // Flip by itself for a left-handed batter; the RH/LH buttons still override until the batter changes.
-  const handKey = `${batter}|${balls.filter((b) => b.leftHanded).length}`;
-  useEffect(() => {
-    setLeftHanded(viewHandFor(balls, batter));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handKey]);
+  // Keep a manual orientation stable while new deliveries arrive. Selecting
+  // another batter restores automatic orientation from the current evidence.
+  const chooseBatter = (id: string) => {
+    if (id !== batter) {
+      setBatter(id);
+      setHandOverride(null);
+      setActiveId("");
+    }
+  };
   const mixed = !batter && mixedHands(scoped);
   const summary = useMemo(() => summarizeWheel(scoped), [scoped]);
   const counts = useMemo(() => {
@@ -141,6 +148,7 @@ export function WagonWheelField({
   const reset = () => {
     setFilter("all");
     setBatter("");
+    setHandOverride(null);
     setBowler("");
     setArea("");
     setActiveId("");
@@ -154,10 +162,10 @@ export function WagonWheelField({
           <h2 className="ww-title">{title}</h2>
         </div>
         <div className="ww-hand" role="group" aria-label="Batter's hand">
-          <button type="button" aria-pressed={!leftHanded} onClick={() => setLeftHanded(false)}>
+          <button type="button" aria-pressed={!leftHanded} onClick={() => setHandOverride(false)}>
             RH
           </button>
-          <button type="button" aria-pressed={leftHanded} onClick={() => setLeftHanded(true)}>
+          <button type="button" aria-pressed={leftHanded} onClick={() => setHandOverride(true)}>
             LH
           </button>
         </div>
@@ -188,7 +196,7 @@ export function WagonWheelField({
             type="button"
             className="ww-pill"
             aria-pressed={!batter}
-            onClick={() => setBatter("")}
+            onClick={() => chooseBatter("")}
           >
             All batters
           </button>
@@ -198,7 +206,7 @@ export function WagonWheelField({
               type="button"
               className="ww-pill"
               aria-pressed={batter === id}
-              onClick={() => setBatter(batter === id ? "" : id)}
+              onClick={() => chooseBatter(batter === id ? "" : id)}
             >
               {playerName(id)} <span className="ww-pill-runs">{runs}</span>
             </button>
@@ -215,11 +223,11 @@ export function WagonWheelField({
             aria-label={`${title}: ${shots.length} shots, ${summary.runs} bat runs`}
           >
             <defs>
-              <radialGradient id="ww-grass" cx="50%" cy="50%" r="50%">
+              <radialGradient id={grassId} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" className="ww-grass-in" />
                 <stop offset="100%" className="ww-grass-out" />
               </radialGradient>
-              <filter id="ww-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur stdDeviation="2.2" result="b" />
                 <feMerge>
                   <feMergeNode in="b" />
@@ -228,7 +236,7 @@ export function WagonWheelField({
               </filter>
             </defs>
             <circle cx={C} cy={C} r={R + 30} className="ww-apron" />
-            <circle cx={C} cy={C} r={R} fill="url(#ww-grass)" />
+            <circle cx={C} cy={C} r={R} fill={`url(#${grassId})`} />
             {[0.2, 0.4, 0.6, 0.8].map((f) => (
               <circle
                 key={f}
@@ -308,7 +316,7 @@ export function WagonWheelField({
                     <path
                       d={path}
                       className="ww-line"
-                      filter={s.ball.batterRuns >= 4 ? "url(#ww-glow)" : undefined}
+                      filter={s.ball.batterRuns >= 4 ? `url(#${glowId})` : undefined}
                     />
                     <path d={path} className="ww-hit" />
                     {s.ball.wicket ? (

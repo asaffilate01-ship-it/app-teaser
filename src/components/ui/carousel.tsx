@@ -49,17 +49,27 @@ const Carousel = React.forwardRef<
     },
     plugins,
   );
-  const [canScrollPrev, setCanScrollPrev] = React.useState(false);
-  const [canScrollNext, setCanScrollNext] = React.useState(false);
-
-  const onSelect = React.useCallback((api: CarouselApi) => {
-    if (!api) {
-      return;
-    }
-
-    setCanScrollPrev(api.canScrollPrev());
-    setCanScrollNext(api.canScrollNext());
-  }, []);
+  // Embla owns the scroll position. Read its current snapshot and subscribe to
+  // both events instead of copying the position into React state on mount.
+  const subscribe = React.useCallback(
+    (notify: () => void) => {
+      if (!api) return () => {};
+      api.on("reInit", notify);
+      api.on("select", notify);
+      return () => {
+        api.off("reInit", notify);
+        api.off("select", notify);
+      };
+    },
+    [api],
+  );
+  const getSnapshot = React.useCallback(
+    () => (api?.canScrollPrev() ? 1 : 0) | (api?.canScrollNext() ? 2 : 0),
+    [api],
+  );
+  const scrollMask = React.useSyncExternalStore(subscribe, getSnapshot, () => 0);
+  const canScrollPrev = Boolean(scrollMask & 1);
+  const canScrollNext = Boolean(scrollMask & 2);
 
   const scrollPrev = React.useCallback(() => {
     api?.scrollPrev();
@@ -71,15 +81,30 @@ const Carousel = React.forwardRef<
 
   const handleKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "ArrowLeft") {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input, textarea, select, [contenteditable], [role=slider]")
+      )
+        return;
+      const previous = orientation === "vertical" ? "ArrowUp" : "ArrowLeft";
+      const next = orientation === "vertical" ? "ArrowDown" : "ArrowRight";
+      if (event.key === previous && canScrollPrev) {
         event.preventDefault();
         scrollPrev();
-      } else if (event.key === "ArrowRight") {
+      } else if (event.key === next && canScrollNext) {
         event.preventDefault();
         scrollNext();
       }
     },
-    [scrollPrev, scrollNext],
+    [orientation, canScrollPrev, canScrollNext, scrollPrev, scrollNext],
   );
 
   React.useEffect(() => {
@@ -89,20 +114,6 @@ const Carousel = React.forwardRef<
 
     setApi(api);
   }, [api, setApi]);
-
-  React.useEffect(() => {
-    if (!api) {
-      return;
-    }
-
-    onSelect(api);
-    api.on("reInit", onSelect);
-    api.on("select", onSelect);
-
-    return () => {
-      api?.off("select", onSelect);
-    };
-  }, [api, onSelect]);
 
   return (
     <CarouselContext.Provider
@@ -119,7 +130,7 @@ const Carousel = React.forwardRef<
     >
       <div
         ref={ref}
-        onKeyDownCapture={handleKeyDown}
+        onKeyDown={handleKeyDown}
         className={cn("relative", className)}
         role="region"
         aria-roledescription="carousel"
