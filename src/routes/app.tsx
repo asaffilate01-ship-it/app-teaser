@@ -647,12 +647,14 @@ function Dashboard({
             {matches.length > 0 && (
               <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Filter matches">
-                  {([
-                    ["all", "All matches"],
-                    ["active", "In progress"],
-                    ["completed", "Completed"],
-                    ["restored", "Restored copies"],
-                  ] as const).map(([id, label]) => (
+                  {(
+                    [
+                      ["all", "All matches"],
+                      ["active", "In progress"],
+                      ["completed", "Completed"],
+                      ["restored", "Restored copies"],
+                    ] as const
+                  ).map(([id, label]) => (
                     <button
                       key={id}
                       type="button"
@@ -702,7 +704,9 @@ function Dashboard({
                   Showing {Math.min(limit, shown.length)} of {shown.length} matching local records.
                 </p>
                 {removalMessage && (
-                  <p role="alert" className="text-sm text-amber-200">{removalMessage}</p>
+                  <p role="alert" className="text-sm text-amber-200">
+                    {removalMessage}
+                  </p>
                 )}
                 <p className="text-xs text-muted-foreground">
                   Private backups include player names and notes. Keep exports on a secure device.
