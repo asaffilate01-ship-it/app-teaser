@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { collectVerifiedDashboardPages } from "@/lib/dashboard-load";
-import { filterVolunteerRoster, validVolunteerJob, volunteerRoster, type VolunteerJob, type VolunteerSignup, type VolunteerFilter } from "@/lib/volunteer-roster";
+import {
+  filterVolunteerRoster,
+  validVolunteerJob,
+  volunteerRoster,
+  type VolunteerJob,
+  type VolunteerSignup,
+  type VolunteerFilter,
+} from "@/lib/volunteer-roster";
 import { HandHeart, Plus, X } from "lucide-react";
 import { can } from "@/lib/platform";
 import { getCloudClient } from "@/lib/cloud";
@@ -25,7 +32,9 @@ export function VolunteersPanel(props: OfficeProps) {
 
 function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
   const manager = can(role, "events.manage");
-  const [snapshot, setSnapshot] = useState<{ jobs: Job[]; signups: Signup[]; me: string } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ jobs: Job[]; signups: Signup[]; me: string } | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -49,21 +58,30 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
       const me = auth.data.user.id;
       const [jobs, signups] = await Promise.all([
         collectVerifiedDashboardPages<Job>((from, to) =>
-          client.from("club_volunteer_jobs")
+          client
+            .from("club_volunteer_jobs")
             .select("id,title,starts_at,places,notes,cancelled_at", { count: "exact" })
             .eq("organisation_id", organisationId)
-            .order("starts_at").order("id").range(from, to),
+            .order("starts_at")
+            .order("id")
+            .range(from, to),
         ),
         collectVerifiedDashboardPages<Signup>((from, to) =>
-          client.from("club_volunteer_signups")
+          client
+            .from("club_volunteer_signups")
             .select("id,job_id,user_id", { count: "exact" })
             .eq("organisation_id", organisationId)
-            .order("id").range(from, to),
+            .order("id")
+            .range(from, to),
         ),
       ]);
       const latest = await client.auth.getUser();
       const jobIds = new Set(jobs.map((job) => job.id));
-      if (latest.error || latest.data.user?.id !== me || signups.some((row) => !jobIds.has(row.job_id)))
+      if (
+        latest.error ||
+        latest.data.user?.id !== me ||
+        signups.some((row) => !jobIds.has(row.job_id))
+      )
         throw new Error("Roster scope changed.");
       if (valid()) {
         setSnapshot({ jobs, signups, me });
@@ -112,43 +130,92 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
       current.writing = false;
     }
   };
-  const must = async (request: PromiseLike<{ error: { message: string } | null; data: unknown }>) => {
+  const must = async (
+    request: PromiseLike<{ error: { message: string } | null; data: unknown }>,
+  ) => {
     const result = await request;
-    if (result.error || !result.data) throw new Error(result.error?.message ?? "Change not confirmed.");
+    if (result.error || !result.data)
+      throw new Error(result.error?.message ?? "Change not confirmed.");
   };
   const join = async (jobId: string) => {
     if (!snapshot) throw new Error("Roster unavailable.");
     const client = getCloudClient();
     const result = await client.rpc("volunteer_sign_up", { p_job_id: jobId });
     if (result.error) throw result.error;
-    await must(client.from("club_volunteer_signups").select("id")
-      .eq("organisation_id", organisationId).eq("job_id", jobId).eq("user_id", snapshot.me).single());
+    await must(
+      client
+        .from("club_volunteer_signups")
+        .select("id")
+        .eq("organisation_id", organisationId)
+        .eq("job_id", jobId)
+        .eq("user_id", snapshot.me)
+        .single(),
+    );
   };
 
-  const roster = snapshot && now !== null
-    ? volunteerRoster(snapshot.jobs, snapshot.signups, snapshot.me, now)
-    : [];
+  const roster =
+    snapshot && now !== null
+      ? volunteerRoster(snapshot.jobs, snapshot.signups, snapshot.me, now)
+      : [];
   const shown = filterVolunteerRoster(roster, filter, search);
   const disabled = busy || loading || !snapshot || now === null;
   const me = snapshot?.me ?? "";
   return (
     <div className="space-y-4">
-      <OfficeCard title="Volunteer roster" description="Find jobs, see remaining places and review your sign-ups.">
+      <OfficeCard
+        title="Volunteer roster"
+        description="Find jobs, see remaining places and review your sign-ups."
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="office-meta" role="status">{loading ? "Checking roster…" : loadedAt ? "Last loaded " + loadedAt : "Not verified"}</p>
-          <button type="button" className="action-secondary min-h-11" disabled={busy || loading} onClick={() => void load()}>Refresh roster</button>
+          <p className="office-meta" role="status">
+            {loading ? "Checking roster…" : loadedAt ? "Last loaded " + loadedAt : "Not verified"}
+          </p>
+          <button
+            type="button"
+            className="action-secondary min-h-11"
+            disabled={busy || loading}
+            onClick={() => void load()}
+          >
+            Refresh roster
+          </button>
         </div>
-        {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(["all", "needed", "mine", "full"] as const).map((id) => (
-            <button key={id} type="button" aria-pressed={filter === id} className={`min-h-16 rounded-xl border p-3 text-left ${filter === id ? "border-primary bg-primary/10" : "border-border"}`} onClick={() => { setFilter(id); setLimit(12); }}>
-              <span className="block text-xs text-muted-foreground">{{ all: "All jobs", needed: "Help needed", mine: "My jobs", full: "Full" }[id]}</span>
-              <strong className="mt-1 block text-lg tabular-nums">{snapshot && now !== null ? filterVolunteerRoster(roster, id, "").length : "—"}</strong>
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              className={`min-h-16 rounded-xl border p-3 text-left ${filter === id ? "border-primary bg-primary/10" : "border-border"}`}
+              onClick={() => {
+                setFilter(id);
+                setLimit(12);
+              }}
+            >
+              <span className="block text-xs text-muted-foreground">
+                {{ all: "All jobs", needed: "Help needed", mine: "My jobs", full: "Full" }[id]}
+              </span>
+              <strong className="mt-1 block text-lg tabular-nums">
+                {snapshot && now !== null ? filterVolunteerRoster(roster, id, "").length : "—"}
+              </strong>
             </button>
           ))}
         </div>
         <OfficeField label="Search volunteer jobs" className="mt-3">
-          <input type="search" className="scorer-input min-h-11 w-full" value={search} placeholder="Teas, scoring, ground prep" onChange={(event) => { setSearch(event.target.value); setLimit(12); }} />
+          <input
+            type="search"
+            className="scorer-input min-h-11 w-full"
+            value={search}
+            placeholder="Teas, scoring, ground prep"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setLimit(12);
+            }}
+          />
         </OfficeField>
       </OfficeCard>
       {manager && snapshot && (
@@ -160,7 +227,9 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
                 must(
                   getCloudClient()
                     .from("club_volunteer_jobs")
-                    .insert({ ...job, organisation_id: organisationId }).select("id").single(),
+                    .insert({ ...job, organisation_id: organisationId })
+                    .select("id")
+                    .single(),
                 ),
               "Job posted — members can now sign up",
             )
@@ -206,7 +275,9 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
                                   .from("club_volunteer_signups")
                                   .delete()
                                   .eq("organisation_id", organisationId)
-                                  .eq("id", item.id).select("id").single(),
+                                  .eq("id", item.id)
+                                  .select("id")
+                                  .single(),
                               ),
                             "Removed from the job",
                           )
@@ -233,7 +304,9 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
                             .from("club_volunteer_signups")
                             .delete()
                             .eq("organisation_id", organisationId)
-                            .eq("id", mine.id).select("id").single(),
+                            .eq("id", mine.id)
+                            .select("id")
+                            .single(),
                         ),
                       "You're off this job",
                     )
@@ -246,12 +319,7 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
                   type="button"
                   className="action-primary min-h-11"
                   disabled={disabled || full}
-                  onClick={() =>
-                    void run(
-                      () => join(job.id),
-                      "Thanks — you're down for it",
-                    )
-                  }
+                  onClick={() => void run(() => join(job.id), "Thanks — you're down for it")}
                 >
                   <HandHeart className="size-4" /> {full ? "All places taken" : "I'll help"}
                 </button>
@@ -269,7 +337,9 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
                             .from("club_volunteer_jobs")
                             .update({ cancelled_at: new Date().toISOString() })
                             .eq("organisation_id", organisationId)
-                            .eq("id", job.id).select("id").single(),
+                            .eq("id", job.id)
+                            .select("id")
+                            .single(),
                         ),
                       "Job cancelled",
                     )
@@ -282,7 +352,15 @@ function ScopedVolunteers({ organisationId, role, club, act }: OfficeProps) {
           </OfficeCard>
         );
       })}
-      {shown.length > limit && <button type="button" className="action-secondary min-h-11 w-full" onClick={() => setLimit((value) => value + 12)}>Show more jobs ({shown.length - limit} remaining)</button>}
+      {shown.length > limit && (
+        <button
+          type="button"
+          className="action-secondary min-h-11 w-full"
+          onClick={() => setLimit((value) => value + 12)}
+        >
+          Show more jobs ({shown.length - limit} remaining)
+        </button>
+      )}
     </div>
   );
 }
@@ -306,7 +384,12 @@ function NewJob({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const start = fromLocal(startsAt);
-    const input = { title: title.trim(), starts_at: start ?? "", places, notes: notes.trim() || null };
+    const input = {
+      title: title.trim(),
+      starts_at: start ?? "",
+      places,
+      notes: notes.trim() || null,
+    };
     if (disabled || !validVolunteerJob(input)) return;
     if (await onAdd(input)) {
       setTitle("");

@@ -29,7 +29,10 @@ test("volunteer roster excludes cancelled, invalid and elapsed jobs", () => {
     "me",
     now,
   );
-  assert.deepEqual(rows.map((row) => row.job.id), ["a"]);
+  assert.deepEqual(
+    rows.map((row) => row.job.id),
+    ["a"],
+  );
   assert.equal(rows[0]?.remaining, 2);
 });
 
@@ -40,8 +43,14 @@ test("volunteer filters use loaded jobs and recorded capacity, not private notes
     "me",
     now,
   );
-  assert.deepEqual(filterVolunteerRoster(rows, "mine", "").map((row) => row.job.id), ["b"]);
-  assert.deepEqual(filterVolunteerRoster(rows, "needed", "ground").map((row) => row.job.id), ["a"]);
+  assert.deepEqual(
+    filterVolunteerRoster(rows, "mine", "").map((row) => row.job.id),
+    ["b"],
+  );
+  assert.deepEqual(
+    filterVolunteerRoster(rows, "needed", "ground").map((row) => row.job.id),
+    ["a"],
+  );
   assert.equal(filterVolunteerRoster(rows, "all", "private note").length, 0);
 });
 
