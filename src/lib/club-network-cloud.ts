@@ -14,8 +14,9 @@ export async function loadOrganisationPlace(organisationId: string): Promise<Pla
     .eq("id", organisationId)
     .maybeSingle();
   fail(error);
+  if (!data) throw new Error("Organisation location could not be verified.");
   return {
-    country: data?.country_code ?? "",
+    country: data.country_code ?? "",
     province: data?.region ?? "",
     district: data?.district ?? "",
     town: data?.town ?? "",
@@ -27,7 +28,7 @@ export async function saveOrganisationPlace(
   place: PlaceValue,
 ): Promise<PlaceValue> {
   const clean = cleanPlace(place);
-  const { error } = await getCloudClient()
+  const { data, error } = await getCloudClient()
     .from("organisations")
     .update({
       country_code: clean.country || null,
@@ -35,9 +36,17 @@ export async function saveOrganisationPlace(
       district: clean.district || null,
       town: clean.town || null,
     })
-    .eq("id", organisationId);
+    .eq("id", organisationId)
+    .select("id,country_code,region,district,town")
+    .single();
   fail(error);
-  return clean;
+  if (data?.id !== organisationId) throw new Error("Location save could not be confirmed.");
+  return {
+    country: data.country_code ?? "",
+    province: data.region ?? "",
+    district: data.district ?? "",
+    town: data.town ?? "",
+  };
 }
 
 export interface LeagueOption {

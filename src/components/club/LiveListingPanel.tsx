@@ -1,45 +1,77 @@
 import { Link } from "@tanstack/react-router";
 import { MapPin } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LocationPicker } from "@/components/club/LocationPicker";
 import { loadOrganisationPlace, saveOrganisationPlace } from "@/lib/club-network-cloud";
 import { emptyPlace, placeLine, type PlaceValue } from "@/lib/geo";
 
 /** Where the club or league plays: country, province, region and town. Used for Live scores, league search and invitations. */
 export function LiveListingPanel({ organisationId }: { organisationId: string }) {
+  return <ScopedLiveListing key={organisationId} organisationId={organisationId} />;
+}
+
+function ScopedLiveListing({ organisationId }: { organisationId: string }) {
   const [place, setPlace] = useState<PlaceValue>(emptyPlace);
+  const [verified, setVerified] = useState(false);
+  const scope = useRef({ active: false, revision: 0, saving: false });
   const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const reload = useCallback(async () => {
+    const current = scope.current;
+    if (!current.active || current.saving) return;
+    const revision = ++current.revision;
+    const valid = () => current.active && current.revision === revision;
     setState("loading");
-    loadOrganisationPlace(organisationId)
-      .then((value) => {
-        if (!active) return;
-        setPlace(value);
+    setVerified(false);
+    setError(null);
+    try {
+      const next = await loadOrganisationPlace(organisationId);
+      if (valid()) {
+        setPlace(next);
+        setVerified(true);
         setState("idle");
-      })
-      .catch(() => {
-        if (!active) return;
-        setError("Couldn't load where you play. Try again shortly.");
+      }
+    } catch {
+      if (valid()) {
+        setError("Location could not be verified. Refresh before editing.");
         setState("error");
-      });
-    return () => {
-      active = false;
-    };
+      }
+    }
   }, [organisationId]);
+
+  useEffect(() => {
+    const current = scope.current;
+    current.active = true;
+    const task = window.setTimeout(() => void reload(), 0);
+    return () => {
+      current.active = false;
+      current.revision += 1;
+      window.clearTimeout(task);
+    };
+  }, [reload]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    const current = scope.current;
+    if (!current.active || current.saving || !verified) return;
+    current.saving = true;
     setState("saving");
     setError(null);
     try {
-      setPlace(await saveOrganisationPlace(organisationId, place));
-      setState("saved");
+      const next = await saveOrganisationPlace(organisationId, place);
+      if (current.active) {
+        setPlace(next);
+        setState("saved");
+      }
     } catch {
-      setError("Couldn't save. Only club owners and admins can change this.");
-      setState("error");
+      if (current.active) {
+        setVerified(false);
+        setError("Save could not be confirmed. Refresh before trying again.");
+        setState("error");
+      }
+    } finally {
+      current.saving = false;
     }
   };
 
@@ -64,23 +96,33 @@ export function LiveListingPanel({ organisationId }: { organisationId: string })
       <form onSubmit={(event) => void save(event)} className="space-y-3">
         <LocationPicker
           value={place}
-          disabled={state === "loading" || state === "saving"}
+          disabled={!verified || state === "loading" || state === "saving"}
           onChange={(next) => {
             setPlace(next);
             setState("idle");
           }}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-400">{placeLine(place) || "Not set yet"}</p>
+          <p className="text-xs text-muted-foreground" role="status">
+            {verified ? placeLine(place) || "Not set yet" : "Location not verified"}
+          </p>
           <button
             type="submit"
-            className="action-primary"
-            disabled={state === "loading" || state === "saving"}
+            className="action-primary min-h-11"
+            disabled={!verified || state === "loading" || state === "saving"}
           >
             {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Save"}
           </button>
         </div>
       </form>
+      <button
+        type="button"
+        className="action-secondary mt-3 min-h-11"
+        disabled={state === "loading" || state === "saving"}
+        onClick={() => void reload()}
+      >
+        Refresh location
+      </button>
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-300">
           {error}
