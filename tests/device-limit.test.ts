@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   deviceLabel,
+  deviceAccountMatches,
   deviceLimit,
   devicesToSignOut,
   shouldSignOut,
@@ -53,4 +54,11 @@ test("devices get readable names", () => {
     ),
     "Android phone · Chrome",
   );
+});
+
+test("account-scoped reads require the same currently verified account", () => {
+  assert.equal(deviceAccountMatches("a", "a"), true);
+  assert.equal(deviceAccountMatches("a", "b"), false);
+  assert.equal(deviceAccountMatches("a", null), false);
+  assert.equal(deviceAccountMatches("", ""), false);
 });
