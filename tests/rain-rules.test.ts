@@ -19,6 +19,8 @@ import {
   defaultMinOversForResult,
   mpoPar,
   mpoTarget,
+  parseRainWholeNumber,
+  validateRainChaseDraft,
 } from "../src/lib/rain-rules.ts";
 
 test("average run rate target: 180 in 20 overs, chase cut to 12 overs → 109", () => {
@@ -147,4 +149,49 @@ test("no win chances are shown once a rain result is decided", async () => {
   match = over(match, 6);
   assert.notEqual(currentPrediction(match), null);
   assert.equal(currentPrediction(abandonForRain(match)), null);
+});
+
+test("rain inputs reject exponent, hexadecimal, fractions and unsafe numbers", () => {
+  for (const value of ["1e2", "0x10", "1.5", "-1", "", "9007199254740992"]) {
+    assert.equal(parseRainWholeNumber(value), null);
+  }
+  assert.equal(parseRainWholeNumber(" 12 "), 12);
+  assert.equal(parseRainWholeNumber("0"), 0);
+});
+
+test("rain draft checks current chase progress and does not discard invalid official fields", () => {
+  const draft = {
+    method: "dls" as const,
+    overs: "5",
+    target: "31",
+    par: "0",
+    minimum: "2",
+    allotted: 10,
+    chaseBalls: 25,
+    ballsPerOver: 6,
+  };
+  assert.deepEqual(validateRainChaseDraft(draft), {
+    ok: true,
+    rain: {
+      method: "dls",
+      revisedOvers: 5,
+      officialTarget: 31,
+      officialPar: 0,
+      minOversForResult: 2,
+    },
+  });
+  for (const change of [
+    { chaseBalls: 31 },
+    { overs: "11" },
+    { target: "0" },
+    { par: "invalid" },
+    { minimum: "-2" },
+    { ballsPerOver: 0 },
+  ]) {
+    assert.equal(validateRainChaseDraft({ ...draft, ...change }).ok, false);
+  }
+  assert.deepEqual(validateRainChaseDraft({ ...draft, method: "arr", par: "invalid" }), {
+    ok: true,
+    rain: { method: "arr", revisedOvers: 5, minOversForResult: 2 },
+  });
 });

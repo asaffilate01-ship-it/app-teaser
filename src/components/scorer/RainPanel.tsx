@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CloudRain } from "lucide-react";
 import {
   abandonForRain,
@@ -16,50 +16,62 @@ import {
   rainMethods,
   rainMethodShort,
   revisedTarget,
+  parseRainWholeNumber,
+  validateRainChaseDraft,
   type RainMethod,
-  type RainState,
 } from "@/lib/rain-rules";
 
-const wholeNumber = (value: string) => {
-  const parsed = Number(value);
-  return value.trim() !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
-};
-
-/** Rain interruptions for one-innings, limited-overs matches: shorter games, revised chase targets and par scores. */
-export function RainPanel({
-  match,
-  onSave,
-}: {
+type RainPanelProps = {
   match: CricketMatch;
   onSave: (match: CricketMatch, eventType?: string) => void;
-}) {
+};
+
+/** Rain interruptions for one-innings, limited-overs matches. */
+export function RainPanel(props: RainPanelProps) {
+  return <MatchRainPanel key={props.match.id} {...props} />;
+}
+
+function MatchRainPanel(props: RainPanelProps) {
+  const { match } = props;
+  const [open, setOpen] = useState(false);
+  const key = JSON.stringify([
+    match.innings.length,
+    match.settings.oversPerInnings,
+    match.settings.ballsPerOver,
+    match.settings.rules?.rainMethod,
+    match.rain?.method,
+    match.rain?.revisedOvers,
+    match.rain?.officialTarget,
+    match.rain?.officialPar,
+    match.rain?.minOversForResult,
+  ]);
+  return <RainDraftPanel key={key} {...props} open={open} setOpen={setOpen} />;
+}
+
+function RainDraftPanel({
+  match,
+  onSave,
+  open,
+  setOpen,
+}: RainPanelProps & { open: boolean; setOpen: (value: boolean) => void }) {
   const allotted = match.settings.oversPerInnings;
   const bpo = match.settings.ballsPerOver;
   const applies =
     match.settings.inningsPerSide === 1 && allotted !== null && !match.innings.some(isSuperOver);
-  const [open, setOpen] = useState(false);
   const rain = match.rain;
   const method: RainMethod = rain?.method ?? match.settings.rules?.rainMethod ?? "arr";
   const [draftMethod, setDraftMethod] = useState<RainMethod>(method);
-  const [oversText, setOversText] = useState("");
-  const [targetText, setTargetText] = useState("");
-  const [parText, setParText] = useState("");
-  const [minText, setMinText] = useState("");
+  const [oversText, setOversText] = useState(
+    rain?.revisedOvers != null ? String(rain.revisedOvers) : "",
+  );
+  const [targetText, setTargetText] = useState(
+    rain?.officialTarget != null ? String(rain.officialTarget) : "",
+  );
+  const [parText, setParText] = useState(rain?.officialPar != null ? String(rain.officialPar) : "");
+  const [minText, setMinText] = useState(
+    rain?.minOversForResult != null ? String(rain.minOversForResult) : "",
+  );
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setDraftMethod(method);
-    setOversText(rain?.revisedOvers != null ? String(rain.revisedOvers) : "");
-    setTargetText(rain?.officialTarget != null ? String(rain.officialTarget) : "");
-    setParText(rain?.officialPar != null ? String(rain.officialPar) : "");
-    setMinText(rain?.minOversForResult != null ? String(rain.minOversForResult) : "");
-  }, [
-    method,
-    rain?.revisedOvers,
-    rain?.officialTarget,
-    rain?.officialPar,
-    rain?.minOversForResult,
-  ]);
 
   if (!applies || allotted === null) return null;
 
@@ -80,7 +92,7 @@ export function RainPanel({
   };
 
   const reduceOvers = () => {
-    const overs = wholeNumber(oversText);
+    const overs = parseRainWholeNumber(oversText);
     const minimum = Math.ceil(firstBalls / bpo) || 1;
     if (overs === null || overs < minimum || overs > allotted) {
       setError(`Enter whole overs between ${minimum} and ${allotted}.`);
@@ -91,30 +103,21 @@ export function RainPanel({
   };
 
   const applyChase = () => {
-    const overs = oversText.trim() === "" ? null : wholeNumber(oversText);
-    const minimum = Math.ceil(chaseBalls / bpo);
-    if (overs !== null && (overs < Math.max(1, minimum) || overs > allotted)) {
-      setError(`Chase overs must be between ${Math.max(1, minimum)} and ${allotted}.`);
-      return;
-    }
-    if (oversText.trim() !== "" && overs === null) {
-      setError("Enter whole overs for the chase.");
-      return;
-    }
-    const official = targetText.trim() === "" ? null : wholeNumber(targetText);
-    const officialPar = parText.trim() === "" ? null : wholeNumber(parText);
-    if (!isCalculatedMethod(draftMethod) && (official === null || official < 1)) {
-      setError("Enter the official revised target.");
-      return;
-    }
-    const minOvers = minText.trim() === "" ? null : wholeNumber(minText);
-    const next: RainState = {
+    const result = validateRainChaseDraft({
       method: draftMethod,
-      revisedOvers: overs,
-      ...(isCalculatedMethod(draftMethod) ? {} : { officialTarget: official, officialPar }),
-      ...(minOvers !== null ? { minOversForResult: minOvers } : {}),
-    };
-    save({ ...match, rain: next });
+      overs: oversText,
+      target: targetText,
+      par: parText,
+      minimum: minText,
+      allotted,
+      chaseBalls,
+      ballsPerOver: bpo,
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    save({ ...match, rain: result.rain });
   };
 
   const abandon = () => {
@@ -145,7 +148,7 @@ export function RainPanel({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-3 text-left"
+        className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
       >
         <span className="flex items-center gap-3">
           <CloudRain className="size-5 text-gold" aria-hidden="true" />

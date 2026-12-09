@@ -61,6 +61,63 @@ export const rainMethodShort = (method: RainMethod) =>
 /** Methods CricLume calculates itself. DLS and manual targets are entered. */
 export const isCalculatedMethod = (method: RainMethod) => method === "arr" || method === "mpo";
 
+/** Parse explicitly entered non-negative decimal integers without silent coercion. */
+export function parseRainWholeNumber(value: string): number | null {
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const parsed = Number(text);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+/** Validate the scorer's draft against the latest innings state before changing the match. */
+export function validateRainChaseDraft(input: {
+  method: RainMethod;
+  overs: string;
+  target: string;
+  par: string;
+  minimum: string;
+  allotted: number;
+  chaseBalls: number;
+  ballsPerOver: number;
+}): { ok: true; rain: RainState } | { ok: false; error: string } {
+  const { method, allotted, chaseBalls, ballsPerOver } = input;
+  const fail = (error: string) => ({ ok: false as const, error });
+  if (
+    !Number.isSafeInteger(allotted) ||
+    allotted < 1 ||
+    !Number.isSafeInteger(chaseBalls) ||
+    chaseBalls < 0 ||
+    !Number.isSafeInteger(ballsPerOver) ||
+    ballsPerOver < 1 ||
+    !rainMethods.some((item) => item.id === method)
+  )
+    return fail("Match rules could not be verified.");
+  const overs = parseRainWholeNumber(input.overs);
+  const minimum = Math.max(1, Math.ceil(chaseBalls / ballsPerOver));
+  if (input.overs.trim() && (overs === null || overs < minimum || overs > allotted))
+    return fail(`Enter whole chase overs between ${minimum} and ${allotted}.`);
+  const minOvers = parseRainWholeNumber(input.minimum);
+  if (input.minimum.trim() && minOvers === null)
+    return fail("Enter a whole number for minimum overs.");
+  const officialTarget = parseRainWholeNumber(input.target);
+  const officialPar = parseRainWholeNumber(input.par);
+  if (!isCalculatedMethod(method)) {
+    if (officialTarget === null || officialTarget < 1)
+      return fail("Enter the official revised target.");
+    if (input.par.trim() && officialPar === null)
+      return fail("Enter a whole number for the official par score or leave it blank.");
+  }
+  return {
+    ok: true,
+    rain: {
+      method,
+      revisedOvers: overs,
+      ...(isCalculatedMethod(method) ? {} : { officialTarget, officialPar }),
+      ...(minOvers !== null ? { minOversForResult: minOvers } : {}),
+    },
+  };
+}
+
 /** Usual minimum overs for a result: 2 in T10-length games, 5 up to 20 overs, 20 in longer games. */
 export function defaultMinOversForResult(oversPerInnings: number): number {
   if (oversPerInnings <= 10) return Math.min(2, oversPerInnings);
