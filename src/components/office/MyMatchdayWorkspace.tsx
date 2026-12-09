@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { CalendarDays, Download } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -55,7 +56,8 @@ export function MyMatchdayWorkspace({
   const linked = new Set(data.myPlayerIds);
   const players = club.players.filter((player) => linked.has(player.id));
   const own = new Set(players.map((player) => player.id));
-  const now = Date.now();
+  const now = useMatchdayClock();
+  if (now === null) return <p role="status">Preparing your match-day schedule…</p>;
   const scheduleInput = {
     organisationId,
     events: data.events,
@@ -104,8 +106,8 @@ export function MyMatchdayWorkspace({
     playerIds: club.players.map((player) => player.id),
     teams: club.teams,
     data,
-    now: Date.now(),
-    today: localPaymentDay(),
+    now,
+    today: localPaymentDay(new Date(now)),
   });
   const actions: { tab: Destination; label: string }[] = [
     { tab: "events", label: "Availability & calendar" },
@@ -247,7 +249,7 @@ export function MyMatchdayWorkspace({
               );
               const reply = replyRows.length === 1 ? replyRows[0] : undefined;
               const replyStatus = verifiedReplies.get(event.id)?.get(id);
-              const replyOpen = personalReplyOpen(event, Date.now());
+              const replyOpen = personalReplyOpen(event, now);
               const ambiguous = replyRows.length > 1;
               const pick = personalPublishedPick(event, id, data.selections);
               const booking = data.rideBookings.filter(
