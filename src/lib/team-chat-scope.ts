@@ -24,9 +24,7 @@ export function unreadMessageIds(
   userId: string,
 ): string[] {
   if (!userId) return [];
-  const read = new Set(
-    reads.filter((row) => row.user_id === userId).map((row) => row.message_id),
-  );
+  const read = new Set(reads.filter((row) => row.user_id === userId).map((row) => row.message_id));
   return messages
     .filter((message) => message.author_id !== userId && !read.has(message.id))
     .map((message) => message.id);
