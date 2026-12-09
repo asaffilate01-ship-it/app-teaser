@@ -134,3 +134,32 @@ export function parsePlanAccess(value: unknown): PlanAccess | null {
     return null;
   return { plan, videoAddon: plan !== "starter" && videoAddon };
 }
+
+export const planEvidenceMaxAgeMs = 120_000;
+
+export type PlanAccessEvidence = {
+  organisationId: string;
+  access: PlanAccess | null;
+  verifiedAt: number;
+};
+
+/** Browser evidence is short-lived. The backend still decides every paid permission. */
+export function currentPlanAccess(
+  evidence: PlanAccessEvidence | null,
+  organisationId: string,
+  online: boolean | null,
+  now: number | null,
+): PlanAccess | null {
+  if (
+    !evidence ||
+    evidence.organisationId !== organisationId ||
+    online !== true ||
+    now === null ||
+    !Number.isFinite(now) ||
+    !Number.isFinite(evidence.verifiedAt) ||
+    now < evidence.verifiedAt ||
+    now - evidence.verifiedAt >= planEvidenceMaxAgeMs
+  )
+    return null;
+  return evidence.access;
+}

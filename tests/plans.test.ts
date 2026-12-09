@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   adRevenueSharePercent,
   canUseFeature,
+  currentPlanAccess,
+  planEvidenceMaxAgeMs,
   gateWhenPlanUnknown,
   planGate,
   planLocksEnforced,
@@ -87,4 +89,15 @@ test("unknown runtime plans cannot unlock paid entitlements or revenue share", (
   assert.equal(planGate(invalidPlan, "scoringAnalytics", { enforced: true }), "locked");
   assert.equal(adRevenueSharePercent(invalidPlan, { videoAddon: true }), 0);
   assert.equal(teamLimit(invalidPlan), 1);
+});
+
+test("paid entitlement evidence is scoped, online and time-bounded", () => {
+  const access = { plan: "club", videoAddon: true } as const;
+  const evidence = { organisationId: "club-a", access, verifiedAt: 1000 };
+  assert.deepEqual(currentPlanAccess(evidence, "club-a", true, 1001), access);
+  assert.equal(currentPlanAccess(evidence, "club-b", true, 1001), null);
+  assert.equal(currentPlanAccess(evidence, "club-a", false, 1001), null);
+  assert.equal(currentPlanAccess(evidence, "club-a", null, 1001), null);
+  assert.equal(currentPlanAccess(evidence, "club-a", true, 999), null);
+  assert.equal(currentPlanAccess(evidence, "club-a", true, 1000 + planEvidenceMaxAgeMs), null);
 });

@@ -30,3 +30,11 @@ export function linesToSpeak(
   }
   return fresh.slice(0, max).reverse();
 }
+
+/** Choose an English voice the browser explicitly identifies as local to the device. */
+export function localCommentaryVoice<T extends { lang: string; localService: boolean }>(
+  voices: readonly T[],
+): T | null {
+  const local = voices.filter((voice) => voice.localService && /^en(?:[-_]|$)/i.test(voice.lang));
+  return local.find((voice) => /^en[-_]gb$/i.test(voice.lang)) ?? local[0] ?? null;
+}

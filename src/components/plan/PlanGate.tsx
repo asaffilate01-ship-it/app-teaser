@@ -1,49 +1,97 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useBrowserOnline } from "@/hooks/use-browser-online";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { createLivePolling } from "@/lib/live-polling";
 import { Lock, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  currentPlanAccess,
+  planEvidenceMaxAgeMs,
   gateWhenPlanUnknown,
   planGate,
   parsePlanAccess,
   type PlanFeature,
   type PlanAccess,
+  type PlanAccessEvidence,
 } from "@/lib/plans";
 
 /** The club's plan, readable by every member (billing details stay admin-only). */
 export function useClubPlan(organisationId: string): PlanAccess | null {
-  const [snapshot, setSnapshot] = useState<{
-    organisationId: string;
-    access: PlanAccess | null;
-  } | null>(null);
+  const [snapshot, setSnapshot] = useState<PlanAccessEvidence | null>(null);
+  const online = useBrowserOnline();
+  const now = useMatchdayClock();
   useEffect(() => {
     let active = true;
-    let request = 0;
-    const refresh = async () => {
-      const current = ++request;
-      try {
-        const { data, error } = await supabase.rpc("club_plan_access", { p_org: organisationId });
-        if (active && current === request)
-          setSnapshot({ organisationId, access: error ? null : parsePlanAccess(data) });
-      } catch {
-        if (active && current === request) setSnapshot({ organisationId, access: null });
+    let revision = 0;
+    let controller: AbortController | null = null;
+    let expiry: number | undefined;
+    const clearExpiry = () => {
+      if (expiry !== undefined) window.clearTimeout(expiry);
+      expiry = undefined;
+    };
+    const invalidate = () => {
+      revision += 1;
+      controller?.abort();
+      clearExpiry();
+      setSnapshot(null);
+    };
+    const poller = createLivePolling({
+      load: async () => {
+        if (!active || !navigator.onLine) return;
+        const current = ++revision;
+        const request = new AbortController();
+        controller = request;
+        const timeout = window.setTimeout(() => request.abort(), 10_000);
+        try {
+          const { data, error } = await supabase
+            .rpc("club_plan_access", { p_org: organisationId })
+            .abortSignal(request.signal);
+          if (active && current === revision) {
+            const access = error || request.signal.aborted ? null : parsePlanAccess(data);
+            clearExpiry();
+            setSnapshot({ organisationId, access, verifiedAt: Date.now() });
+            expiry = window.setTimeout(() => setSnapshot(null), planEvidenceMaxAgeMs);
+          }
+        } catch {
+          if (active && current === revision) setSnapshot(null);
+        } finally {
+          window.clearTimeout(timeout);
+          if (controller === request) controller = null;
+        }
+      },
+      interval: () => 45_000,
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+    });
+    const refresh = () => void poller.request();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        invalidate();
+        refresh();
       }
     };
-    setSnapshot(null);
-    void refresh();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
+    const reconnect = () => {
+      invalidate();
+      refresh();
     };
-    const timer = window.setInterval(onVisible, 60_000);
+    refresh();
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", onVisible);
+    window.addEventListener("online", reconnect);
+    window.addEventListener("offline", invalidate);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      revision += 1;
+      controller?.abort();
+      clearExpiry();
+      poller.dispose();
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onVisible);
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("offline", invalidate);
     };
   }, [organisationId]);
-  return snapshot?.organisationId === organisationId ? snapshot.access : null;
+  // The shared clock is sampled. The exact expiry timer also clears the latest snapshot.
+  const time = now === null ? null : Math.max(now, snapshot?.verifiedAt ?? now);
+  return currentPlanAccess(snapshot, organisationId, online, time);
 }
 
 const featureName: Record<PlanFeature, string> = {
@@ -79,8 +127,8 @@ export function PlanGate({
       <section className="office-card plan-lock" role="status">
         <h2 className="font-display text-2xl font-bold">Unable to verify club access</h2>
         <p className="office-meta">
-          Paid feature permissions are temporarily unavailable. Refresh the page or contact your
-          club administrator. Your scoring records remain safe.
+          Paid feature permissions are temporarily unavailable. Reconnect or contact your club
+          administrator. This check does not change your scoring records.
         </p>
       </section>
     );

@@ -1,50 +1,101 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import type { CommentaryLine } from "@/lib/commentary";
-import { linesToSpeak, speechText } from "@/lib/spoken-commentary";
+import { linesToSpeak, localCommentaryVoice, speechText } from "@/lib/spoken-commentary";
 
-/** "Read out balls" switch: speaks new ball-by-ball lines with the device's own voice (free, no AI credits). */
+function voiceSnapshot(): string {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return "";
+  try {
+    return localCommentaryVoice(window.speechSynthesis.getVoices())?.voiceURI ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function subscribeVoices(notify: () => void) {
+  if (!("speechSynthesis" in window)) return () => undefined;
+  window.speechSynthesis.addEventListener("voiceschanged", notify);
+  return () => window.speechSynthesis.removeEventListener("voiceschanged", notify);
+}
+
 export function ReadAloud({ lines }: { lines: CommentaryLine[] }) {
-  const [supported, setSupported] = useState(false);
-  const [on, setOn] = useState(false);
+  const voiceUri = useSyncExternalStore(subscribeVoices, voiceSnapshot, () => "");
+  const [enabledVoice, setEnabledVoice] = useState("");
+  const [error, setError] = useState("");
   const spoken = useRef(new Set<string>());
+  const on = Boolean(voiceUri && enabledVoice === voiceUri);
 
   useEffect(() => {
-    setSupported(typeof window !== "undefined" && "speechSynthesis" in window);
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window)
-        window.speechSynthesis.cancel();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
-  }, []);
+  }, [voiceUri]);
 
   useEffect(() => {
-    if (!on || !supported) return;
-    const next = linesToSpeak(lines, spoken.current);
-    for (const line of lines) spoken.current.add(line.id);
-    for (const line of next) {
-      const utterance = new SpeechSynthesisUtterance(speechText(line));
-      utterance.lang = "en-GB";
-      utterance.rate = 1.02;
-      window.speechSynthesis.speak(utterance);
+    if (!on) return;
+    try {
+      const voice = localCommentaryVoice(window.speechSynthesis.getVoices());
+      if (!voice || voice.voiceURI !== voiceUri) return;
+      const next = linesToSpeak(lines, spoken.current);
+      for (const line of lines) spoken.current.add(line.id);
+      for (const line of next) {
+        const utterance = new SpeechSynthesisUtterance(speechText(line));
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = 1.02;
+        utterance.onerror = () => {
+          window.speechSynthesis.cancel();
+          setEnabledVoice("");
+          setError("Read aloud stopped. Check the device voice settings.");
+        };
+        window.speechSynthesis.speak(utterance);
+      }
+    } catch {
+      // Never fall back to a remote or unspecified voice.
+      window.speechSynthesis.cancel();
+      queueMicrotask(() => {
+        setEnabledVoice("");
+        setError("Read aloud is unavailable on this device.");
+      });
     }
-  }, [lines, on, supported]);
+  }, [lines, on, voiceUri]);
 
-  if (!supported) return null;
   const toggle = () => {
+    if (!voiceUri) return;
+    setError("");
     if (on) {
       window.speechSynthesis.cancel();
       spoken.current.clear();
+      setEnabledVoice("");
+    } else {
+      spoken.current.clear();
+      setEnabledVoice(voiceUri);
     }
-    setOn(!on);
   };
   return (
-    <button type="button" className="read-aloud" aria-pressed={on} onClick={toggle}>
-      {on ? (
-        <Volume2 className="size-4" aria-hidden="true" />
-      ) : (
-        <VolumeX className="size-4" aria-hidden="true" />
+    <div className="space-y-1">
+      <button
+        type="button"
+        className="read-aloud min-h-11"
+        disabled={!voiceUri}
+        aria-pressed={on}
+        onClick={toggle}
+      >
+        {on ? (
+          <Volume2 className="size-4" aria-hidden="true" />
+        ) : (
+          <VolumeX className="size-4" aria-hidden="true" />
+        )}
+        {on ? "Reading out" : "Read out balls"}
+      </button>
+      {!voiceUri && (
+        <p className="text-xs text-muted-foreground">Local English voice unavailable.</p>
       )}
-      {on ? "Reading out" : "Read out balls"}
-    </button>
+      {error && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
