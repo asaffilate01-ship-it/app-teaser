@@ -64,11 +64,6 @@ function subscribeHydration() {
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const lang = usePublicLanguage();
 
-  return () => {
-      html.lang = previous;
-    };
-  }, [lang]);
-
   return (
     <I18nContext.Provider value={{ lang, setLang: changeLanguage, t: languages[lang] }}>
       {children}
