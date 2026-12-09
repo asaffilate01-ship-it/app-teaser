@@ -49,6 +49,10 @@ test("CSP can only gain the exact operator-approved HTTPS monitoring origin", ()
     extendMonitoringConnectPolicy(policy, "https://monitor.example"),
     "default-src 'self'; connect-src 'self' https://monitor.example; frame-ancestors 'none'",
   );
-  for (const source of ["https://*.example", "https://monitor.example/events", "http://monitor.example"])
+  for (const source of [
+    "https://*.example",
+    "https://monitor.example/events",
+    "http://monitor.example",
+  ])
     assert.equal(extendMonitoringConnectPolicy(policy, source), policy);
 });
