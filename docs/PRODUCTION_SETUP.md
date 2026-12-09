@@ -85,6 +85,15 @@ Schedule `cleanup-media` daily using a high-entropy `x-cron-secret` header. It p
 legal hold is present. Source video should also be copied to an independent backup store if the club's
 retention policy requires recoverability; Supabase database backups do not include Storage objects.
 
+Before enabling browser-to-LiveKit publishing, configure the **web server runtime**
+`CRICLUME_CAMERA_CONNECT_ORIGINS` with the exact approved HTTPS and WSS provider origins.
+Do not set a wildcard or include paths, credentials or query strings. This allowlist is
+applied only to camera/director routes; an empty or malformed list preserves the original
+CSP. The existing cloud capture enablement, consent, token and archive controls remain
+independent. Test actual provider region routing, private video publication, reconnect,
+recording and deletion before activation. Never add a broad CSP exception to make a
+failed provider test pass.
+
 ## 5. Billing and email
 
 Create Stripe Products and recurring Prices, set `VITE_STRIPE_PRICE_CLUB` to the public recurring
