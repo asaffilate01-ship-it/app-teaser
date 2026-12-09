@@ -54,10 +54,10 @@ Deno.serve(async (request) => {
     );
     const { data: link, error: linkError } = await client
       .from("criclume_omniqora_links")
-      .select("enabled,approved_at")
+      .select("enabled,approved_at,approved_by")
       .eq("organisation_id", body.organisationId)
       .maybeSingle();
-    const linkApproved = Boolean(link?.enabled && link?.approved_at);
+    const linkApproved = Boolean(link?.enabled && link.approved_at && link.approved_by);
     checks.push({
       id: "omniqora",
       label: "Omniqora connector",
