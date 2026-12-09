@@ -1319,11 +1319,7 @@ function LiveMatch({
     const inningsId = currentInnings(match).id;
     const current = currentInnings(matchRef.current);
     const latest = current.deliveries.find((delivery) => delivery.id === ball.id);
-    if (
-      current.id !== inningsId ||
-      !latest ||
-      fieldingEvidence(latest) !== fieldingEvidence(ball)
-    )
+    if (current.id !== inningsId || !latest || fieldingEvidence(latest) !== fieldingEvidence(ball))
       return false;
     return sendOwnPatch(
       {
