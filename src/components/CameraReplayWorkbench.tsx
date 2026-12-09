@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { Clock3, RefreshCw, Save, ShieldCheck, Star, Video } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
 import { signedRoomClipUrl } from "@/lib/camera-review-cloud";
 import {
+  isReviewableClip,
   privateReplaySelectionCurrent,
   privateReplaySelectionDeadline,
   replaySeekPosition,
@@ -60,6 +62,7 @@ export function CameraReplayWorkbench({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [overlap, setOverlap] = useState(true);
+  const now = useMatchdayClock();
 
   const left = clips.find((clip) => clip.id === leftId);
   const right = clips.find((clip) => clip.id === rightId);
@@ -67,7 +70,8 @@ export function CameraReplayWorkbench({
     preview &&
     left &&
     right &&
-    privateReplaySelectionCurrent(preview.clips, [left, right], preview.deadline, Date.now())
+    now !== null &&
+    privateReplaySelectionCurrent(preview.clips, [left, right], preview.deadline, now)
       ? preview
       : null;
   const closeComparison = useCallback(() => {
@@ -80,7 +84,8 @@ export function CameraReplayWorkbench({
   }, []);
   const label = (deviceId: string) =>
     devices.find((item) => item.id === deviceId)?.label ?? "Camera " + deviceId.slice(0, 6);
-  const availablePairs = clips.some((a) => clips.some((b) => b.device_id !== a.device_id));
+  const eligibleClips = now === null ? [] : clips.filter((clip) => isReviewableClip(clip, now));
+  const availablePairs = eligibleClips.some((a) => eligibleClips.some((b) => b.device_id !== a.device_id));
 
   useEffect(() => {
     if (clips.length === 0) {
@@ -217,6 +222,10 @@ export function CameraReplayWorkbench({
 
   const align = () => {
     if (!left || !right || !urls || !leftRef.current || !rightRef.current) return;
+    if (!privateReplaySelectionCurrent(urls.clips, [left, right], urls.deadline, Date.now())) {
+      closeComparison();
+      return;
+    }
     const primary = leftRef.current;
     const secondary = rightRef.current;
     const seconds = syncedSecondarySeconds(
@@ -251,6 +260,10 @@ export function CameraReplayWorkbench({
 
   const saveOffset = async (clip: CameraClip) => {
     const offset = offsets[clip.id] ?? 0;
+    if (!isReviewableClip(clip, Date.now())) {
+      setError("This private recording is no longer eligible for review.");
+      return;
+    }
     if (!validCalibrationOffset(offset)) {
       setError("Only whole-millisecond offsets within ±30 seconds are permitted.");
       return;
@@ -285,7 +298,12 @@ export function CameraReplayWorkbench({
   };
 
   const markHighlight = async () => {
-    if (!left || !leftRef.current || !urls || busy || opening) return;
+    if (!left || !right || !leftRef.current || !urls || busy || opening) return;
+    if (!privateReplaySelectionCurrent(urls.clips, [left, right], urls.deadline, Date.now())) {
+      closeComparison();
+      setError("Private preview expired. Authorise both angles again.");
+      return;
+    }
     if (linkedDelivery && !deliveries.some((delivery) => delivery.id === linkedDelivery)) {
       setError("The selected delivery is no longer available. Choose another delivery.");
       return;
@@ -380,7 +398,7 @@ export function CameraReplayWorkbench({
                       className="min-h-11 rounded-md border border-white/20 bg-card px-2 text-xs"
                     >
                       <option value="">Choose a clip</option>
-                      {clips
+                      {eligibleClips
                         .filter((item) => side === "left" || item.device_id !== left?.device_id)
                         .map((item) => (
                           <option value={item.id} key={item.id}>
