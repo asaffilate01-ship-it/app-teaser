@@ -272,7 +272,13 @@ test("delivery cue filters use recorded wickets and total runs, not inferred bou
   const extraRuns = { ...delivery, id: "extras", sequence: 10, total_runs: 5 };
   const balls = [delivery, wicket, extraRuns];
   const cues = estimateDeliveryCues([clip], balls, now);
-  assert.deepEqual(filterReplayCues(cues, balls, "wickets").map((cue) => cue.deliveryId), ["wicket"]);
-  assert.deepEqual(filterReplayCues(cues, balls, "four-plus").map((cue) => cue.deliveryId), ["ball-1", "extras"]);
+  assert.deepEqual(
+    filterReplayCues(cues, balls, "wickets").map((cue) => cue.deliveryId),
+    ["wicket"],
+  );
+  assert.deepEqual(
+    filterReplayCues(cues, balls, "four-plus").map((cue) => cue.deliveryId),
+    ["ball-1", "extras"],
+  );
   assert.deepEqual(filterReplayCues(cues, [], "all"), []);
 });
