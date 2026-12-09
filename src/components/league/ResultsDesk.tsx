@@ -130,8 +130,14 @@ function ScopedResultsDesk({
   if (error || !rows)
     return (
       <section className="office-card" aria-label="Results desk unavailable">
-        <p className="office-meta" role="alert">{error ?? "Results are unavailable."}</p>
-        <button type="button" className="action-secondary mt-3 min-h-11" onClick={() => void refresh()}>
+        <p className="office-meta" role="alert">
+          {error ?? "Results are unavailable."}
+        </p>
+        <button
+          type="button"
+          className="action-secondary mt-3 min-h-11"
+          onClick={() => void refresh()}
+        >
           Retry results
         </button>
       </section>
@@ -156,7 +162,11 @@ function ScopedResultsDesk({
             role="tab"
             aria-selected={show === "action"}
             className="office-tab"
-            onClick={() => { setShow("action"); setState("all"); setLimit(20); }}
+            onClick={() => {
+              setShow("action");
+              setState("all");
+              setLimit(20);
+            }}
           >
             Needs action · {needsAction.length}
           </button>
@@ -165,7 +175,11 @@ function ScopedResultsDesk({
             role="tab"
             aria-selected={show === "all"}
             className="office-tab"
-            onClick={() => { setShow("all"); setState("all"); setLimit(20); }}
+            onClick={() => {
+              setShow("all");
+              setState("all");
+              setLimit(20);
+            }}
           >
             All · {rows.length}
           </button>
@@ -180,7 +194,10 @@ function ScopedResultsDesk({
             value={search}
             className="scorer-input min-h-11 w-full"
             placeholder="Search fixtures"
-            onChange={(event) => { setSearch(event.target.value); setLimit(20); }}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setLimit(20);
+            }}
           />
         </label>
         <label className="grid gap-1 text-xs">
@@ -188,11 +205,16 @@ function ScopedResultsDesk({
           <select
             className="scorer-input min-h-11 w-full"
             value={state}
-            onChange={(event) => { setState(event.target.value as DeskState | "all"); setLimit(20); }}
+            onChange={(event) => {
+              setState(event.target.value as DeskState | "all");
+              setLimit(20);
+            }}
           >
             <option value="all">All statuses</option>
             {Object.entries(deskStateLabels).map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
+              <option key={key} value={key}>
+                {label}
+              </option>
             ))}
           </select>
         </label>
@@ -212,7 +234,9 @@ function ScopedResultsDesk({
       {shown.length === 0 ? (
         <p className="office-meta rounded-xl border border-dashed border-border p-4 text-center">
           <CheckCircle2 className="mr-1 inline size-4" aria-hidden="true" />
-          {search.trim() || state !== "all" ? "No fixtures match these filters." : "No results in this view."}
+          {search.trim() || state !== "all"
+            ? "No fixtures match these filters."
+            : "No results in this view."}
         </p>
       ) : (
         <ul className="grid gap-2">
@@ -234,7 +258,11 @@ function ScopedResultsDesk({
         </ul>
       )}
       {shown.length > limit && (
-        <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setLimit((n) => n + 20)}>
+        <button
+          type="button"
+          className="action-secondary mt-3 min-h-11 w-full"
+          onClick={() => setLimit((n) => n + 20)}
+        >
           Show more results ({shown.length - limit} remaining)
         </button>
       )}
