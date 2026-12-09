@@ -213,3 +213,19 @@ export function describeResult(
   const winner = result.winnerTeamId === names.homeTeamId ? names.home : names.away;
   return `${winner} won · ${score}`;
 }
+
+/** Search only authorised, already-loaded fixture labels; never notes or private identifiers. */
+export function filterResultFixtures(
+  fixtures: readonly InboxFixture[],
+  search: string,
+  state: DeskState | "all",
+  now: number,
+): InboxFixture[] {
+  const normalise = (value: string) => value.normalize("NFKC").toLowerCase().trim();
+  const words = normalise(search).split(/\s+/).filter(Boolean);
+  return fixtures.filter((fixture) => {
+    if (state !== "all" && deskState(fixture, now) !== state) return false;
+    const labels = normalise([fixture.home, fixture.away, fixture.competition, fixture.round ?? ""].join(" "));
+    return words.every((word) => labels.includes(word));
+  });
+}
