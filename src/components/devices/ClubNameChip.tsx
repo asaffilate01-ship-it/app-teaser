@@ -5,13 +5,15 @@ import { listOrganisationMemberships } from "@/lib/cloud";
 
 /** The signed-in person's club on screen, so a borrowed login always shows the wrong club. */
 export function ClubNameChip({ session }: { session: Session | null }) {
+  if (!session) return null;
+  return <ScopedClubNameChip key={session.user.id} userId={session.user.id} />;
+}
+
+function ScopedClubNameChip({ userId }: { userId: string }) {
   const [name, setName] = useState<string | null>(null);
-  const userId = session?.user.id ?? null;
   useEffect(() => {
-    setName(null);
-    if (!userId) return;
     let active = true;
-    void listOrganisationMemberships()
+    void listOrganisationMemberships(userId)
       .then((items) => {
         if (!active) return;
         let saved: string | null = null;
@@ -23,7 +25,9 @@ export function ClubNameChip({ session }: { session: Session | null }) {
         const pick = items.find((item) => item.organisationId === saved) ?? items[0];
         setName(pick?.organisationName ?? null);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setName(null);
+      });
     return () => {
       active = false;
     };
