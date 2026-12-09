@@ -116,7 +116,8 @@ function ScopedPointAdjustments({
     void write(
       async () => {
         const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError || !auth.user || !scope.current.active) throw new Error("Account unavailable");
+        if (authError || !auth.user || !scope.current.active)
+          throw new Error("Account unavailable");
         const { error } = await supabase
           .from("competition_point_adjustments")
           .insert({
@@ -161,24 +162,54 @@ function ScopedPointAdjustments({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="action-secondary min-h-11" disabled={busy || loading} onClick={() => void load()}>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={busy || loading}
+          onClick={() => void load()}
+        >
           {loading ? "Checking adjustments…" : "Refresh adjustments"}
         </button>
         <p role="status" className="text-xs text-muted-foreground">
           {rows ? rows.length + " loaded adjustments" : "Register not verified"}
         </p>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       {rows && rows.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs">Filter by team
-            <select value={teamFilter} className="scorer-input min-h-11 w-full" onChange={(event) => { setTeamFilter(event.target.value); setLimit(12); }}>
+          <label className="grid gap-1 text-xs">
+            Filter by team
+            <select
+              value={teamFilter}
+              className="scorer-input min-h-11 w-full"
+              onChange={(event) => {
+                setTeamFilter(event.target.value);
+                setLimit(12);
+              }}
+            >
               <option value="">All teams</option>
-              {[...new Set(rows.map((row) => row.team_id))].map((id) => <option key={id} value={id}>{teamName(id)}</option>)}
+              {[...new Set(rows.map((row) => row.team_id))].map((id) => (
+                <option key={id} value={id}>
+                  {teamName(id)}
+                </option>
+              ))}
             </select>
           </label>
-          <label className="grid gap-1 text-xs">Find reason
-            <input type="search" value={search} className="scorer-input min-h-11 w-full" onChange={(event) => { setSearch(event.target.value); setLimit(12); }} />
+          <label className="grid gap-1 text-xs">
+            Find reason
+            <input
+              type="search"
+              value={search}
+              className="scorer-input min-h-11 w-full"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setLimit(12);
+              }}
+            />
           </label>
         </div>
       )}
@@ -209,14 +240,25 @@ function ScopedPointAdjustments({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">{rows === null ? "Awaiting verified records." : rows.length ? "No matching points changes." : "No points changes."}</p>
+        <p className="text-xs text-muted-foreground">
+          {rows === null
+            ? "Awaiting verified records."
+            : rows.length
+              ? "No matching points changes."
+              : "No points changes."}
+        </p>
       )}
-      {filtered.length > limit && <button type="button" className="action-secondary min-h-11 w-full" onClick={() => setLimit((value) => value + 12)}>Show more adjustments</button>}
-      {canManage && (
-        <form
-          onSubmit={add}
-          className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_7rem_2fr_auto]"
+      {filtered.length > limit && (
+        <button
+          type="button"
+          className="action-secondary min-h-11 w-full"
+          onClick={() => setLimit((value) => value + 12)}
         >
+          Show more adjustments
+        </button>
+      )}
+      {canManage && (
+        <form onSubmit={add} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_7rem_2fr_auto]">
           <select
             className="scorer-input min-h-11 w-full"
             aria-label="Team"

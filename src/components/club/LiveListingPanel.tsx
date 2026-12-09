@@ -103,7 +103,9 @@ function ScopedLiveListing({ organisationId }: { organisationId: string }) {
           }}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground" role="status">{verified ? placeLine(place) || "Not set yet" : "Location not verified"}</p>
+          <p className="text-xs text-muted-foreground" role="status">
+            {verified ? placeLine(place) || "Not set yet" : "Location not verified"}
+          </p>
           <button
             type="submit"
             className="action-primary min-h-11"
@@ -113,7 +115,14 @@ function ScopedLiveListing({ organisationId }: { organisationId: string }) {
           </button>
         </div>
       </form>
-      <button type="button" className="action-secondary mt-3 min-h-11" disabled={state === "loading" || state === "saving"} onClick={() => void reload()}>Refresh location</button>
+      <button
+        type="button"
+        className="action-secondary mt-3 min-h-11"
+        disabled={state === "loading" || state === "saving"}
+        onClick={() => void reload()}
+      >
+        Refresh location
+      </button>
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-300">
           {error}
