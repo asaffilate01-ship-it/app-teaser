@@ -1,0 +1,28 @@
+name: Temporary ticket office formatter
+on:
+  push:
+    branches: [feat/verified-ticket-office]
+    paths: [.github/workflows/temporary-ticket-format.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Format only ticket office source and tests
+        run: bun run --bun prettier --write src/lib/tickets.ts src/lib/tickets-cloud.ts src/components/office/TicketsPanel.tsx tests/tickets.test.ts
+      - name: Commit only changed files on maintenance branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/lib/tickets.ts src/lib/tickets-cloud.ts src/components/office/TicketsPanel.tsx tests/tickets.test.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "Format ticket office source and tests"
+            git push origin HEAD:refs/heads/feat/verified-ticket-office
+          fi
