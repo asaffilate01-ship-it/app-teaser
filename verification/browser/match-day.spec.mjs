@@ -73,3 +73,23 @@ test("practice code and organisation/role switching stay in the fictional worksp
   await expect(page.getByText("Training mode", { exact: true })).toBeVisible();
   expect(new URL(page.url()).origin).toBe(origin);
 });
+
+test("language preference remains accessible and persists across a page reload", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("language-test-started")) {
+      localStorage.setItem("criclume-lang", "__proto__");
+      sessionStorage.setItem("language-test-started", "yes");
+    }
+  });
+  await page.goto("/");
+  const language = page.locator('select[aria-label="Language"]:visible').first();
+  await expect(language).toBeVisible();
+  await language.selectOption("fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(language).toHaveValue("fr");
+  await page.reload();
+  await expect(language).toHaveValue("fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.goto("/app");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
