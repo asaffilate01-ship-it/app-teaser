@@ -244,10 +244,7 @@ function NextBowler({ match, onBowler }: Pick<FieldingDeskProps, "match" | "onBo
   const [error, setError] = useState("");
   const bowlerChanged = bowlerId !== innings.bowlerId || end !== innings.end;
   return (
-    <section
-      className="broadcast-panel space-y-4 self-start"
-      aria-label="Bowler for the next ball"
-    >
+    <section className="broadcast-panel space-y-4 self-start" aria-label="Bowler for the next ball">
       <h2 className="panel-kicker">Next ball</h2>
       <label className="block space-y-1.5">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Bowler</span>
