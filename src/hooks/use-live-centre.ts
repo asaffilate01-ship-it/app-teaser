@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import { createLivePolling } from "@/lib/live-polling";
@@ -65,9 +65,11 @@ export function useLiveCentre(onOpen: (slug: string) => void) {
   const prefsRef = useRef(prefs);
   const followingRef = useRef(following);
   const openRef = useRef(onOpen);
-  prefsRef.current = prefs;
-  followingRef.current = following;
-  openRef.current = onOpen;
+  useLayoutEffect(() => {
+    prefsRef.current = prefs;
+    followingRef.current = following;
+    openRef.current = onOpen;
+  }, [prefs, following, onOpen]);
 
   useEffect(() => {
     setFollowing(readFollowing());
