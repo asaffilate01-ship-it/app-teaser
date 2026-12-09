@@ -4,6 +4,7 @@ import { InningsCoachingEvidence } from "@/components/club/InningsCoachingEviden
 import { WagonWheelField } from "@/components/WagonWheelField";
 import type { WheelBall } from "@/lib/wagon-geometry";
 import { useMemo, useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Trophy, Target, Activity, Users, RefreshCw } from "lucide-react";
 import { TeamCrest } from "@/components/scorer/Broadcast";
@@ -120,13 +121,19 @@ export function ClubMatchInsights({
 
 function MatchDayStrip({ data }: { data: PlatformDashboardData }) {
   const live = data.matches.find((match) => LIVE.has(match.status));
-  const next = nextScheduledMatch(data.matches, Date.now());
+  const now = useMatchdayClock();
+  const next = now === null ? null : nextScheduledMatch(data.matches, now);
   const last = data.matches
     .filter((match) => match.status === "completed")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const cards = [
     { key: "live", label: "Live match", match: live, empty: "No match live right now" },
-    { key: "next", label: "Up next", match: next, empty: "No future scheduled match" },
+    {
+      key: "next",
+      label: "Up next",
+      match: next,
+      empty: now === null ? "Checking schedule…" : "No future scheduled match",
+    },
     { key: "last", label: "Last result", match: last, empty: "No completed matches yet" },
   ] as const;
   return (
