@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { collectVerifiedDashboardPages } from "@/lib/dashboard-load";
+import { filterPointAdjustments, pointsAdjustmentInput } from "@/lib/league-administration";
 import { MinusCircle, PlusCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,80 +18,140 @@ interface AdjustmentRow {
  * Everyone who can see the table sees the list; the database only lets the league's owner or
  * league admins add or remove one.
  */
-export function PointAdjustments({
-  competitionId,
-  teamIds,
-  teamName,
-  canManage,
-  onChanged,
-}: {
+type PointAdjustmentProps = {
   competitionId: string;
   teamIds: string[];
   teamName: (id: string | null) => string;
   canManage: boolean;
   onChanged: () => void;
-}) {
-  const [rows, setRows] = useState<AdjustmentRow[]>([]);
+};
+
+export function PointAdjustments(props: PointAdjustmentProps) {
+  return <ScopedPointAdjustments key={`${props.competitionId}:${props.canManage}`} {...props} />;
+}
+
+function ScopedPointAdjustments({
+  competitionId,
+  teamIds,
+  teamName,
+  canManage,
+  onChanged,
+}: PointAdjustmentProps) {
+  const [rows, setRows] = useState<AdjustmentRow[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [teamFilter, setTeamFilter] = useState("");
+  const [limit, setLimit] = useState(12);
+  const scope = useRef({ active: false, revision: 0, writing: false });
   const [teamId, setTeamId] = useState("");
   const [points, setPoints] = useState("-1");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("competition_point_adjustments")
-      .select("id,team_id,points,reason,created_at")
-      .eq("competition_id", competitionId)
-      .order("created_at");
-    setRows((data ?? []).map((row) => ({ ...row, points: Number(row.points) })));
-  }, [competitionId]);
-  useEffect(() => void load(), [load]);
-
-  const add = async (event: FormEvent) => {
-    event.preventDefault();
-    const value = Number(points);
-    if (!teamId || !Number.isFinite(value) || value === 0 || Math.abs(value) > 100)
-      return void toast.error("Pick a team and a points change between -100 and 100 (not 0).");
-    if (reason.trim().length < 3) return void toast.error("Say why, so teams can see the reason.");
-    setBusy(true);
-    const { data: auth } = await supabase.auth.getUser();
-    const { error } = await supabase.from("competition_point_adjustments").insert({
-      competition_id: competitionId,
-      team_id: teamId,
-      points: value,
-      reason: reason.trim(),
-      created_by: auth.user?.id ?? null,
-    });
-    setBusy(false);
-    if (error)
-      return void toast.error(
-        /row-level/i.test(error.message)
-          ? "Only the league's owner or league admins can change points, and only for teams in this competition."
-          : error.message,
+    const current = scope.current;
+    if (!current.active) return;
+    const revision = ++current.revision;
+    const valid = () => current.active && revision === current.revision;
+    setLoading(true);
+    setError("");
+    try {
+      const next = await collectVerifiedDashboardPages<AdjustmentRow>((from, to) =>
+        supabase
+          .from("competition_point_adjustments")
+          .select("id,team_id,points,reason,created_at", { count: "exact" })
+          .eq("competition_id", competitionId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
       );
-    toast.success(
-      value < 0 ? "Points deducted — the table is updated" : "Points added — the table is updated",
-    );
-    setReason("");
-    await load();
-    onChanged();
-  };
-  const remove = async (row: AdjustmentRow) => {
-    if (
-      !window.confirm(
-        `Remove the ${row.points > 0 ? "+" : ""}${row.points} for ${teamName(row.team_id)}?`,
-      )
-    )
-      return;
-    const { error } = await supabase
-      .from("competition_point_adjustments")
-      .delete()
-      .eq("id", row.id);
-    if (error) return void toast.error("Only the league's owner or league admins can remove it.");
-    await load();
-    onChanged();
+      if (valid()) setRows(next);
+    } catch {
+      if (valid()) {
+        setRows(null);
+        setError("Points changes could not be verified. Refresh before making changes.");
+      }
+    } finally {
+      if (valid()) setLoading(false);
+    }
+  }, [competitionId]);
+
+  useEffect(() => {
+    const current = scope.current;
+    current.active = true;
+    void load();
+    return () => {
+      current.active = false;
+      current.revision += 1;
+    };
+  }, [load]);
+
+  const write = async (action: () => Promise<void>, message: string, clear?: () => void) => {
+    const current = scope.current;
+    if (!canManage || !current.active || current.writing || loading || rows === null) return;
+    current.writing = true;
+    setBusy(true);
+    try {
+      await action();
+      if (!current.active) return;
+      toast.success(message);
+      clear?.();
+      onChanged();
+    } catch {
+      if (current.active)
+        toast.error("The change could not be confirmed. Check the register before retrying.");
+    } finally {
+      if (current.active) {
+        await load();
+        setBusy(false);
+      }
+      current.writing = false;
+    }
   };
 
-  if (!rows.length && !canManage) return null;
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    const input = pointsAdjustmentInput(teamId, points, reason, teamIds);
+    if (!input) return void toast.error("Choose an eligible team, valid half-points and a reason.");
+    void write(
+      async () => {
+        const { data: auth, error: authError } = await supabase.auth.getUser();
+        if (authError || !auth.user || !scope.current.active) throw new Error("Account unavailable");
+        const { error } = await supabase
+          .from("competition_point_adjustments")
+          .insert({
+            competition_id: competitionId,
+            team_id: input.teamId,
+            points: input.points,
+            reason: input.reason,
+            created_by: auth.user.id,
+          })
+          .select("id")
+          .single();
+        if (error) throw error;
+      },
+      "Points adjustment recorded.",
+      () => setReason(""),
+    );
+  };
+
+  const remove = (row: AdjustmentRow) => {
+    if (!canManage || !rows?.some((item) => item.id === row.id)) return;
+    if (!window.confirm("Remove this recorded points adjustment?")) return;
+    void write(async () => {
+      const { error } = await supabase
+        .from("competition_point_adjustments")
+        .delete()
+        .eq("competition_id", competitionId)
+        .eq("id", row.id)
+        .select("id")
+        .single();
+      if (error) throw error;
+    }, "Points adjustment removed.");
+  };
+
+  const filtered = filterPointAdjustments(rows ?? [], teamFilter, search);
+  if (rows?.length === 0 && !canManage && !loading && !error) return null;
   return (
     <section className="broadcast-panel space-y-3 p-4" aria-label="Points added or deducted">
       <div>
@@ -98,9 +160,31 @@ export function PointAdjustments({
           Deductions and awards made by the league. They're already inside the points above.
         </p>
       </div>
-      {rows.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="action-secondary min-h-11" disabled={busy || loading} onClick={() => void load()}>
+          {loading ? "Checking adjustments…" : "Refresh adjustments"}
+        </button>
+        <p role="status" className="text-xs text-muted-foreground">
+          {rows ? rows.length + " loaded adjustments" : "Register not verified"}
+        </p>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {rows && rows.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="grid gap-1 text-xs">Filter by team
+            <select value={teamFilter} className="scorer-input min-h-11 w-full" onChange={(event) => { setTeamFilter(event.target.value); setLimit(12); }}>
+              <option value="">All teams</option>
+              {[...new Set(rows.map((row) => row.team_id))].map((id) => <option key={id} value={id}>{teamName(id)}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs">Find reason
+            <input type="search" value={search} className="scorer-input min-h-11 w-full" onChange={(event) => { setSearch(event.target.value); setLimit(12); }} />
+          </label>
+        </div>
+      )}
+      {filtered.length > 0 ? (
         <ul className="space-y-1.5">
-          {rows.map((row) => (
+          {filtered.slice(0, limit).map((row) => (
             <li key={row.id} className="office-row">
               <span className="min-w-0">
                 <strong className={row.points < 0 ? "text-rose-300" : "text-emerald-300"}>
@@ -115,7 +199,8 @@ export function PointAdjustments({
                   type="button"
                   className="app-chip-button"
                   aria-label={`Remove points change for ${teamName(row.team_id)}`}
-                  onClick={() => void remove(row)}
+                  disabled={busy || loading}
+                  onClick={() => remove(row)}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -124,15 +209,16 @@ export function PointAdjustments({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-slate-400">No points changes.</p>
+        <p className="text-xs text-muted-foreground">{rows === null ? "Awaiting verified records." : rows.length ? "No matching points changes." : "No points changes."}</p>
       )}
+      {filtered.length > limit && <button type="button" className="action-secondary min-h-11 w-full" onClick={() => setLimit((value) => value + 12)}>Show more adjustments</button>}
       {canManage && (
         <form
-          onSubmit={(event) => void add(event)}
-          className="grid gap-2 sm:grid-cols-[1fr_7rem_2fr_auto]"
+          onSubmit={add}
+          className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_7rem_2fr_auto]"
         >
           <select
-            className="scorer-input"
+            className="scorer-input min-h-11 w-full"
             aria-label="Team"
             value={teamId}
             onChange={(event) => setTeamId(event.target.value)}
@@ -145,7 +231,7 @@ export function PointAdjustments({
             ))}
           </select>
           <input
-            className="scorer-input"
+            className="scorer-input min-h-11 w-full"
             aria-label="Points (minus to deduct)"
             type="number"
             step="0.5"
@@ -155,14 +241,14 @@ export function PointAdjustments({
             onChange={(event) => setPoints(event.target.value)}
           />
           <input
-            className="scorer-input"
+            className="scorer-input min-h-11 w-full"
             aria-label="Reason"
             maxLength={300}
             placeholder="Reason, e.g. unregistered player v Riverside"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-          <button className="action-primary" disabled={busy}>
+          <button className="action-primary min-h-11" disabled={busy || loading || rows === null}>
             {Number(points) < 0 ? (
               <MinusCircle className="size-4" />
             ) : (
