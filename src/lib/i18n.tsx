@@ -54,7 +54,7 @@ const I18nContext = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: C
 });
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const lang = useSyncExternalStore(subscribeLanguage, languageSnapshot, () => "en");
+  const lang = useSyncExternalStore<Lang>(subscribeLanguage, languageSnapshot, () => "en");
   useEffect(() => {
     const html = document.documentElement;
     const previous = html.lang;
