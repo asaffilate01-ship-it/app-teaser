@@ -4,7 +4,9 @@ import { SharePublicScoreboard } from "@/components/scoreboard/SharePublicScoreb
 import { FanVote } from "@/components/scoreboard/FanVote";
 import { PromoSlot } from "@/components/promo/PromoSlot";
 import { usePromos } from "@/hooks/use-promos";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createLivePolling } from "@/lib/live-polling";
+import { publicScoreboardAvailability } from "@/lib/public-scoreboard-availability";
 import { Clock3, MapPin, Radio, RotateCw } from "lucide-react";
 import { BrandLogo } from "@/components/theme/BrandLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -113,49 +115,93 @@ function ScopedScoreboard({ slug }: { slug: string }) {
   const [panel, setPanel] = useState<"live" | "commentary">("live");
   const { promos, onPlay } = usePromos({ surface: "scoreboard", slug });
 
+  const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const [refreshing, setRefreshing] = useState(false);
+
   useEffect(() => {
     if (!isCloudConfigured()) return;
     let active = true;
-    let inFlight = false;
+    let controller: AbortController | null = null;
+    const unavailable = (message: string) => {
+      setScoreboard(null);
+      setError(message);
+    };
     const load = async () => {
-      if (!active || inFlight) return;
-      inFlight = true;
+      if (!active) return;
+      if (!navigator.onLine) {
+        unavailable("This device is offline. Reconnect to verify the current public score.");
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+      const request = new AbortController();
+      controller = request;
+      const timeout = window.setTimeout(() => request.abort(), 10_000);
+      setRefreshing(true);
       try {
-        const { data, error: requestError } = await getCloudClient().rpc("get_public_scoreboard", {
-          p_slug: slug,
-        });
-        if (!active) return;
-        if (requestError || !data) {
-          setScoreboard(null);
-          setError(
-            requestError?.message ?? "This scoreboard is not public or is not available yet.",
-          );
-        } else {
-          setScoreboard(data as ScoreboardData);
+        const { data, error: requestError } = await getCloudClient()
+          .rpc("get_public_scoreboard", { p_slug: slug })
+          .abortSignal(request.signal);
+        if (!active || controller !== request) return;
+        const result = publicScoreboardAvailability(
+          data,
+          Boolean(requestError) || request.signal.aborted,
+          navigator.onLine,
+        );
+        if (result === "published") {
+          setScoreboard(data as unknown as ScoreboardData);
           setError(null);
+        } else {
+          unavailable(
+            result === "unavailable"
+              ? "This board is not available publicly right now. It may be unpublished or delayed."
+              : result === "offline"
+                ? "This device is offline. Reconnect to verify the current public score."
+                : "The current public score could not be verified. Try refreshing.",
+          );
         }
       } catch {
-        if (active) {
-          setScoreboard(null);
-          setError("The live score could not be refreshed. Reconnect to try again.");
-        }
+        if (active && controller === request)
+          unavailable("The current public score could not be verified. Try refreshing.");
       } finally {
-        inFlight = false;
-        if (active) setLoading(false);
+        window.clearTimeout(timeout);
+        if (active && controller === request) {
+          controller = null;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     };
+    const poller = createLivePolling({
+      load,
+      interval: () => (document.hidden ? 45_000 : 10_000),
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+    });
+    refreshRef.current = poller.request;
     const refreshVisible = () => {
-      if (document.visibilityState === "visible") void load();
+      if (!document.hidden) void poller.request();
     };
-    void load();
-    const timer = window.setInterval(refreshVisible, 10_000);
+    const online = () => void poller.request();
+    const offline = () => {
+      controller?.abort();
+      controller = null;
+      unavailable("This device is offline. Reconnect to verify the current public score.");
+      setLoading(false);
+      setRefreshing(false);
+    };
+    void poller.request();
     document.addEventListener("visibilitychange", refreshVisible);
-    window.addEventListener("online", refreshVisible);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      controller?.abort();
+      poller.dispose();
+      refreshRef.current = () => Promise.resolve();
       document.removeEventListener("visibilitychange", refreshVisible);
-      window.removeEventListener("online", refreshVisible);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
     };
   }, [slug]);
 
@@ -179,6 +225,8 @@ function ScopedScoreboard({ slug }: { slug: string }) {
       <ScoreboardMessage
         title="Scoreboard unavailable"
         detail={error ?? "No public score is available."}
+        retry={() => void refreshRef.current()}
+        refreshing={refreshing}
       />
     );
 
@@ -242,6 +290,15 @@ function ScopedScoreboard({ slug }: { slug: string }) {
           </Link>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <ThemeToggle />
+            <button
+              type="button"
+              aria-label="Refresh public score"
+              disabled={refreshing}
+              onClick={() => void refreshRef.current()}
+              className="app-icon-button min-h-11"
+            >
+              <RotateCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            </button>
             {(state.superOver || state.freeHit) && (
               <span className="hero-chip hero-chip-alert" role="status">
                 {state.freeHit ? "Free hit" : "Super Over"}
@@ -551,7 +608,7 @@ function ScopedScoreboard({ slug }: { slug: string }) {
             {ribbon}
           </span>
           <span className="scoreboard-muted ml-auto inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.14em]">
-            <RotateCw className="size-3" aria-hidden="true" /> Every 10s
+            <RotateCw className="size-3" aria-hidden="true" /> Updates while connected
           </span>
         </div>
       </footer>
@@ -559,14 +616,34 @@ function ScopedScoreboard({ slug }: { slug: string }) {
   );
 }
 
-function ScoreboardMessage({ title, detail }: { title: string; detail: string }) {
+function ScoreboardMessage({
+  title,
+  detail,
+  retry,
+  refreshing,
+}: {
+  title: string;
+  detail: string;
+  retry?: () => void;
+  refreshing?: boolean;
+}) {
   return (
     <div className="scoreboard-stage flex min-h-screen items-center justify-center px-4 text-center">
       <div className="broadcast-panel max-w-md p-8">
         <Radio className="mx-auto size-8 text-gold" aria-hidden="true" />
         <h1 className="mt-4 font-display text-2xl font-bold">{title}</h1>
         <p className="scoreboard-muted mt-2 text-sm">{detail}</p>
-        <Link to="/" className="action-primary mt-6 inline-flex">
+        {retry && (
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={retry}
+            className="action-primary mt-6 w-full justify-center"
+          >
+            {refreshing ? "Checking…" : "Retry score"}
+          </button>
+        )}
+        <Link to="/" className="action-secondary mt-3 inline-flex">
           CricLume home
         </Link>
       </div>
