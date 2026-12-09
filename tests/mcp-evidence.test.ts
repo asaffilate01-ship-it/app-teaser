@@ -34,13 +34,20 @@ const inventory = {
   externalMediaExecutionEnabled: false,
 };
 
-function transport(options: { invalidCatalog?: boolean; wrongId?: boolean; invalidMedia?: boolean } = {}) {
+function transport(
+  options: { invalidCatalog?: boolean; wrongId?: boolean; invalidMedia?: boolean } = {},
+) {
   const requests: Record<string, unknown>[] = [];
   const invoke = async (request: Record<string, unknown>) => {
     requests.push(request);
     const result =
       request["method"] === "tools/list"
-        ? { tools: names.map((name) => ({ name, annotations: { ...annotations, destructiveHint: Boolean(options.invalidCatalog) } })) }
+        ? {
+            tools: names.map((name) => ({
+              name,
+              annotations: { ...annotations, destructiveHint: Boolean(options.invalidCatalog) },
+            })),
+          }
         : {
             isError: false,
             content: [
@@ -49,7 +56,10 @@ function transport(options: { invalidCatalog?: boolean; wrongId?: boolean; inval
                 text: JSON.stringify(
                   (request["params"] as { name: string }).name === names[0]
                     ? summary
-                    : { ...inventory, externalMediaExecutionEnabled: Boolean(options.invalidMedia) },
+                    : {
+                        ...inventory,
+                        externalMediaExecutionEnabled: Boolean(options.invalidMedia),
+                      },
                 ),
               },
             ],
