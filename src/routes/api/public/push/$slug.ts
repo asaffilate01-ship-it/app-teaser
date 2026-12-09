@@ -17,15 +17,13 @@ const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /** The public scoreboard row for a slug, only if the club has published it. */
-async function publishedBoard(slug: string) {
+async function boardForSlug(slug: string, publishedOnly: boolean) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
-    .from("public_scoreboards")
-    .select("id")
-    .eq("slug", slug)
-    .eq("enabled", true)
-    .maybeSingle();
+  let query = supabaseAdmin.from("public_scoreboards").select("id").eq("slug", slug);
+  if (publishedOnly) query = query.eq("enabled", true);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw new Error("Scoreboard lookup unavailable.");
   return data ? { id: data.id as string, admin: supabaseAdmin } : null;
 }
 
@@ -48,13 +46,14 @@ export const Route = createFileRoute("/api/public/push/$slug")({
         const { isAllowedPushEndpoint } = await import("@/lib/web-push.server");
         if (!isAllowedPushEndpoint(parsed.data.subscription.endpoint))
           return json({ error: "This browser's alert service is not supported." }, 400);
-        const board = await publishedBoard(params.slug);
+        const board = await boardForSlug(params.slug, true);
         if (!board) return json({ error: "This scoreboard is not public." }, 404);
-        const { count } = await board.admin
+        const { count, error: countError } = await board.admin
           .from("match_push_subscriptions")
           .select("id", { count: "exact", head: true })
           .eq("scoreboard_id", board.id);
-        if ((count ?? 0) >= 5000) return json({ error: "Alerts for this match are full." }, 429);
+        if (countError || count === null) return json({ error: "Alerts unavailable." }, 503);
+        if (count >= 5000) return json({ error: "Alerts for this match are full." }, 429);
         const { error } = await board.admin.from("match_push_subscriptions").upsert(
           {
             scoreboard_id: board.id,
@@ -72,14 +71,20 @@ export const Route = createFileRoute("/api/public/push/$slug")({
       DELETE: async ({ params, request }) => {
         const parsed = unsubscribeBody.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return json({ error: "Invalid request." }, 400);
-        const board = await publishedBoard(params.slug);
-        if (!board) return json({ ok: true });
-        await board.admin
-          .from("match_push_subscriptions")
-          .delete()
-          .eq("scoreboard_id", board.id)
-          .eq("endpoint", parsed.data.endpoint);
-        return json({ ok: true });
+        try {
+          // Revoking an alert must work even after a board is unpublished.
+          const board = await boardForSlug(params.slug, false);
+          if (!board) return json({ ok: true });
+          const { error } = await board.admin
+            .from("match_push_subscriptions")
+            .delete()
+            .eq("scoreboard_id", board.id)
+            .eq("endpoint", parsed.data.endpoint);
+          if (error) return json({ error: "Alert removal unavailable." }, 503);
+          return json({ ok: true });
+        } catch {
+          return json({ error: "Alert removal unavailable." }, 503);
+        }
       },
     },
   },
