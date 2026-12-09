@@ -266,40 +266,41 @@ const tabDefinitions: Array<[PlatformTab, LucideIcon, string]> = [
 ];
 
 export function Platform() {
-  const { session } = useCloudSession();
+  const { configured, session, loading, error, requestLink, signOut } = useCloudSession();
+  if (!configured) return <ActivationGate />;
+  if (loading) return <FullPageStatus title="Connecting to CricLume Cloud…" />;
+  if (!session) return <SignInPanel error={error} requestLink={requestLink} />;
   return (
     <>
       <DeviceLimitGuard session={session} />
-      <PlatformWorkspace />
+      <PlatformWorkspace key={session.user.id} userId={session.user.id} signOut={signOut} />
     </>
   );
 }
 
-function PlatformWorkspace() {
-  const {
-    configured,
-    session,
-    loading: sessionLoading,
-    error: sessionError,
-    requestLink,
-    signOut,
-  } = useCloudSession();
+function PlatformWorkspace({
+  userId,
+  signOut,
+}: {
+  userId: string;
+  signOut: () => Promise<void>;
+}) {
   const [memberships, setMemberships] = useState<OrganisationMembership[]>([]);
-  const [membershipsLoading, setMembershipsLoading] = useState(false);
+  const [membershipsLoading, setMembershipsLoading] = useState(true);
   const [selectedOrganisationId, setSelectedOrganisationId] = useState<string | null>(null);
 
   const [membershipError, setMembershipError] = useState<string | null>(null);
-  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const membershipRequest = useRef(0);
   const createdForUser = useRef<string | null>(null);
+  const mounted = useRef(false);
   const reloadMemberships = useCallback(
     async (requireMembership = false) => {
-      if (!session) return;
+      if (!mounted.current) return;
       const request = ++membershipRequest.current;
       setMembershipsLoading(true);
       setMembershipError(null);
       try {
-        const next = await listOrganisationMemberships();
+        const next = await listOrganisationMemberships(userId);
         if (request !== membershipRequest.current) return;
         if (requireMembership && next.length === 0) {
           throw new Error("Created organisation membership is not available yet.");
@@ -320,24 +321,22 @@ function PlatformWorkspace() {
           );
       } finally {
         if (request === membershipRequest.current) {
-          setLoadedUserId(session.user.id);
           setMembershipsLoading(false);
         }
       }
     },
-    [session],
+    [userId],
   );
 
   useEffect(() => {
-    setMemberships([]);
-    setSelectedOrganisationId(null);
-    setLoadedUserId(null);
-    setMembershipError(null);
-    if (session) void reloadMemberships();
+    mounted.current = true;
+    const task = window.setTimeout(() => void reloadMemberships(), 0);
     return () => {
+      mounted.current = false;
       membershipRequest.current += 1;
+      window.clearTimeout(task);
     };
-  }, [reloadMemberships, session]);
+  }, [reloadMemberships]);
 
   const selectOrganisation = (id: string) => {
     try {
@@ -348,10 +347,7 @@ function PlatformWorkspace() {
     setSelectedOrganisationId(id);
   };
 
-  if (!configured) return <ActivationGate />;
-  if (sessionLoading) return <FullPageStatus title="Connecting to CricLume Cloud…" />;
-  if (!session) return <SignInPanel error={sessionError} requestLink={requestLink} />;
-  if (membershipsLoading || loadedUserId !== session.user.id)
+  if (membershipsLoading)
     return <FullPageStatus title="Loading your organisations…" />;
   if (membershipError)
     return (
@@ -363,7 +359,7 @@ function PlatformWorkspace() {
           </p>
           <button
             className="action-primary mt-6"
-            onClick={() => void reloadMemberships(createdForUser.current === session.user.id)}
+            onClick={() => void reloadMemberships(createdForUser.current === userId)}
           >
             Retry organisation access
           </button>
@@ -373,10 +369,10 @@ function PlatformWorkspace() {
   if (memberships.length === 0)
     return (
       <OrganisationOnboarding
-        key={session.user.id}
-        user={session.user}
+        key={userId}
+        user={{ id: userId }}
         onCreated={() => {
-          createdForUser.current = session.user.id;
+          createdForUser.current = userId;
           return reloadMemberships(true);
         }}
       />
@@ -386,7 +382,7 @@ function PlatformWorkspace() {
     memberships.find((item) => item.organisationId === selectedOrganisationId) ?? memberships[0]!;
   return (
     <OperationalPlatform
-      key={`${session.user.id}:${selected.organisationId}:${selected.role}`}
+      key={`${userId}:${selected.organisationId}:${selected.role}`}
       membership={selected}
       memberships={memberships}
       onSelectOrganisation={selectOrganisation}
