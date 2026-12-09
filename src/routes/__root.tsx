@@ -20,6 +20,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { reportMonitoringEvent } from "../lib/monitoring";
 import { themeBootScript } from "../lib/theme";
+import { usePublicLanguage } from "../lib/i18n";
 import { CLUB_SITE_META, clubSlugForHost } from "../lib/club-domains";
 
 function NotFoundComponent() {
@@ -140,6 +141,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const publicLanguage = usePublicLanguage();
   // On a club's own domain the page tells the browser which club website it is (see src/router.tsx).
   const host =
     typeof window === "undefined"
@@ -149,7 +152,7 @@ function RootShell({ children }: { children: ReactNode }) {
       : window.location.hostname;
   const clubSlug = host ? clubSlugForHost(host) : null;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={pathname === "/" && !clubSlug ? publicLanguage : "en"} suppressHydrationWarning>
       <head>
         {/* Applies the visitor's saved light/dark choice before the page paints. */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />

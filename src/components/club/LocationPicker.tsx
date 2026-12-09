@@ -27,25 +27,23 @@ export function LocationPicker({
   onChange: (next: PlaceValue) => void;
   disabled?: boolean;
 }) {
-  const [places, setPlaces] = useState<GeoCountry | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState<{ country: string; places: GeoCountry | null } | null>(null);
   const [typed, setTyped] = useState({ province: false, district: false, town: false });
 
   useEffect(() => {
     let active = true;
-    setPlaces(null);
     if (!value.country) return;
-    setLoading(true);
-    void loadCountryPlaces(value.country).then((data) => {
-      if (!active) return;
-      setPlaces(data);
-      setLoading(false);
+    const country = value.country;
+    void loadCountryPlaces(country).then((data) => {
+      if (active) setLoaded({ country, places: data });
     });
     return () => {
       active = false;
     };
   }, [value.country]);
 
+  const loading = Boolean(value.country && loaded?.country !== value.country);
+  const places = loaded?.country === value.country ? loaded.places : null;
   const provinces = provinceNames(places);
   const regions = regionNames(places, value.province);
   const towns = townNames(places, value.province, value.district);
@@ -70,7 +68,7 @@ export function LocationPicker({
     <div className="grid gap-3 sm:grid-cols-2">
       <Level label="Country">
         <select
-          className="scorer-input"
+          className="scorer-input min-h-11 w-full"
           value={value.country}
           disabled={disabled}
           onChange={(event) => {
@@ -141,7 +139,7 @@ export function LocationPicker({
           {districtTyped ? (
             <TypedInput
               value={value.district}
-              disabled={disabled}
+              disabled={disabled || loading}
               maxLength={80}
               placeholder={`Type your ${labels.district.toLowerCase()} (optional)`}
               onChange={(text) => onChange({ ...value, district: text, town: value.town })}
@@ -158,7 +156,7 @@ export function LocationPicker({
             <select
               className="scorer-input"
               value={value.district}
-              disabled={disabled}
+              disabled={disabled || loading}
               onChange={(event) => {
                 const next = event.target.value;
                 if (next === OTHER) {
@@ -267,7 +265,7 @@ function TypedInput({
   return (
     <span className="flex gap-2">
       <input
-        className="scorer-input min-w-0 flex-1"
+        className="scorer-input min-h-11 min-w-0 flex-1"
         value={value}
         maxLength={maxLength}
         disabled={disabled}
@@ -277,7 +275,7 @@ function TypedInput({
       {onBack && (
         <button
           type="button"
-          className="app-chip-button shrink-0"
+          className="app-chip-button min-h-11 shrink-0"
           onClick={onBack}
           disabled={disabled}
         >
