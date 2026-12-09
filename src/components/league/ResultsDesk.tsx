@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -16,6 +16,7 @@ import {
   deskStateLabels,
   describeResult,
   resultProblem,
+  filterResultFixtures,
   sortForAction,
   suggestedResult,
   type DeskState,
@@ -36,14 +37,19 @@ const tone: Record<DeskState, "good" | "warn" | "bad" | undefined> = {
 async function loadInbox(organisationId: string): Promise<InboxFixture[]> {
   const { data, error } = await supabase.rpc("fixture_results_inbox", { p_org: organisationId });
   if (error) throw new Error(friendly(error.message));
-  return (data as unknown as InboxFixture[]) ?? [];
+  if (!Array.isArray(data)) throw new Error("Results response could not be verified.");
+  return data as unknown as InboxFixture[];
 }
 
 /**
  * Results desk: each team sends its result, the league signs it off. The "Needs action" list puts
  * disputes and overdue results first — the database decides who may report or sign off.
  */
-export function ResultsDesk({
+export function ResultsDesk(props: { organisationId: string; onChanged?: () => void }) {
+  return <ScopedResultsDesk key={props.organisationId} {...props} />;
+}
+
+function ScopedResultsDesk({
   organisationId,
   onChanged,
 }: {
@@ -54,40 +60,82 @@ export function ResultsDesk({
   const [error, setError] = useState<string | null>(null);
   const [show, setShow] = useState<"action" | "all">("action");
   const [open, setOpen] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState<DeskState | "all">("all");
+  const [limit, setLimit] = useState(20);
+  const [now, setNow] = useState(0);
+  const [refreshing, setRefreshing] = useState(true);
+  const [loadedAt, setLoadedAt] = useState<string | null>(null);
+  const mounted = useRef(false);
+  const generation = useRef(0);
+
   const reload = useCallback(async () => {
+    if (!mounted.current) return false;
+    const request = ++generation.current;
+    const current = () => mounted.current && request === generation.current;
     try {
-      setRows(await loadInbox(organisationId));
+      const next = await loadInbox(organisationId);
+      if (!current()) return false;
+      const time = Date.now();
+      setRows(next);
+      setNow(time);
+      setLoadedAt(new Date(time).toLocaleTimeString());
       setError(null);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Results could not load.");
+      return true;
+    } catch {
+      if (current()) {
+        setRows(null);
+        setLoadedAt(null);
+        setError("Results could not be verified. Reload before reporting or signing off.");
+      }
+      return false;
+    } finally {
+      if (current()) setRefreshing(false);
     }
   }, [organisationId]);
-  useEffect(() => void reload(), [reload]);
-  const now = Date.now();
+
+  useEffect(() => {
+    mounted.current = true;
+    void reload();
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => {
+      mounted.current = false;
+      generation.current += 1;
+      window.clearInterval(timer);
+    };
+  }, [reload]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setOpen(null);
+    return reload();
+  };
   const sorted = useMemo(() => (rows ? sortForAction(rows, now) : []), [rows, now]);
   const needsAction = sorted.filter((f) =>
     ["disputed", "overdue", "ready", "awaiting-one", "awaiting-both"].includes(deskState(f, now)),
   );
-  const shown = show === "action" ? needsAction : sorted;
+  const shown = filterResultFixtures(show === "action" ? needsAction : sorted, search, state, now);
   const counts = needsAction.reduce<Record<string, number>>(
     (acc, f) => ((acc[deskState(f, now)] = (acc[deskState(f, now)] ?? 0) + 1), acc),
     {},
   );
 
-  if (error && !rows)
+  if (refreshing) {
     return (
-      <section className="office-card">
-        <p className="office-meta">{error}</p>
-      </section>
-    );
-  if (!rows) {
-    return (
-      <section className="office-card flex items-center gap-2">
-        <LoaderCircle className="size-4 animate-spin" /> Loading results…
+      <section className="office-card flex items-center gap-2" role="status">
+        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Checking results…
       </section>
     );
   }
-  if (rows.length === 0) return null;
+  if (error || !rows)
+    return (
+      <section className="office-card" aria-label="Results desk unavailable">
+        <p className="office-meta" role="alert">{error ?? "Results are unavailable."}</p>
+        <button type="button" className="action-secondary mt-3 min-h-11" onClick={() => void refresh()}>
+          Retry results
+        </button>
+      </section>
+    );
   return (
     <section className="office-card" aria-label="Results desk">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
@@ -99,13 +147,16 @@ export function ResultsDesk({
             updates.
           </p>
         </div>
+        <button type="button" className="action-secondary min-h-11" onClick={() => void refresh()}>
+          Refresh results
+        </button>
         <div className="office-tabs" role="tablist" aria-label="Show results">
           <button
             type="button"
             role="tab"
             aria-selected={show === "action"}
             className="office-tab"
-            onClick={() => setShow("action")}
+            onClick={() => { setShow("action"); setState("all"); setLimit(20); }}
           >
             Needs action · {needsAction.length}
           </button>
@@ -114,11 +165,37 @@ export function ResultsDesk({
             role="tab"
             aria-selected={show === "all"}
             className="office-tab"
-            onClick={() => setShow("all")}
+            onClick={() => { setShow("all"); setState("all"); setLimit(20); }}
           >
             All · {rows.length}
           </button>
         </div>
+      </div>
+      <p className="office-meta mb-3">Last verified on this device: {loadedAt ?? "Not checked"}</p>
+      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs">
+          Find teams or competition
+          <input
+            type="search"
+            value={search}
+            className="scorer-input min-h-11 w-full"
+            placeholder="Search fixtures"
+            onChange={(event) => { setSearch(event.target.value); setLimit(20); }}
+          />
+        </label>
+        <label className="grid gap-1 text-xs">
+          Result status
+          <select
+            className="scorer-input min-h-11 w-full"
+            value={state}
+            onChange={(event) => { setState(event.target.value as DeskState | "all"); setLimit(20); }}
+          >
+            <option value="all">All statuses</option>
+            {Object.entries(deskStateLabels).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+        </label>
       </div>
       {needsAction.length > 0 && (
         <div className="desk-summary">
@@ -134,11 +211,12 @@ export function ResultsDesk({
       )}
       {shown.length === 0 ? (
         <p className="office-meta rounded-xl border border-dashed border-border p-4 text-center">
-          <CheckCircle2 className="mr-1 inline size-4" /> All caught up — nothing needs action.
+          <CheckCircle2 className="mr-1 inline size-4" aria-hidden="true" />
+          {search.trim() || state !== "all" ? "No fixtures match these filters." : "No results in this view."}
         </p>
       ) : (
         <ul className="grid gap-2">
-          {shown.map((fixture) => (
+          {shown.slice(0, limit).map((fixture) => (
             <DeskRow
               key={fixture.fixtureId}
               fixture={fixture}
@@ -148,12 +226,17 @@ export function ResultsDesk({
                 setOpen((id) => (id === fixture.fixtureId ? null : fixture.fixtureId))
               }
               onDone={async () => {
-                await reload();
-                onChanged?.();
+                if (!mounted.current) return;
+                if (await refresh()) onChanged?.();
               }}
             />
           ))}
         </ul>
+      )}
+      {shown.length > limit && (
+        <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setLimit((n) => n + 20)}>
+          Show more results ({shown.length - limit} remaining)
+        </button>
       )}
     </section>
   );
