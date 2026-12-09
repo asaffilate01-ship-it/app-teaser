@@ -90,7 +90,10 @@ export const ticketDesk = {
     fail((await supabase.from("ticket_listings").insert(input).select("id").single()).error);
   },
   async updateListing(id: string, patch: Tables["ticket_listings"]["Update"]) {
-    fail((await supabase.from("ticket_listings").update(patch).eq("id", id).select("id").single()).error);
+    fail(
+      (await supabase.from("ticket_listings").update(patch).eq("id", id).select("id").single())
+        .error,
+    );
   },
   async decide(orderId: string, confirm: boolean, note = "") {
     fail(

@@ -145,10 +145,17 @@ function ScopedTicketsPanel(props: OfficeProps) {
   return (
     <div className="space-y-4">
       <GateCheck organisationId={organisationId} onDone={() => void reload()} />
-      <OfficeCard title="Ticket office status" description="Counts reflect the last loaded records.">
+      <OfficeCard
+        title="Ticket office status"
+        description="Counts reflect the last loaded records."
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" className="office-meta">
-            {refreshing ? "Checking register…" : loadedAt ? "Last loaded " + loadedAt : "Not checked"}
+            {refreshing
+              ? "Checking register…"
+              : loadedAt
+                ? "Last loaded " + loadedAt
+                : "Not checked"}
           </p>
           <button
             type="button"
@@ -159,120 +166,145 @@ function ScopedTicketsPanel(props: OfficeProps) {
             Refresh ticket office
           </button>
         </div>
-        {error && <p role="alert" className="mt-2 text-sm text-amber-200">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-amber-200">
+            {error}
+          </p>
+        )}
       </OfficeCard>
       {desk && (
         <fieldset disabled={saving || refreshing} className="min-w-0 space-y-4 border-0 p-0">
-      {manager && pending.length > 0 && (
-        <OfficeCard
-          title={`Ticket payments to check (${pending.length})`}
-          description="Find each reference in your bank or wallet app. Confirm it to send the fan their ticket code."
-        >
-          <label className="mb-3 grid gap-1 text-xs">
-            Find payment by reference, buyer or event
-            <input
-              type="search"
-              value={paymentSearch}
-              onChange={(event) => {
-                setPaymentSearch(event.target.value);
-                setPaymentLimit(20);
-              }}
-              className="scorer-input min-h-11 w-full"
-              placeholder="Search pending payments"
-            />
-          </label>
-          <div className="space-y-2">
-            {payments.length === 0 && <Empty>No matching pending payments.</Empty>}
-            {payments.slice(0, paymentLimit).map((order) => {
-              const listing = desk.listings.find((row) => row.id === order.listing_id);
-              return (
-                <div key={order.id} className="office-row">
-                  <span className="min-w-0">
-                    <span className="font-bold">
-                      {formatMoney(Number(order.amount_minor), order.currency)} ·{" "}
-                      {methodName(order.method)} · ref {order.reference}
-                    </span>
-                    <span className="office-meta block">
-                      {order.quantity} × {listing?.title ?? "Tickets"} · {order.buyer_name}
-                      {order.buyer_phone ? ` · ${order.buyer_phone}` : ""} ·{" "}
-                      {when(order.created_at)}
-                    </span>
-                  </span>
-                  <span className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      className="app-chip-button"
-                      onClick={() =>
-                        void run(
-                          () => ticketDesk.decide(order.id, true),
-                          "Confirmed — the fan can see their code",
-                        )
-                      }
-                    >
-                      <CheckCircle2 className="size-3.5" /> Confirm
-                    </button>
-                    <button
-                      type="button"
-                      className="app-chip-button"
-                      onClick={() => {
-                        const note = window.prompt("Why? The fan sees this (e.g. reference not found)");
-                        if (note === null) return;
-                        void run(
-                          () => ticketDesk.decide(order.id, false, note),
-                          "Marked not found — the seats are free again",
-                        );
-                      }}
-                    >
-                      <XCircle className="size-3.5" /> Not found
-                    </button>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {payments.length > paymentLimit && (
-            <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setPaymentLimit((limit) => limit + 20)}>
-              Show more payments ({payments.length - paymentLimit} remaining)
-            </button>
+          {manager && pending.length > 0 && (
+            <OfficeCard
+              title={`Ticket payments to check (${pending.length})`}
+              description="Find each reference in your bank or wallet app. Confirm it to send the fan their ticket code."
+            >
+              <label className="mb-3 grid gap-1 text-xs">
+                Find payment by reference, buyer or event
+                <input
+                  type="search"
+                  value={paymentSearch}
+                  onChange={(event) => {
+                    setPaymentSearch(event.target.value);
+                    setPaymentLimit(20);
+                  }}
+                  className="scorer-input min-h-11 w-full"
+                  placeholder="Search pending payments"
+                />
+              </label>
+              <div className="space-y-2">
+                {payments.length === 0 && <Empty>No matching pending payments.</Empty>}
+                {payments.slice(0, paymentLimit).map((order) => {
+                  const listing = desk.listings.find((row) => row.id === order.listing_id);
+                  return (
+                    <div key={order.id} className="office-row">
+                      <span className="min-w-0">
+                        <span className="font-bold">
+                          {formatMoney(Number(order.amount_minor), order.currency)} ·{" "}
+                          {methodName(order.method)} · ref {order.reference}
+                        </span>
+                        <span className="office-meta block">
+                          {order.quantity} × {listing?.title ?? "Tickets"} · {order.buyer_name}
+                          {order.buyer_phone ? ` · ${order.buyer_phone}` : ""} ·{" "}
+                          {when(order.created_at)}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          className="app-chip-button"
+                          onClick={() =>
+                            void run(
+                              () => ticketDesk.decide(order.id, true),
+                              "Confirmed — the fan can see their code",
+                            )
+                          }
+                        >
+                          <CheckCircle2 className="size-3.5" /> Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="app-chip-button"
+                          onClick={() => {
+                            const note = window.prompt(
+                              "Why? The fan sees this (e.g. reference not found)",
+                            );
+                            if (note === null) return;
+                            void run(
+                              () => ticketDesk.decide(order.id, false, note),
+                              "Marked not found — the seats are free again",
+                            );
+                          }}
+                        >
+                          <XCircle className="size-3.5" /> Not found
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              {payments.length > paymentLimit && (
+                <button
+                  type="button"
+                  className="action-secondary mt-3 min-h-11 w-full"
+                  onClick={() => setPaymentLimit((limit) => limit + 20)}
+                >
+                  Show more payments ({payments.length - paymentLimit} remaining)
+                </button>
+              )}
+            </OfficeCard>
           )}
-        </OfficeCard>
-      )}
-      {manager && (
-        <NewListing
-          {...props}
-          payments={props.data.paymentAccounts.filter((a) => a.active).length}
-          run={run}
-        />
-      )}
-      <OfficeCard
-        title="Ticket sales"
-        description="Fans buy on your published club website's Tickets page with a free CricLume account."
-      >
-        <label className="mb-3 grid gap-1 text-xs">
-          Find a ticket listing
-          <input type="search" value={listingSearch} className="scorer-input min-h-11 w-full" placeholder="Event or venue" onChange={(event) => { setListingSearch(event.target.value); setListingLimit(12); }} />
-        </label>
-        {visibleListings.length === 0 ? (
-          <Empty>{listings.length ? "No matching ticket listings." : "No ticket sales yet."}</Empty>
-        ) : (
-          <div className="space-y-3">
-            {visibleListings.slice(0, listingLimit).map((listing) => (
-              <ListingRow
-                key={listing.id}
-                listing={listing}
-                orders={desk.orders.filter((order) => order.listing_id === listing.id)}
-                manager={manager}
-                run={run}
+          {manager && (
+            <NewListing
+              {...props}
+              payments={props.data.paymentAccounts.filter((a) => a.active).length}
+              run={run}
+            />
+          )}
+          <OfficeCard
+            title="Ticket sales"
+            description="Fans buy on your published club website's Tickets page with a free CricLume account."
+          >
+            <label className="mb-3 grid gap-1 text-xs">
+              Find a ticket listing
+              <input
+                type="search"
+                value={listingSearch}
+                className="scorer-input min-h-11 w-full"
+                placeholder="Event or venue"
+                onChange={(event) => {
+                  setListingSearch(event.target.value);
+                  setListingLimit(12);
+                }}
               />
-            ))}
-          </div>
-        )}
-        {visibleListings.length > listingLimit && (
-          <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setListingLimit((limit) => limit + 12)}>
-            Show more listings ({visibleListings.length - listingLimit} remaining)
-          </button>
-        )}
-      </OfficeCard>
+            </label>
+            {visibleListings.length === 0 ? (
+              <Empty>
+                {listings.length ? "No matching ticket listings." : "No ticket sales yet."}
+              </Empty>
+            ) : (
+              <div className="space-y-3">
+                {visibleListings.slice(0, listingLimit).map((listing) => (
+                  <ListingRow
+                    key={listing.id}
+                    listing={listing}
+                    orders={desk.orders.filter((order) => order.listing_id === listing.id)}
+                    manager={manager}
+                    run={run}
+                  />
+                ))}
+              </div>
+            )}
+            {visibleListings.length > listingLimit && (
+              <button
+                type="button"
+                className="action-secondary mt-3 min-h-11 w-full"
+                onClick={() => setListingLimit((limit) => limit + 12)}
+              >
+                Show more listings ({visibleListings.length - listingLimit} remaining)
+              </button>
+            )}
+          </OfficeCard>
         </fieldset>
       )}
     </div>
@@ -307,7 +339,8 @@ function GateCheck({ organisationId, onDone }: { organisationId: string; onDone:
       setCode("");
       onDone();
     } catch {
-      if (mounted.current) setError("Admission not confirmed. Retry this same code before admitting anyone.");
+      if (mounted.current)
+        setError("Admission not confirmed. Retry this same code before admitting anyone.");
     } finally {
       lock.current = false;
       if (mounted.current) setBusy(false);
@@ -327,16 +360,27 @@ function GateCheck({ organisationId, onDone }: { organisationId: string; onDone:
           value={code}
           disabled={busy}
           maxLength={30}
-          onChange={(event) => { setCode(event.target.value); setResult(null); setError(""); }}
+          onChange={(event) => {
+            setCode(event.target.value);
+            setResult(null);
+            setError("");
+          }}
           placeholder="ABCDE-12345"
           autoCapitalize="characters"
           autoComplete="off"
         />
-        <button className="action-primary min-h-11" disabled={busy || normaliseTicketCode(code).length !== 10}>
+        <button
+          className="action-primary min-h-11"
+          disabled={busy || normaliseTicketCode(code).length !== 10}
+        >
           <ScanLine className="size-4" /> Check in
         </button>
       </form>
-      {error && <p role="alert" className="mt-3 text-sm text-amber-200">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-amber-200">
+          {error}
+        </p>
+      )}
       {result && (
         <div className={`ticket-gate-result ticket-gate-${tone}`} role="status">
           {result.result === "unknown" && <strong>Code not found — check it and try again.</strong>}
@@ -444,7 +488,12 @@ function ListingRow({
             className="app-chip-button"
             onClick={() => {
               const value = window.prompt("Total seats", String(listing.capacity));
-              if (value != null && /^\d+$/.test(value) && validTicketListingCapacity(Number(value), listing.max_per_order) && Number(value) >= totals.sold + totals.waiting)
+              if (
+                value != null &&
+                /^\d+$/.test(value) &&
+                validTicketListingCapacity(Number(value), listing.max_per_order) &&
+                Number(value) >= totals.sold + totals.waiting
+              )
                 void run(
                   () => ticketDesk.updateListing(listing.id, { capacity: Number(value) }),
                   "Seats updated",
@@ -507,7 +556,10 @@ function NewListing({
   organisationId,
   payments,
   run,
-}: OfficeProps & { payments: number; run: (action: () => Promise<void>, done: string) => Promise<boolean> }) {
+}: OfficeProps & {
+  payments: number;
+  run: (action: () => Promise<void>, done: string) => Promise<boolean>;
+}) {
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [venue, setVenue] = useState("");
@@ -538,17 +590,18 @@ function NewListing({
     setBusy(true);
     try {
       const ok = await run(
-        () => ticketDesk.addListing({
-          organisation_id: organisationId,
-          title: title.trim(),
-          starts_at: iso,
-          venue: venue.trim() || null,
-          price_minor: minor,
-          currency,
-          capacity,
-          max_per_order: maxPerOrder,
-          details: details.trim() || null,
-        }),
+        () =>
+          ticketDesk.addListing({
+            organisation_id: organisationId,
+            title: title.trim(),
+            starts_at: iso,
+            venue: venue.trim() || null,
+            price_minor: minor,
+            currency,
+            capacity,
+            max_per_order: maxPerOrder,
+            details: details.trim() || null,
+          }),
         "Ticket listing saved",
       );
       if (ok) {

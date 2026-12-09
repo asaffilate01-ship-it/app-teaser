@@ -62,13 +62,25 @@ test("owner, admins and treasurer manage tickets; gate check-in adds team manage
 
 test("ticket search is scoped to supplied display labels and ignores private identifiers", () => {
   const rows = [{ id: "private-id", title: "Winter Final", venue: "Main Ground" }];
-  assert.deepEqual(ticketDeskSearch(rows, "winter ground", (row) => [row.title, row.venue]), rows);
-  assert.deepEqual(ticketDeskSearch(rows, "private-id", (row) => [row.title, row.venue]), []);
+  assert.deepEqual(
+    ticketDeskSearch(rows, "winter ground", (row) => [row.title, row.venue]),
+    rows,
+  );
+  assert.deepEqual(
+    ticketDeskSearch(rows, "private-id", (row) => [row.title, row.venue]),
+    [],
+  );
 });
 
 test("capacity is integral and bounded and cannot be lower than the per-fan maximum", () => {
   assert.equal(validTicketListingCapacity(100, 6), true);
-  for (const [capacity, max] of [[5, 6], [100, 21], [1.5, 1], [100001, 1], [100, 0]] as const)
+  for (const [capacity, max] of [
+    [5, 6],
+    [100, 21],
+    [1.5, 1],
+    [100001, 1],
+    [100, 0],
+  ] as const)
     assert.equal(validTicketListingCapacity(capacity, max), false);
 });
 
