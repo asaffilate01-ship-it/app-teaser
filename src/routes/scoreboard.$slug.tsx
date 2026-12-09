@@ -272,7 +272,17 @@ function ScopedScoreboard({ slug }: { slug: string }) {
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-3 py-4 md:px-8 md:py-8">
         <PromoSlot items={promos.top} slot="top" onPlay={onPlay} className="mb-4" />
-        <SharePublicScoreboard slug={slug} />
+        <SharePublicScoreboard
+          slug={slug}
+          fixture={{
+            slug,
+            status: scoreboard.status,
+            startsAt: scoreboard.scheduledAt ?? null,
+            homeTeam: scoreboard.homeTeam.name,
+            awayTeam: scoreboard.awayTeam.name,
+            ground: scoreboard.ground?.name ?? null,
+          }}
+        />
         <div className={promos.side.length > 0 ? "promo-with-side" : ""}>
           <section className="scoreboard-frame min-w-0">
             <div className="scoreboard-meta">
