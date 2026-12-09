@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { MapPin } from "lucide-react";
 import { can } from "@/lib/platform";
 import { clashes, validBookingWindow } from "@/lib/club-office";
@@ -41,6 +42,7 @@ export function BookingsWorkspace(props: BookingProps) {
   const { data, role, organisationId, act, operations, writesDisabled, groundLabels, practice } =
     props;
   const [history, setHistory] = useState(false);
+  const now = useMatchdayClock();
   const manager = can(role, "bookings.manage");
   const requester = can(role, "bookings.request");
   const ours = data.bookings.filter((booking) => booking.organisation_id === organisationId);
@@ -57,7 +59,7 @@ export function BookingsWorkspace(props: BookingProps) {
   const visible = ours.filter(
     (booking) =>
       history ||
-      (new Date(booking.ends_at).getTime() > Date.now() &&
+      (now !== null && Date.parse(booking.ends_at) > now &&
         ["requested", "approved"].includes(booking.status)),
   );
   return (
