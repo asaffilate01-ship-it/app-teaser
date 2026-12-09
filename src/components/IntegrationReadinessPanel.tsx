@@ -178,7 +178,7 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
               Eight-phase release acceptance
             </summary>
             <p className="mt-2 text-xs text-muted-foreground">
-              Configuration is only one part of release evidence. Each phase still needs its live tests.
+              Configuration is not release approval. Each phase still needs live tests.
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {releaseEvidence(report).map((phase) => (
