@@ -27,7 +27,6 @@ export function SharePublicScoreboard({
   const [feedback, setFeedback] = useState("");
   const [sharing, setSharing] = useState(false);
 
-
   if (!url) return null;
 
   const downloadCalendar = () => {
@@ -98,11 +97,7 @@ export function SharePublicScoreboard({
             <Copy className="size-4" aria-hidden="true" /> Copy link
           </button>
           {fixture && publicFixtureCalendarAvailable(fixture) && (
-            <button
-              type="button"
-              onClick={downloadCalendar}
-              className="action-secondary min-h-11"
-            >
+            <button type="button" onClick={downloadCalendar} className="action-secondary min-h-11">
               <CalendarPlus className="size-4" aria-hidden="true" /> Add to calendar
             </button>
           )}
