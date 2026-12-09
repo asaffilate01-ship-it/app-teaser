@@ -102,7 +102,7 @@ Price ID, then set `STRIPE_SECRET_KEY` in the server environment. Register
 its signing secret alongside `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the web runtime. That server
 route verifies the raw Stripe signature before it uses the Supabase secret key; there is no
 JWT-disabled Edge Function.
-Subscription state is webhook-driven and idempotent; never grant an entitlement from the Checkout
+Subscription state is reconciled from the current provider subscription; a signed Checkout event only identifies the subscription to retrieve. Exact configured price IDs determine the plan, not lookup labels. The optional league/video price IDs must be commercially approved. Conflicting subscriptions require manual review, and optimistic-write contention re-fetches provider state. The webhook journal and subscription write are separate: verify retry, duplicate, cancellation and out-of-order event acceptance in Stripe test mode before enabling plan locks. Never grant an entitlement from the Checkout
 redirect alone.
 
 Auth invites use Supabase's admin API. Application notifications use a provider-neutral HTTPS adapter.
