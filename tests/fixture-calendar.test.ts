@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fixtureCalendarIcs } from "../src/lib/fixture-calendar.ts";
+import { fixtureCalendarIcs, fixtureStartUtc } from "../src/lib/fixture-calendar.ts";
 
 test("scheduled fixtures export in UTC without inventing match end times", () => {
   const result = fixtureCalendarIcs({
@@ -131,4 +131,15 @@ test("duplicate fixture IDs never create duplicate events", () => {
   assert.equal(result.skipped, 1);
   assert.match(result.contents, /STATUS:CONFIRMED/);
   assert.match(result.contents, /STATUS:TENTATIVE/);
+});
+
+test("calendar dates reject rollover and impossible times", () => {
+  for (const value of [
+    "2026-02-29T10:00:00Z",
+    "2026-04-31T10:00:00Z",
+    "2026-12-01T24:00:00Z",
+    "2026-12-01T10:60:00Z",
+  ])
+    assert.equal(fixtureStartUtc(value), null);
+  assert.equal(fixtureStartUtc("2028-02-29T10:00:00Z"), "20280229T100000Z");
 });
