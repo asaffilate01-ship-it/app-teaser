@@ -1,5 +1,6 @@
 import { Room, RoomEvent, Track } from "livekit-client";
 import { getCloudClient } from "@/lib/cloud";
+import { isCameraProviderUrl } from "@/lib/camera-connect-policy";
 
 export type CameraCloudAction = "token" | "start" | "stop" | "status";
 import { type CameraCloudState } from "@/lib/camera-cloud-status";
@@ -85,7 +86,7 @@ export async function publishCameraToCloud(
   checkPermission();
   const credentials = await cameraCloudRequest<TokenResponse>("token", roomId, deviceId, "camera");
   checkPermission();
-  if (!credentials.url.startsWith("wss://") || !credentials.token)
+  if (!isCameraProviderUrl(credentials.url) || !credentials.token)
     throw new Error("Provider returned an invalid camera connection.");
   const room = new Room({ adaptiveStream: true, dynacast: true });
   let closed = false;
