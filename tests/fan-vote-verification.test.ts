@@ -8,7 +8,10 @@ const tally = { enabled: true, open: true, votes: { [ref]: 2 }, total: 2 };
 
 test("only verified public names and consistent vote counts are shown", () => {
   assert.deepEqual(verifyFanVote(names, tally), {
-    open: true, names, votes: tally.votes, total: 2,
+    open: true,
+    names,
+    votes: tally.votes,
+    total: 2,
   });
   assert.equal(verifyFanVote(names, { enabled: false }), null);
   assert.equal(verifyFanVote({}, tally), null);
@@ -20,10 +23,23 @@ test("only verified public names and consistent vote counts are shown", () => {
 test("blocked storage does not generate another anonymous voter on each click", () => {
   let calls = 0;
   const voter = createFanVoter(
-    () => { throw new Error("blocked"); },
+    () => {
+      throw new Error("blocked");
+    },
     () => "anonymous-practice-" + ++calls,
   );
   assert.equal(voter(), voter());
   assert.equal(calls, 1);
-  assert.equal(fanVoteId({ getItem: () => { throw new Error("blocked"); }, setItem: () => {} }, () => "anonymous-test-id"), "anonymous-test-id");
+  assert.equal(
+    fanVoteId(
+      {
+        getItem: () => {
+          throw new Error("blocked");
+        },
+        setItem: () => {},
+      },
+      () => "anonymous-test-id",
+    ),
+    "anonymous-test-id",
+  );
 });
