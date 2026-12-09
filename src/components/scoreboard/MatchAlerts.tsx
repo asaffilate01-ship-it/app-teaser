@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -38,6 +38,7 @@ export function MatchAlerts({ slug }: { slug: string }) {
   const [kinds, setKinds] = useState<Kind[]>(["wickets", "milestones", "results"]);
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyLock = useRef(false);
 
   useEffect(() => {
     const standalone =
@@ -55,25 +56,29 @@ export function MatchAlerts({ slug }: { slug: string }) {
       setSupport(mode === "ios-safari" || mode === "ios-other" ? "ios-install" : "unsupported");
     else if (Notification.permission === "denied") setSupport("denied");
     else setSupport("ok");
-    const saved = window.localStorage.getItem(storageKey(slug));
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as Kind[];
-        if (Array.isArray(parsed) && parsed.length) {
-          setKinds(parsed);
+    try {
+      const saved = window.localStorage.getItem(storageKey(slug));
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(parsed)) {
+        const allowed = KINDS.map((kind) => kind.id);
+        const valid = [...new Set(parsed.filter((kind): kind is Kind => allowed.includes(kind)))];
+        if (valid.length) {
+          setKinds(valid);
           setOn(true);
         }
-      } catch {
-        window.localStorage.removeItem(storageKey(slug));
       }
+    } catch {
+      // Local preference storage is optional; never clear other scoring data.
     }
   }, [slug]);
 
   async function turnOn() {
+    if (busyLock.current) return;
     if (!kinds.length) {
       toast.error("Pick at least one kind of alert.");
       return;
     }
+    busyLock.current = true;
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
@@ -100,32 +105,49 @@ export function MatchAlerts({ slug }: { slug: string }) {
       });
       const result = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not turn on alerts.");
-      window.localStorage.setItem(storageKey(slug), JSON.stringify(kinds));
+      try {
+        window.localStorage.setItem(storageKey(slug), JSON.stringify(kinds));
+      } catch {
+        // Registration succeeded, even if this browser cannot persist the preference.
+      }
       setOn(true);
       toast.success("Alerts on. We'll buzz you for this match.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not turn on alerts.");
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   }
 
   async function turnOff() {
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
-      const registration = await navigator.serviceWorker.getRegistration("/sw.js");
+      const registration = await navigator.serviceWorker.getRegistration("/");
       const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        await fetch(`/api/public/push/${slug}`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ endpoint: subscription.endpoint }),
-        });
+      if (!subscription)
+        throw new Error("This browser's original alert registration could not be found.");
+      const response = await fetch(`/api/public/push/${slug}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+      if (!response.ok) throw new Error("The alert service did not confirm removal.");
+      const result = (await response.json()) as { ok?: boolean };
+      if (result.ok !== true) throw new Error("The alert service did not confirm removal.");
+      try {
+        window.localStorage.removeItem(storageKey(slug));
+      } catch {
+        // The server confirmed removal; local storage may be unavailable.
       }
-      window.localStorage.removeItem(storageKey(slug));
       setOn(false);
       toast.success("Alerts off for this match.");
+    } catch {
+      toast.error("Removal could not be confirmed. Reconnect and try again.");
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   }
