@@ -24,5 +24,5 @@ export const INSTALL_SNOOZE_DAYS = 30;
 
 export function installSnoozed(dismissedAt: string | null, now = Date.now()): boolean {
   const at = dismissedAt ? Date.parse(dismissedAt) : Number.NaN;
-  return Number.isFinite(at) && now - at < INSTALL_SNOOZE_DAYS * 86_400_000;
+  return Number.isFinite(at) && Number.isFinite(now) && at <= now && now - at < INSTALL_SNOOZE_DAYS * 86_400_000;
 }
