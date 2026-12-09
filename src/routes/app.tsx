@@ -62,6 +62,13 @@ import { StoppagePanel } from "@/components/scorer/StoppagePanel";
 import { InstallBanner } from "@/components/app-shell/InstallApp";
 import { OfflinePreparation } from "@/components/scorer/OfflinePreparation";
 import {
+  localMatchCounts,
+  localMatchList,
+  localRemovalProblem,
+  type LocalMatchFilter,
+  type LocalMatchSort,
+} from "@/lib/local-match-library";
+import {
   RetirePanel,
   SquadPanel,
   SubstitutePanel,
@@ -506,6 +513,9 @@ export function CricketApp() {
             onNew={() => setScreen("setup")}
             onOpen={openMatch}
             onDelete={removeMatch}
+            onBackup={(match) =>
+              downloadBackup(JSON.stringify(match, null, 2), "criclume-match-backup.json")
+            }
             onImport={cloudLinked ? undefined : importMatches}
           />
           <div className="app-tabbar-spacer" aria-hidden="true" />
@@ -548,6 +558,7 @@ function Dashboard({
   onNew,
   onOpen,
   onDelete,
+  onBackup,
   onImport,
 }: {
   matches: CricketMatch[];
@@ -555,9 +566,38 @@ function Dashboard({
   onNew: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
+  onBackup: (match: CricketMatch) => void;
   onImport: ((matches: CricketMatch[]) => void) | undefined;
 }) {
   const { promos, onPlay } = useAppPromos();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<LocalMatchFilter>("all");
+  const [sort, setSort] = useState<LocalMatchSort>("active-first");
+  const [limit, setLimit] = useState(12);
+  const [removalMessage, setRemovalMessage] = useState("");
+  const counts = localMatchCounts(matches);
+  const shown = localMatchList(matches, search, filter, sort);
+  const removeLocal = (match: CricketMatch) => {
+    let pending: number | null = null;
+    try {
+      pending = readPendingEvents(match.id).length;
+    } catch {
+      // Preserve any unreadable queue, never treat it as empty.
+    }
+    const problem = localRemovalProblem(deviceSaved, pending);
+    if (problem) {
+      setRemovalMessage(problem);
+      return;
+    }
+    if (
+      window.confirm(
+        "Remove this saved match from this device only? Export a private backup first. This does not delete the cloud match.",
+      )
+    ) {
+      onDelete(match.id);
+      setRemovalMessage("");
+    }
+  };
   return (
     <main
       id="main-content"
@@ -604,6 +644,71 @@ function Dashboard({
               <span className="text-sm text-slate-400">{matches.length} matches</span>
             </div>
 
+            {matches.length > 0 && (
+              <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Filter matches">
+                  {([
+                    ["all", "All matches"],
+                    ["active", "In progress"],
+                    ["completed", "Completed"],
+                    ["restored", "Restored copies"],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={filter === id}
+                      className={`min-h-16 rounded-xl border p-3 text-left ${filter === id ? "border-primary bg-primary/10" : "border-border bg-background"}`}
+                      onClick={() => {
+                        setFilter(id);
+                        setLimit(12);
+                      }}
+                    >
+                      <span className="block text-xs text-muted-foreground">{label}</span>
+                      <strong className="mt-1 block text-xl tabular-nums">{counts[id]}</strong>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                  <label className="grid gap-1 text-xs">
+                    Find a match
+                    <input
+                      type="search"
+                      value={search}
+                      className="scorer-input min-h-11 w-full"
+                      placeholder="Team, ground or format"
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        setLimit(12);
+                      }}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs">
+                    Sort by
+                    <select
+                      value={sort}
+                      className="scorer-input min-h-11 w-full"
+                      onChange={(event) => {
+                        setSort(event.target.value as LocalMatchSort);
+                        setLimit(12);
+                      }}
+                    >
+                      <option value="active-first">In progress first</option>
+                      <option value="recent">Recently updated</option>
+                      <option value="oldest">Oldest updated</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Showing {Math.min(limit, shown.length)} of {shown.length} matching local records.
+                </p>
+                {removalMessage && (
+                  <p role="alert" className="text-sm text-amber-200">{removalMessage}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Private backups include player names and notes. Keep exports on a secure device.
+                </p>
+              </div>
+            )}
             {matches.length === 0 ? (
               <button
                 type="button"
@@ -620,9 +725,13 @@ function Dashboard({
                   </span>
                 </span>
               </button>
+            ) : shown.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                No matches fit these filters. Try another team, ground or status.
+              </p>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {matches.map((match) => {
+                {shown.slice(0, limit).map((match) => {
                   const innings = currentInnings(match);
                   const summary = summarizeInnings(innings, match.settings.ballsPerOver);
                   const batting = findTeam(match, innings.battingTeamId);
@@ -640,21 +749,25 @@ function Dashboard({
                             ? "Completed"
                             : match.status.replace("-", " ")}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Delete ${batting.name} v ${bowling.name} from this device?`,
-                              )
-                            )
-                              onDelete(match.id);
-                          }}
-                          className="app-icon-button size-9 text-slate-400 hover:text-rose-300"
-                          aria-label={`Delete ${batting.name} versus ${bowling.name}`}
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onBackup(match)}
+                            className="app-icon-button min-h-11 min-w-11"
+                            aria-label={`Download private backup for ${batting.name} versus ${bowling.name}`}
+                            title="Download private backup"
+                          >
+                            <Download className="size-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeLocal(match)}
+                            className="app-icon-button min-h-11 min-w-11 text-slate-400 hover:text-rose-300"
+                            aria-label={`Remove local copy of ${batting.name} versus ${bowling.name}`}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
                       {match.id.startsWith("restored-") && (
                         <p className="mt-3 text-xs font-semibold text-amber-200">
@@ -705,6 +818,15 @@ function Dashboard({
                   );
                 })}
               </div>
+            )}
+            {shown.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit((value) => value + 12)}
+                className="action-secondary min-h-11 w-full"
+              >
+                Show more matches ({shown.length - limit} remaining)
+              </button>
             )}
           </section>
 
