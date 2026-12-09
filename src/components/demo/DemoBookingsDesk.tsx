@@ -11,16 +11,18 @@ type Dispatch = (action: string, target?: string, value?: string, other?: string
 export function DemoBookingsDesk({
   workspaces,
   workspace,
+  practiceNow,
   role,
   dispatch,
 }: {
   workspaces: readonly DemoWorkspace[];
   workspace: DemoWorkspace;
+  practiceNow: number;
   role: PlatformRole;
   dispatch: Dispatch;
 }) {
   const [error, setError] = useState("");
-  const { club, data } = projectDemoOffice(workspace, role, Date.now());
+  const { club, data } = projectDemoOffice(workspace, role, practiceNow);
   const projection = projectDemoBookings(workspaces, workspace, role);
   const busySlots: BookingOperations["busySlots"] = useCallback(
     async (id, from, to) => {
