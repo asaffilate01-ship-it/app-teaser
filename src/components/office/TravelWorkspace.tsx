@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { clubUpcomingEvents, filterClubEvents } from "@/lib/club-calendar-navigation";
 import { Car, ShieldCheck } from "lucide-react";
 import { can } from "@/lib/platform";
 import { eventSquad, rideBlocker, seatsLeft, type BookingStatus } from "@/lib/club-office";
@@ -13,7 +15,6 @@ import {
   fromLocal,
   nameOfMember,
   nameOfPlayer,
-  upcoming,
   when,
   type OfficeProps,
 } from "./ui";
@@ -43,7 +44,15 @@ export type TravelProps = OfficeProps & {
 
 export function TravelWorkspace(props: TravelProps) {
   const { data, role, organisationId } = props;
-  const events = upcoming(data.events).filter((event) => event.organisation_id === organisationId);
+  const now = useMatchdayClock();
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(12);
+  const events = now === null ? [] : clubUpcomingEvents(data.events, organisationId, now);
+  const shown = filterClubEvents(
+    events,
+    { query: search, kind: "", teamId: "" },
+    (id) => props.club.teams.find((team) => team.id === id)?.name ?? "Team",
+  );
   return (
     <div className="space-y-4">
       <OfficeCard
@@ -60,10 +69,43 @@ export function TravelWorkspace(props: TravelProps) {
           )}
         </span>
       </OfficeCard>
-      {events.length === 0 && <Empty>Travel plans appear here for upcoming events.</Empty>}
-      {events.map((event) => (
+      <OfficeCard title="Find travel plans">
+        <OfficeField label="Search event, team or venue">
+          <input
+            type="search"
+            className="scorer-input min-h-11 w-full"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setLimit(12);
+            }}
+          />
+        </OfficeField>
+        <p className="office-meta mt-2" role="status">
+          {now === null
+            ? "Checking calendar…"
+            : `Showing ${Math.min(limit, shown.length)} of ${shown.length} matching events`}
+        </p>
+      </OfficeCard>
+      {now !== null && shown.length === 0 && (
+        <Empty>
+          {events.length
+            ? "No travel plans match your search."
+            : "Travel plans appear here for upcoming events."}
+        </Empty>
+      )}
+      {shown.slice(0, limit).map((event) => (
         <EventTravel key={event.id} event={event} {...props} />
       ))}
+      {shown.length > limit && (
+        <button
+          type="button"
+          className="action-secondary min-h-11 w-full"
+          onClick={() => setLimit((value) => value + 12)}
+        >
+          Show more travel plans
+        </button>
+      )}
       {can(role, "drivers.approve") && <Drivers {...props} />}
     </div>
   );

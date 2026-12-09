@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { clubUpcomingEvents, filterClubEvents } from "@/lib/club-calendar-navigation";
 import { BellRing, CalendarCheck, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { can } from "@/lib/platform";
@@ -23,7 +25,6 @@ import {
   Pill,
   fromLocal,
   nameOfPlayer,
-  upcoming,
   when,
   type OfficeProps,
 } from "./ui";
@@ -78,7 +79,17 @@ export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] 
 export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
-  const events = upcoming(data.events).filter((event) => event.organisation_id === organisationId);
+  const now = useMatchdayClock();
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [limit, setLimit] = useState(12);
+  const events = now === null ? [] : clubUpcomingEvents(data.events, organisationId, now);
+  const shown = filterClubEvents(
+    events,
+    { query: search, kind, teamId },
+    (id) => club.teams.find((team) => team.id === id)?.name ?? "Team",
+  );
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const scope = { userId: data.userId, organisationId };
@@ -86,221 +97,297 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   return (
     <div className="space-y-4">
       {manager && <NewEvent {...props} />}
-      {events.length === 0 && (
+      <OfficeCard
+        title="Find club events"
+        description="Browse the loaded upcoming calendar by team, event type or venue."
+      >
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <OfficeField label="Search events">
+            <input
+              type="search"
+              className="scorer-input min-h-11 w-full"
+              value={search}
+              placeholder="Event, team or venue"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setLimit(12);
+              }}
+            />
+          </OfficeField>
+          <OfficeField label="Event type">
+            <select
+              className="scorer-input min-h-11 w-full"
+              value={kind}
+              onChange={(event) => {
+                setKind(event.target.value);
+                setLimit(12);
+              }}
+            >
+              <option value="">All event types</option>
+              {kinds.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </OfficeField>
+          <OfficeField label="Team">
+            <select
+              className="scorer-input min-h-11 w-full"
+              value={teamId}
+              onChange={(event) => {
+                setTeamId(event.target.value);
+                setLimit(12);
+              }}
+            >
+              <option value="">All teams</option>
+              <option value="whole">Whole club</option>
+              {club.teams
+                .filter((team) => !team.external)
+                .map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+            </select>
+          </OfficeField>
+        </div>
+        <p role="status" className="mt-3 office-meta">
+          {now === null
+            ? "Checking calendar…"
+            : `Showing ${Math.min(limit, shown.length)} of ${shown.length} matching events`}
+        </p>
+      </OfficeCard>
+      {now !== null && events.length === 0 && (
         <Empty>No upcoming events yet.{manager ? " Add the first one above." : ""}</Empty>
       )}
-      {events.map((event) => {
-        const squad = squadFor(event, club);
-        const answers = verifiedReplies.get(event.id) ?? new Map<string, Availability>();
-        const summary = availabilitySummary(squad, answers);
-        const mine = data.myPlayerIds.filter((id) => squad.includes(id));
-        const team = club.teams.find((item) => item.id === event.team_id);
-        const closed = !personalReplyOpen(event, Date.now());
-        return (
-          <OfficeCard
-            key={event.id}
-            title={event.title}
-            description={[when(event.starts_at), event.location, team?.name]
-              .filter(Boolean)
-              .join(" · ")}
-            action={<Pill>{kinds.find(([value]) => value === event.kind)?.[1] ?? event.kind}</Pill>}
-          >
-            {event.notes && <p className="office-meta mb-3">{event.notes}</p>}
-            {manager && editing === event.id && !event.match_id && (
-              <EditClubEvent
-                key={event.id}
-                {...props}
-                event={event}
-                onClose={() => setEditing(null)}
-              />
-            )}
-            {manager && event.team_id && squad.length === 0 && (
-              <p role="status" className="mb-3 text-sm text-amber-200">
-                No eligible players in this team. Check its roster before collecting availability.
-              </p>
-            )}
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-              {event.reply_by && (
-                <Pill tone={repliesClosed(event.reply_by) ? "bad" : "warn"}>
-                  Reply by {when(event.reply_by)}
-                </Pill>
+      {now !== null && events.length > 0 && shown.length === 0 && (
+        <Empty>No events match these filters.</Empty>
+      )}
+      {now !== null &&
+        shown.slice(0, limit).map((event) => {
+          const squad = squadFor(event, club);
+          const answers = verifiedReplies.get(event.id) ?? new Map<string, Availability>();
+          const summary = availabilitySummary(squad, answers);
+          const mine = data.myPlayerIds.filter((id) => squad.includes(id));
+          const team = club.teams.find((item) => item.id === event.team_id);
+          const closed = !personalReplyOpen(event, now);
+          return (
+            <OfficeCard
+              key={event.id}
+              title={event.title}
+              description={[when(event.starts_at), event.location, team?.name]
+                .filter(Boolean)
+                .join(" · ")}
+              action={
+                <Pill>{kinds.find(([value]) => value === event.kind)?.[1] ?? event.kind}</Pill>
+              }
+            >
+              {event.notes && <p className="office-meta mb-3">{event.notes}</p>}
+              {manager && editing === event.id && !event.match_id && (
+                <EditClubEvent
+                  key={event.id}
+                  {...props}
+                  event={event}
+                  onClose={() => setEditing(null)}
+                />
               )}
-              {event.squad_cap && (
-                <Pill>
-                  {summary.available}/{event.squad_cap} places
-                  {summary.waitlist ? ` · ${summary.waitlist} waiting` : ""}
-                </Pill>
+              {manager && event.team_id && squad.length === 0 && (
+                <p role="status" className="mb-3 text-sm text-amber-200">
+                  No eligible players in this team. Check its roster before collecting availability.
+                </p>
               )}
-              <button
-                type="button"
-                className="app-chip-button"
-                disabled={writesDisabled}
-                onClick={() => addToCalendar(event)}
-              >
-                <CalendarCheck className="size-3.5" /> Add to calendar
-              </button>
-            </div>
-            {mine.length > 0 && (
-              <div className="mb-3 space-y-2">
-                {mine.map((playerId) => {
-                  const replyRows = data.availability.filter(
-                    (row) =>
-                      row.organisation_id === organisationId &&
-                      row.event_id === event.id &&
-                      row.player_id === playerId,
-                  );
-                  const ambiguous = replyRows.length > 1;
-                  return (
-                    <div key={playerId} className="office-row flex-wrap">
-                      <span className="font-bold">{nameOfPlayer(club, playerId)}</span>
-                      <span className="flex flex-wrap gap-1.5">
-                        {answers.get(playerId) === "waitlist" && (
-                          <Pill tone="warn">On the waiting list</Pill>
-                        )}
-                        {ambiguous && <Pill tone="warn">Refresh conflicting replies</Pill>}
-                        {choices.map((status) => (
-                          <button
-                            key={status}
-                            type="button"
-                            className="office-choice"
-                            aria-pressed={answers.get(playerId) === status}
-                            disabled={closed || writesDisabled || ambiguous}
-                            onClick={() => {
-                              if (
-                                ambiguous ||
-                                writesDisabled ||
-                                !personalReplyOpen(event, Date.now())
-                              )
-                                return;
-                              void act(
-                                () =>
-                                  office.answerPersonal({
-                                    userId: data.userId,
-                                    organisationId,
-                                    eventId: event.id,
-                                    playerId,
-                                    status,
-                                    previous: replyRows[0] ?? null,
-                                  }),
-                                "Answer saved",
-                              );
-                            }}
-                          >
-                            {answerLabels[status]}
-                          </button>
-                        ))}
-                      </span>
-                    </div>
-                  );
-                })}
-                {closed && <p className="office-meta">Answers are closed for this event.</p>}
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                {event.reply_by && (
+                  <Pill tone={repliesClosed(event.reply_by, now) ? "bad" : "warn"}>
+                    Reply by {when(event.reply_by)}
+                  </Pill>
+                )}
+                {event.squad_cap && (
+                  <Pill>
+                    {summary.available}/{event.squad_cap} places
+                    {summary.waitlist ? ` · ${summary.waitlist} waiting` : ""}
+                  </Pill>
+                )}
+                <button
+                  type="button"
+                  className="app-chip-button"
+                  disabled={writesDisabled}
+                  onClick={() => addToCalendar(event)}
+                >
+                  <CalendarCheck className="size-3.5" /> Add to calendar
+                </button>
               </div>
-            )}
-            {manager && (
-              <>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Pill tone="good">{summary.available} available</Pill>
-                  <Pill tone="warn">{summary.maybe} maybe</Pill>
-                  <Pill tone="bad">{summary.unavailable} can't</Pill>
-                  {summary.waitlist > 0 && <Pill tone="warn">{summary.waitlist} waiting</Pill>}
-                  <Pill>{summary.noReply.length} no verified reply</Pill>
-                  {!closed && summary.noReply.length > 0 && (
+              {mine.length > 0 && (
+                <div className="mb-3 space-y-2">
+                  {mine.map((playerId) => {
+                    const replyRows = data.availability.filter(
+                      (row) =>
+                        row.organisation_id === organisationId &&
+                        row.event_id === event.id &&
+                        row.player_id === playerId,
+                    );
+                    const ambiguous = replyRows.length > 1;
+                    return (
+                      <div key={playerId} className="office-row flex-wrap">
+                        <span className="font-bold">{nameOfPlayer(club, playerId)}</span>
+                        <span className="flex flex-wrap gap-1.5">
+                          {answers.get(playerId) === "waitlist" && (
+                            <Pill tone="warn">On the waiting list</Pill>
+                          )}
+                          {ambiguous && <Pill tone="warn">Refresh conflicting replies</Pill>}
+                          {choices.map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              className="office-choice"
+                              aria-pressed={answers.get(playerId) === status}
+                              disabled={closed || writesDisabled || ambiguous}
+                              onClick={() => {
+                                if (
+                                  ambiguous ||
+                                  writesDisabled ||
+                                  !personalReplyOpen(event, Date.now())
+                                )
+                                  return;
+                                void act(
+                                  () =>
+                                    office.answerPersonal({
+                                      userId: data.userId,
+                                      organisationId,
+                                      eventId: event.id,
+                                      playerId,
+                                      status,
+                                      previous: replyRows[0] ?? null,
+                                    }),
+                                  "Answer saved",
+                                );
+                              }}
+                            >
+                              {answerLabels[status]}
+                            </button>
+                          ))}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {closed && <p className="office-meta">Answers are closed for this event.</p>}
+                </div>
+              )}
+              {manager && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Pill tone="good">{summary.available} available</Pill>
+                    <Pill tone="warn">{summary.maybe} maybe</Pill>
+                    <Pill tone="bad">{summary.unavailable} can't</Pill>
+                    {summary.waitlist > 0 && <Pill tone="warn">{summary.waitlist} waiting</Pill>}
+                    <Pill>{summary.noReply.length} no verified reply</Pill>
+                    {!closed && summary.noReply.length > 0 && (
+                      <button
+                        type="button"
+                        className="app-chip-button"
+                        disabled={writesDisabled}
+                        onClick={() =>
+                          void remindNow(organisationId, "availability", event.id).catch(
+                            (error: unknown) =>
+                              toast.error(
+                                error instanceof Error
+                                  ? error.message
+                                  : "Reminders could not be sent.",
+                              ),
+                          )
+                        }
+                      >
+                        <BellRing className="size-3.5" /> Remind no-replies
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="app-chip-button"
+                      onClick={() => setOpen(open === event.id ? null : event.id)}
+                    >
+                      {open === event.id ? "Hide answers" : "See answers"}
+                    </button>
                     <button
                       type="button"
                       className="app-chip-button"
                       disabled={writesDisabled}
                       onClick={() =>
-                        void remindNow(organisationId, "availability", event.id).catch(
-                          (error: unknown) =>
-                            toast.error(
-                              error instanceof Error
-                                ? error.message
-                                : "Reminders could not be sent.",
-                            ),
-                        )
+                        void act(() => changeClubEventStatus(scope, event, "toggle-replies"))
                       }
                     >
-                      <BellRing className="size-3.5" /> Remind no-replies
+                      {event.availability_open ? "Close answers" : "Reopen answers"}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="app-chip-button"
-                    onClick={() => setOpen(open === event.id ? null : event.id)}
-                  >
-                    {open === event.id ? "Hide answers" : "See answers"}
-                  </button>
-                  <button
-                    type="button"
-                    className="app-chip-button"
-                    disabled={writesDisabled}
-                    onClick={() =>
-                      void act(() => changeClubEventStatus(scope, event, "toggle-replies"))
-                    }
-                  >
-                    {event.availability_open ? "Close answers" : "Reopen answers"}
-                  </button>
-                  <button
-                    type="button"
-                    className="app-chip-button"
-                    disabled={writesDisabled}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Cancel the club event "${event.title}"? Review any linked fixture and travel arrangements separately.`,
-                        )
-                      )
-                        void act(
-                          () => changeClubEventStatus(scope, event, "cancel"),
-                          "Club event cancelled",
-                        );
-                    }}
-                  >
-                    Cancel event
-                  </button>
-                  {!event.match_id && (
                     <button
                       type="button"
                       className="app-chip-button"
                       disabled={writesDisabled}
-                      onClick={() => setEditing(editing === event.id ? null : event.id)}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Cancel the club event "${event.title}"? Review any linked fixture and travel arrangements separately.`,
+                          )
+                        )
+                          void act(
+                            () => changeClubEventStatus(scope, event, "cancel"),
+                            "Club event cancelled",
+                          );
+                      }}
                     >
-                      {editing === event.id ? "Close editor" : "Edit event"}
+                      Cancel event
                     </button>
-                  )}
-                </div>
-                {open === event.id && (
-                  <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                    {squad.map((playerId) => {
-                      const answer = answers.get(playerId);
-                      return (
-                        <div key={playerId} className="office-row">
-                          <span>{nameOfPlayer(club, playerId)}</span>
-                          {answer ? (
-                            <Pill
-                              tone={
-                                answer === "available"
-                                  ? "good"
-                                  : answer === "maybe" || answer === "waitlist"
-                                    ? "warn"
-                                    : "bad"
-                              }
-                            >
-                              {answerLabels[answer]}
-                            </Pill>
-                          ) : (
-                            <Pill>No verified reply</Pill>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {!event.match_id && (
+                      <button
+                        type="button"
+                        className="app-chip-button"
+                        disabled={writesDisabled}
+                        onClick={() => setEditing(editing === event.id ? null : event.id)}
+                      >
+                        {editing === event.id ? "Close editor" : "Edit event"}
+                      </button>
+                    )}
                   </div>
-                )}
-              </>
-            )}
-          </OfficeCard>
-        );
-      })}
+                  {open === event.id && (
+                    <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                      {squad.map((playerId) => {
+                        const answer = answers.get(playerId);
+                        return (
+                          <div key={playerId} className="office-row">
+                            <span>{nameOfPlayer(club, playerId)}</span>
+                            {answer ? (
+                              <Pill
+                                tone={
+                                  answer === "available"
+                                    ? "good"
+                                    : answer === "maybe" || answer === "waitlist"
+                                      ? "warn"
+                                      : "bad"
+                                }
+                              >
+                                {answerLabels[answer]}
+                              </Pill>
+                            ) : (
+                              <Pill>No verified reply</Pill>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </OfficeCard>
+          );
+        })}
+      {shown.length > limit && (
+        <button
+          type="button"
+          className="action-secondary min-h-11 w-full"
+          onClick={() => setLimit((value) => value + 12)}
+        >
+          Show more events ({shown.length - limit} remaining)
+        </button>
+      )}
     </div>
   );
 }

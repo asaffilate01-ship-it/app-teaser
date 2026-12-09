@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { Copy, Megaphone, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { CompetitionRecord, PlatformDashboardData } from "@/lib/platform-cloud";
 import { fixturePost, fixtureWhen } from "@/lib/social-posts";
+import { publicScoreboardShareUrl } from "@/lib/public-scoreboard-sharing";
 import { fixturePoster, sharePoster } from "@/lib/posters";
 import logoAsset from "@/assets/criclume-logo-on-dark.png.asset.json";
 
@@ -21,7 +23,8 @@ export function MatchDayPosts({
   const name = (id: string) => data.teams.find((team) => team.id === id)?.name ?? "Team";
   const ground = (id: string | null) =>
     id ? (data.grounds.find((item) => item.id === id)?.name ?? null) : null;
-  const now = Date.now();
+  const now = useMatchdayClock();
+  if (now === null) return <p role="status">Checking match-day schedule…</p>;
   const fixtures = data.fixtures
     .filter((fixture) => fixture.competitionId === competition.id && upcoming.has(fixture.status))
     .filter((fixture) => !fixture.startsAt || Date.parse(fixture.startsAt) > now - 12 * 3600_000)
@@ -38,7 +41,7 @@ export function MatchDayPosts({
         item.status !== "completed",
     );
     return match?.scoreboard
-      ? `${window.location.origin}/scoreboard/${match.scoreboard.slug}`
+      ? publicScoreboardShareUrl(window.location.origin, match.scoreboard.slug)
       : null;
   };
   const input = (fixture: (typeof fixtures)[number]) => ({

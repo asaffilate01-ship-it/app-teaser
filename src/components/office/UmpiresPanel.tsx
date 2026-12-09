@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
 import {
@@ -24,6 +25,7 @@ const operations: UmpireOfficeOperations = {
 
 export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
   const [data, setData] = useState<UmpirePanelData | null>(null);
+  const now = useMatchdayClock();
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
   const reload = useCallback(async () => {
@@ -35,8 +37,10 @@ export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
         setError(null);
       }
     } catch (reason) {
-      if (id === request.current)
+      if (id === request.current) {
+        setData(null);
         setError(reason instanceof Error ? reason.message : "The umpire panel could not load.");
+      }
     }
   }, [organisationId]);
   useEffect(() => {
@@ -70,7 +74,7 @@ export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
         </button>
       </div>
     );
-  if (!data)
+  if (!data || now === null)
     return (
       <div className="office-card flex items-center gap-2 text-sm">
         <LoaderCircle className="size-4 animate-spin" /> Loading umpires…
@@ -85,7 +89,7 @@ export function UmpiresPanel({ organisationId, role, club }: OfficeProps) {
       data={data}
       act={act}
       operations={operations}
-      now={Date.now()}
+      now={now}
       reports={
         <UmpireReportsDesk
           organisationId={organisationId}
