@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   deskState,
+  filterResultFixtures,
   resultProblem,
   resultsAgree,
   sortForAction,
@@ -109,4 +110,15 @@ test("suggested result comes from the completed scored match", () => {
   assert.equal(suggestedResult(fixture({ suggested }))?.winnerTeamId, "away");
   assert.equal(suggestedResult(fixture({ suggested: { ...suggested, status: "live" } })), null);
   assert.equal(resultsAgree({ ...win, tied: false }, win), true);
+});
+
+test("results search preserves priority and does not index private IDs or team notes", () => {
+  const items = [
+    fixture({ fixtureId: "secret-id", competition: "Winter League", home: "North", reports: [report("home", win)] }),
+    fixture({ fixtureId: "second", competition: "Winter League", home: "South", signedOffAt: "2026-11-23T09:00:00Z" }),
+  ];
+  assert.deepEqual(filterResultFixtures(items, "WINTER north", "all", now), [items[0]]);
+  assert.deepEqual(filterResultFixtures(items, "secret-id", "all", now), []);
+  assert.deepEqual(filterResultFixtures(items, "winter", "signed-off", now), [items[1]]);
+  assert.deepEqual(filterResultFixtures(items, "", "all", now), items);
 });
