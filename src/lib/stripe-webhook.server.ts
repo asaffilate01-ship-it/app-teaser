@@ -93,12 +93,12 @@ export async function handleStripeWebhook(request: Request, env: unknown): Promi
     );
     const stripeKey = requiredEnvironmentValue(env, "STRIPE_SECRET_KEY");
     const runtime = env as RuntimeEnvironment;
+    const leaguePrice = runtime["STRIPE_PRICE_LEAGUE"];
+    const videoPrice = runtime["STRIPE_PRICE_VIDEO"];
     const prices = {
       club: requiredEnvironmentValue(env, "STRIPE_PRICE_CLUB"),
-      league:
-        typeof runtime.STRIPE_PRICE_LEAGUE === "string" ? runtime.STRIPE_PRICE_LEAGUE : undefined,
-      video:
-        typeof runtime.STRIPE_PRICE_VIDEO === "string" ? runtime.STRIPE_PRICE_VIDEO : undefined,
+      league: typeof leaguePrice === "string" ? leaguePrice : undefined,
+      video: typeof videoPrice === "string" ? videoPrice : undefined,
     };
     const { data: prior, error: lookupError } = await client
       .from("billing_events")
