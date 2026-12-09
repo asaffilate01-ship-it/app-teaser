@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createRefreshCoordinator } from "@/lib/refresh-coordinator";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { toast } from "sonner";
 import { CheckCircle2, LoaderCircle, ScanLine, Ticket, XCircle } from "lucide-react";
 import { formatMoney, toMinor, transferMethods } from "@/lib/club-office";
@@ -8,6 +10,8 @@ import {
   isTicketManager,
   listingTotals,
   normaliseTicketCode,
+  ticketDeskSearch,
+  validTicketListingCapacity,
 } from "@/lib/tickets";
 import {
   loadTicketDesk,
@@ -32,57 +36,154 @@ const methodName = (method: string | null) =>
 
 /** Match tickets: set up sales, check transfer payments, and check fans in at the gate. */
 export function TicketsPanel(props: OfficeProps) {
+  if (!isTicketGate(props.role)) return <Empty>Only club staff can see ticket sales.</Empty>;
+  return <ScopedTicketsPanel key={`${props.organisationId}:${props.role}`} {...props} />;
+}
+
+function ScopedTicketsPanel(props: OfficeProps) {
   const { organisationId, role } = props;
   const manager = isTicketManager(role);
   const [desk, setDesk] = useState<{ listings: TicketListing[]; orders: TicketOrder[] } | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      setDesk(await loadTicketDesk(organisationId));
-      setError(null);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Tickets could not load.");
-    }
-  }, [organisationId]);
+  const [refreshing, setRefreshing] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadedAt, setLoadedAt] = useState<string | null>(null);
+  const [paymentSearch, setPaymentSearch] = useState("");
+  const [listingSearch, setListingSearch] = useState("");
+  const [paymentLimit, setPaymentLimit] = useState(20);
+  const [listingLimit, setListingLimit] = useState(12);
+  const scopeRef = useRef<{
+    coordinator: ReturnType<typeof createRefreshCoordinator>;
+    ready: boolean;
+    saving: boolean;
+  } | null>(null);
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    const coordinator = createRefreshCoordinator(async () => {
+      scope.ready = false;
+      setRefreshing(true);
+      try {
+        const next = await loadTicketDesk(organisationId);
+        if (!coordinator.isActive()) return;
+        setDesk(next);
+        setLoadedAt(new Date().toLocaleTimeString());
+        setError(null);
+        scope.ready = true;
+      } catch {
+        if (!coordinator.isActive()) return;
+        setDesk(null);
+        setLoadedAt(null);
+        setError("Ticket records could not be verified. Refresh before confirming payments.");
+      } finally {
+        if (coordinator.isActive()) setRefreshing(false);
+      }
+    });
+    const scope = { coordinator, ready: false, saving: false };
+    scopeRef.current = scope;
+    const refresh = () => {
+      scope.ready = false;
+      void coordinator.request();
+    };
+    refresh();
+    window.addEventListener("online", refresh);
+    return () => {
+      coordinator.dispose();
+      scopeRef.current = null;
+      window.removeEventListener("online", refresh);
+    };
+  }, [organisationId]);
+
+  const reload = async () => {
+    const scope = scopeRef.current;
+    if (!scope) return;
+    scope.ready = false;
+    await scope.coordinator.request();
+  };
+
   const run = async (action: () => Promise<void>, done: string) => {
+    const scope = scopeRef.current;
+    if (!manager || !scope?.coordinator.isActive() || !scope.ready || scope.saving) {
+      toast.error("Refresh the ticket office before making another change.");
+      return false;
+    }
+    scope.saving = true;
+    setSaving(true);
     try {
       await action();
+      if (!scope.coordinator.isActive()) return false;
       toast.success(done);
-      await reload();
       return true;
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "That didn't work.");
-      await reload();
+    } catch {
+      if (scope.coordinator.isActive())
+        toast.error("The change could not be confirmed. Review the refreshed register.");
       return false;
+    } finally {
+      if (scope.coordinator.isActive()) {
+        scope.ready = false;
+        await scope.coordinator.request();
+        scope.saving = false;
+        if (scope.coordinator.isActive()) setSaving(false);
+      }
     }
   };
 
-  if (!isTicketGate(role)) return <Empty>Only club staff can see ticket sales.</Empty>;
-  if (!desk)
-    return error ? (
-      <Empty>{error}</Empty>
-    ) : (
-      <div className="office-card flex items-center gap-2 text-sm">
-        <LoaderCircle className="size-4 animate-spin" /> Loading tickets…
-      </div>
-    );
+  const pending = desk?.orders.filter((order) => order.status === "pending") ?? [];
+  const listings = desk?.listings ?? [];
+  const listingTitles = new Map(listings.map((listing) => [listing.id, listing.title]));
+  const payments = ticketDeskSearch(pending, paymentSearch, (order) => [
+    order.reference,
+    order.buyer_name,
+    listingTitles.get(order.listing_id),
+  ]);
+  const visibleListings = ticketDeskSearch(listings, listingSearch, (listing) => [
+    listing.title,
+    listing.venue,
+  ]);
 
-  const pending = desk.orders.filter((order) => order.status === "pending");
   return (
     <div className="space-y-4">
       <GateCheck organisationId={organisationId} onDone={() => void reload()} />
+      <OfficeCard title="Ticket office status" description="Counts reflect the last loaded records.">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="office-meta">
+            {refreshing ? "Checking register…" : loadedAt ? "Last loaded " + loadedAt : "Not checked"}
+          </p>
+          <button
+            type="button"
+            disabled={refreshing || saving}
+            className="action-secondary min-h-11"
+            onClick={() => void reload()}
+          >
+            Refresh ticket office
+          </button>
+        </div>
+        {error && <p role="alert" className="mt-2 text-sm text-amber-200">{error}</p>}
+      </OfficeCard>
+      {desk && (
+        <fieldset disabled={saving || refreshing} className="min-w-0 space-y-4 border-0 p-0">
       {manager && pending.length > 0 && (
         <OfficeCard
           title={`Ticket payments to check (${pending.length})`}
           description="Find each reference in your bank or wallet app. Confirm it to send the fan their ticket code."
         >
+          <label className="mb-3 grid gap-1 text-xs">
+            Find payment by reference, buyer or event
+            <input
+              type="search"
+              value={paymentSearch}
+              onChange={(event) => {
+                setPaymentSearch(event.target.value);
+                setPaymentLimit(20);
+              }}
+              className="scorer-input min-h-11 w-full"
+              placeholder="Search pending payments"
+            />
+          </label>
           <div className="space-y-2">
-            {pending.map((order) => {
+            {payments.length === 0 && <Empty>No matching pending payments.</Empty>}
+            {payments.slice(0, paymentLimit).map((order) => {
               const listing = desk.listings.find((row) => row.id === order.listing_id);
               return (
                 <div key={order.id} className="office-row">
@@ -114,8 +215,8 @@ export function TicketsPanel(props: OfficeProps) {
                       type="button"
                       className="app-chip-button"
                       onClick={() => {
-                        const note =
-                          window.prompt("Why? The fan sees this (e.g. reference not found)") ?? "";
+                        const note = window.prompt("Why? The fan sees this (e.g. reference not found)");
+                        if (note === null) return;
                         void run(
                           () => ticketDesk.decide(order.id, false, note),
                           "Marked not found — the seats are free again",
@@ -129,24 +230,33 @@ export function TicketsPanel(props: OfficeProps) {
               );
             })}
           </div>
+          {payments.length > paymentLimit && (
+            <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setPaymentLimit((limit) => limit + 20)}>
+              Show more payments ({payments.length - paymentLimit} remaining)
+            </button>
+          )}
         </OfficeCard>
       )}
       {manager && (
         <NewListing
           {...props}
           payments={props.data.paymentAccounts.filter((a) => a.active).length}
-          onDone={() => void reload()}
+          run={run}
         />
       )}
       <OfficeCard
         title="Ticket sales"
         description="Fans buy on your published club website's Tickets page with a free CricLume account."
       >
-        {desk.listings.length === 0 ? (
-          <Empty>No ticket sales yet.</Empty>
+        <label className="mb-3 grid gap-1 text-xs">
+          Find a ticket listing
+          <input type="search" value={listingSearch} className="scorer-input min-h-11 w-full" placeholder="Event or venue" onChange={(event) => { setListingSearch(event.target.value); setListingLimit(12); }} />
+        </label>
+        {visibleListings.length === 0 ? (
+          <Empty>{listings.length ? "No matching ticket listings." : "No ticket sales yet."}</Empty>
         ) : (
           <div className="space-y-3">
-            {desk.listings.map((listing) => (
+            {visibleListings.slice(0, listingLimit).map((listing) => (
               <ListingRow
                 key={listing.id}
                 listing={listing}
@@ -157,7 +267,14 @@ export function TicketsPanel(props: OfficeProps) {
             ))}
           </div>
         )}
+        {visibleListings.length > listingLimit && (
+          <button type="button" className="action-secondary mt-3 min-h-11 w-full" onClick={() => setListingLimit((limit) => limit + 12)}>
+            Show more listings ({visibleListings.length - listingLimit} remaining)
+          </button>
+        )}
       </OfficeCard>
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -166,19 +283,34 @@ function GateCheck({ organisationId, onDone }: { organisationId: string; onDone:
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CheckInResult | null>(null);
+  const lock = useRef(false);
+  const mounted = useRef(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const clean = normaliseTicketCode(code);
-    if (clean.length < 6) return;
+    if (lock.current || clean.length !== 10) return;
+    lock.current = true;
     setBusy(true);
+    setResult(null);
+    setError("");
     try {
-      setResult(await ticketDesk.checkIn(organisationId, clean));
+      const checked = await ticketDesk.checkIn(organisationId, clean);
+      if (!mounted.current) return;
+      setResult(checked);
       setCode("");
       onDone();
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Couldn't check that code.");
+    } catch {
+      if (mounted.current) setError("Admission not confirmed. Retry this same code before admitting anyone.");
     } finally {
-      setBusy(false);
+      lock.current = false;
+      if (mounted.current) setBusy(false);
     }
   };
   const tone =
@@ -193,15 +325,18 @@ function GateCheck({ organisationId, onDone }: { organisationId: string; onDone:
           aria-label="Ticket code"
           className="scorer-input h-11 min-w-0 flex-1 font-mono uppercase tracking-widest"
           value={code}
-          onChange={(event) => setCode(event.target.value)}
+          disabled={busy}
+          maxLength={30}
+          onChange={(event) => { setCode(event.target.value); setResult(null); setError(""); }}
           placeholder="ABCDE-12345"
           autoCapitalize="characters"
           autoComplete="off"
         />
-        <button className="action-primary" disabled={busy}>
+        <button className="action-primary min-h-11" disabled={busy || normaliseTicketCode(code).length !== 10}>
           <ScanLine className="size-4" /> Check in
         </button>
       </form>
+      {error && <p role="alert" className="mt-3 text-sm text-amber-200">{error}</p>}
       {result && (
         <div className={`ticket-gate-result ticket-gate-${tone}`} role="status">
           {result.result === "unknown" && <strong>Code not found — check it and try again.</strong>}
@@ -240,7 +375,8 @@ function ListingRow({
 }) {
   const [showOrders, setShowOrders] = useState(false);
   const totals = listingTotals(listing.capacity, orders);
-  const past = new Date(listing.starts_at).getTime() < Date.now() - 6 * 3600_000;
+  const now = useMatchdayClock();
+  const past = now === null || new Date(listing.starts_at).getTime() < now - 6 * 3600_000;
   const confirmed = orders.filter((order) => order.status === "confirmed");
   return (
     <div className="office-row flex-col !items-stretch">
@@ -257,7 +393,9 @@ function ListingRow({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
-          {past ? (
+          {now === null ? (
+            <Pill>Checking schedule</Pill>
+          ) : past ? (
             <Pill>Finished</Pill>
           ) : listing.on_sale ? (
             <Pill tone="good">On sale</Pill>
@@ -306,7 +444,7 @@ function ListingRow({
             className="app-chip-button"
             onClick={() => {
               const value = window.prompt("Total seats", String(listing.capacity));
-              if (value != null && /^\d+$/.test(value) && Number(value) >= 1)
+              if (value != null && /^\d+$/.test(value) && validTicketListingCapacity(Number(value), listing.max_per_order) && Number(value) >= totals.sold + totals.waiting)
                 void run(
                   () => ticketDesk.updateListing(listing.id, { capacity: Number(value) }),
                   "Seats updated",
@@ -368,8 +506,8 @@ function NewListing({
   data,
   organisationId,
   payments,
-  onDone,
-}: OfficeProps & { payments: number; onDone: () => void }) {
+  run,
+}: OfficeProps & { payments: number; run: (action: () => Promise<void>, done: string) => Promise<boolean> }) {
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [venue, setVenue] = useState("");
@@ -389,25 +527,34 @@ function NewListing({
       toast.error("Check the date and price.");
       return;
     }
+    if (!validTicketListingCapacity(capacity, maxPerOrder)) {
+      toast.error("Check capacity and tickets per fan.");
+      return;
+    }
+    if (minor > 0 && payments === 0) {
+      toast.error("Add an active payment account before offering paid tickets.");
+      return;
+    }
     setBusy(true);
     try {
-      await ticketDesk.addListing({
-        organisation_id: organisationId,
-        title: title.trim(),
-        starts_at: iso,
-        venue: venue.trim() || null,
-        price_minor: minor,
-        currency,
-        capacity,
-        max_per_order: maxPerOrder,
-        details: details.trim() || null,
-      });
-      toast.success("Tickets on sale");
-      setTitle("");
-      setDetails("");
-      onDone();
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Couldn't add the ticket sale.");
+      const ok = await run(
+        () => ticketDesk.addListing({
+          organisation_id: organisationId,
+          title: title.trim(),
+          starts_at: iso,
+          venue: venue.trim() || null,
+          price_minor: minor,
+          currency,
+          capacity,
+          max_per_order: maxPerOrder,
+          details: details.trim() || null,
+        }),
+        "Ticket listing saved",
+      );
+      if (ok) {
+        setTitle("");
+        setDetails("");
+      }
     } finally {
       setBusy(false);
     }
