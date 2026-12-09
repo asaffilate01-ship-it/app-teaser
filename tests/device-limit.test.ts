@@ -68,23 +68,52 @@ test("account-scoped reads require the same currently verified account", () => {
 
 test("malformed device claim responses cannot be treated as success", () => {
   assert.equal(deviceClaimCount({ status: "active", signedOut: 1 }), 1);
-  for (const value of [null, {}, { status: "revoked", signedOut: 1 }, { status: "active", signedOut: -1 }])
+  for (const value of [
+    null,
+    {},
+    { status: "revoked", signedOut: 1 },
+    { status: "active", signedOut: -1 },
+  ])
     assert.throws(() => deviceClaimCount(value));
 });
 
 test("void RPC alone is not confirmation that a device was revoked", () => {
   assert.equal(deviceRevocationConfirmed("a", null), false);
   assert.equal(deviceRevocationConfirmed("a", { id: "a", revoked_at: null }), false);
-  assert.equal(deviceRevocationConfirmed("a", { id: "b", revoked_at: "2026-12-09T12:00:00Z" }), false);
-  assert.equal(deviceRevocationConfirmed("a", { id: "a", revoked_at: "2026-12-09T12:00:00Z" }), true);
+  assert.equal(
+    deviceRevocationConfirmed("a", { id: "b", revoked_at: "2026-12-09T12:00:00Z" }),
+    false,
+  );
+  assert.equal(
+    deviceRevocationConfirmed("a", { id: "a", revoked_at: "2026-12-09T12:00:00Z" }),
+    true,
+  );
 });
 
 test("a verification completing after account disposal cannot authorize a local action", async () => {
   let active = true;
-  assert.equal(await currentDeviceScope(() => active, async () => true), true);
-  assert.equal(await currentDeviceScope(() => active, async () => {
-    active = false;
-    return true;
-  }), false);
-  assert.equal(await currentDeviceScope(() => true, async () => false), false);
+  assert.equal(
+    await currentDeviceScope(
+      () => active,
+      async () => true,
+    ),
+    true,
+  );
+  assert.equal(
+    await currentDeviceScope(
+      () => active,
+      async () => {
+        active = false;
+        return true;
+      },
+    ),
+    false,
+  );
+  assert.equal(
+    await currentDeviceScope(
+      () => true,
+      async () => false,
+    ),
+    false,
+  );
 });

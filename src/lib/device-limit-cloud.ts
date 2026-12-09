@@ -1,5 +1,11 @@
 import { getCloudClient } from "@/lib/cloud";
-import { deviceAccountMatches, deviceClaimCount, deviceLabel, deviceRevocationConfirmed, type DeviceStatus } from "@/lib/device-limit";
+import {
+  deviceAccountMatches,
+  deviceClaimCount,
+  deviceLabel,
+  deviceRevocationConfirmed,
+  type DeviceStatus,
+} from "@/lib/device-limit";
 import { collectVerifiedDashboardPages } from "@/lib/dashboard-load";
 
 let fallbackKey: string | null = null;
@@ -86,13 +92,18 @@ export async function listMyDevices(expectedUserId: string): Promise<LoginDevice
   const rows = await collectVerifiedDashboardPages<DeviceRow>((from, to) =>
     getCloudClient()
       .from("login_devices")
-      .select("id,user_id,label,device_key,signed_in_at,last_seen_at,revoked_at", { count: "exact" })
+      .select("id,user_id,label,device_key,signed_in_at,last_seen_at,revoked_at", {
+        count: "exact",
+      })
       .eq("user_id", expectedUserId)
       .order("signed_in_at", { ascending: false })
       .order("id")
       .range(from, to),
   );
-  if (rows.some((row) => row.user_id !== expectedUserId) || !(await verifyDeviceAccount(expectedUserId)))
+  if (
+    rows.some((row) => row.user_id !== expectedUserId) ||
+    !(await verifyDeviceAccount(expectedUserId))
+  )
     throw new Error("Device list could not be verified.");
   return rows.map((row) => ({
     id: row.id,
@@ -108,7 +119,12 @@ export async function signOutDevice(id: string, expectedUserId: string): Promise
   if (!(await verifyDeviceAccount(expectedUserId))) throw new Error("Account changed.");
   const db = getCloudClient();
   const read = () =>
-    db.from("login_devices").select("id,device_key,revoked_at").eq("id", id).eq("user_id", expectedUserId).maybeSingle();
+    db
+      .from("login_devices")
+      .select("id,device_key,revoked_at")
+      .eq("id", id)
+      .eq("user_id", expectedUserId)
+      .maybeSingle();
   const before = await read();
   if (before.error || !before.data || before.data.device_key === thisDeviceKey())
     throw new Error("Other device could not be verified.");
@@ -118,6 +134,10 @@ export async function signOutDevice(id: string, expectedUserId: string): Promise
     if (error) throw error;
   }
   const after = await read();
-  if (after.error || !deviceRevocationConfirmed(id, after.data) || !(await verifyDeviceAccount(expectedUserId)))
+  if (
+    after.error ||
+    !deviceRevocationConfirmed(id, after.data) ||
+    !(await verifyDeviceAccount(expectedUserId))
+  )
     throw new Error("Device sign-out could not be confirmed.");
 }

@@ -75,7 +75,12 @@ export function deviceClaimCount(value: unknown): number {
     throw new Error("Device claim could not be verified.");
   const row = value as Record<string, unknown>;
   const count = row["signedOut"];
-  if (row["status"] !== "active" || typeof count !== "number" || !Number.isSafeInteger(count) || count < 0)
+  if (
+    row["status"] !== "active" ||
+    typeof count !== "number" ||
+    !Number.isSafeInteger(count) ||
+    count < 0
+  )
     throw new Error("Device claim could not be verified.");
   return count;
 }
@@ -84,7 +89,9 @@ export function deviceRevocationConfirmed(
   expectedId: string,
   row: { id: string; revoked_at: string | null } | null,
 ): boolean {
-  return Boolean(row && row.id === expectedId && row.revoked_at && Number.isFinite(Date.parse(row.revoked_at)));
+  return Boolean(
+    row && row.id === expectedId && row.revoked_at && Number.isFinite(Date.parse(row.revoked_at)),
+  );
 }
 
 /** Recheck the committed account scope after asynchronous operations, before any local sign-out. */

@@ -101,7 +101,15 @@ function AccountDevices({ userId }: { userId: string }) {
   };
   const revoke = async (device: LoginDevice) => {
     const current = scope.current;
-    if (!current.active || !current.open || current.writing || refreshing || !devices || device.thisDevice || device.revokedAt)
+    if (
+      !current.active ||
+      !current.open ||
+      current.writing ||
+      refreshing ||
+      !devices ||
+      device.thisDevice ||
+      device.revokedAt
+    )
       return;
     if (!window.confirm("Sign out this other device when it next connects?")) return;
     current.writing = true;
@@ -110,7 +118,8 @@ function AccountDevices({ userId }: { userId: string }) {
       await signOutDevice(device.id, userId);
       if (current.active) toast.success("Device sign-out verified.");
     } catch {
-      if (current.active) toast.error("Sign-out could not be confirmed. Check the device list before retrying.");
+      if (current.active)
+        toast.error("Sign-out could not be confirmed. Check the device list before retrying.");
     } finally {
       if (current.active) {
         await refresh();
@@ -144,7 +153,12 @@ function AccountDevices({ userId }: { userId: string }) {
           </SheetDescription>
         </SheetHeader>
         <div className="mt-5 space-y-3">
-          <button type="button" className="action-secondary min-h-11 w-full" disabled={refreshing || busyId !== null} onClick={() => void refresh()}>
+          <button
+            type="button"
+            className="action-secondary min-h-11 w-full"
+            disabled={refreshing || busyId !== null}
+            onClick={() => void refresh()}
+          >
             {refreshing ? "Checking devices…" : "Refresh devices"}
           </button>
           {error && (
@@ -157,7 +171,11 @@ function AccountDevices({ userId }: { userId: string }) {
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading…
             </p>
           )}
-          {devices?.length === 0 && <p role="status" className="text-sm text-muted-foreground">No registered devices found.</p>}
+          {devices?.length === 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              No registered devices found.
+            </p>
+          )}
           {active.map((device) => (
             <div key={device.id} className="rounded-lg border border-border p-3">
               <div className="flex items-start justify-between gap-3">

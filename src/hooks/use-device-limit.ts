@@ -14,13 +14,21 @@ const CHECK_EVERY_MS = 5 * 60 * 1000;
 
 export function useDeviceLimit(session: Session | null) {
   const userId = session?.user.id ?? null;
-  const [notice, setNotice] = useState<{ userId: string; signedOut: boolean; pushed: number } | null>(null);
+  const [notice, setNotice] = useState<{
+    userId: string;
+    signedOut: boolean;
+    pushed: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
     let stopped = false;
     let busy = false;
-    const current = () => currentDeviceScope(() => !stopped, () => verifyDeviceAccount(userId));
+    const current = () =>
+      currentDeviceScope(
+        () => !stopped,
+        () => verifyDeviceAccount(userId),
+      );
     const claim = async () => {
       if (!(await current())) return;
       const count = await claimThisDevice();
