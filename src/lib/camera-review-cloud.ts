@@ -1,5 +1,6 @@
 import { getCloudClient } from "@/lib/cloud";
 import {
+  cameraReviewScopeMatches,
   currentReplaySource,
   isReviewableClip,
   requestedReplayUrlSeconds,
@@ -29,6 +30,13 @@ export async function loadCameraRoomReview(
 ): Promise<RoomReviewData> {
   if (window && !validReviewWindow(window)) throw new Error("Invalid review time window.");
   const client = getCloudClient();
+  const room = await client
+    .from("camera_rooms")
+    .select("id,match_id")
+    .eq("id", roomId)
+    .maybeSingle();
+  if (room.error || !cameraReviewScopeMatches(room.data, roomId, matchId))
+    throw new Error("Recording room and selected match could not be verified.");
   const now = new Date().toISOString();
   let assetsQuery = client
     .from("video_assets")

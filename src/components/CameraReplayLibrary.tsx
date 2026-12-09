@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { CirclePlay, Clock3, RefreshCw, ShieldCheck, Video } from "lucide-react";
 import { CameraReplayWorkbench } from "@/components/CameraReplayWorkbench";
 import { HighlightReel } from "@/components/HighlightReel";
@@ -6,6 +7,9 @@ import { CameraSpeedReview } from "@/components/CameraSpeedReview";
 import {
   currentReplaySource,
   estimateDeliveryCues,
+  filterReplayCues,
+  isReviewableClip,
+  type ReplayCueFilter,
   privateReplayDeadline,
   replaySeekPosition,
   type CameraClip,
@@ -135,6 +139,8 @@ function ScopedReplayLibrary({
     Awaited<ReturnType<typeof loadCameraRoomReview>>["deliveries"]
   >([]);
   const [selectedDevice, setSelectedDevice] = useState("all");
+  const [cueFilter, setCueFilter] = useState<ReplayCueFilter>("all");
+  const now = useMatchdayClock();
   const [cueLimit, setCueLimit] = useState(reviewCuePageSize);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [source, setSource] = useState("");
@@ -229,15 +235,36 @@ function ScopedReplayLibrary({
     return device ? device.label : "Camera " + id.slice(0, 6);
   };
   const filteredClips = useMemo(
-    () => clips.filter((clip) => selectedDevice === "all" || clip.device_id === selectedDevice),
-    [clips, selectedDevice],
+    () =>
+      now === null
+        ? []
+        : clips.filter(
+            (clip) =>
+              isReviewableClip(clip, now) &&
+              (selectedDevice === "all" || clip.device_id === selectedDevice),
+          ),
+    [clips, selectedDevice, now],
   );
   const clipsById = useMemo(() => new Map(clips.map((clip) => [clip.id, clip])), [clips]);
   const cues = useMemo(
-    () => estimateDeliveryCues(filteredClips, deliveries, Date.now()),
-    [filteredClips, deliveries],
+    () =>
+      now === null
+        ? []
+        : filterReplayCues(
+            estimateDeliveryCues(filteredClips, deliveries, now),
+            deliveries,
+            cueFilter,
+          ),
+    [filteredClips, deliveries, now, cueFilter],
   );
   const selectedClip = selectedClipId ? clipsById.get(selectedClipId) : undefined;
+  const canShowPreview = Boolean(
+    now !== null &&
+    deadline !== null &&
+    now < deadline &&
+    selectedClip &&
+    isReviewableClip(selectedClip, now),
+  );
 
   const play = async (clip: CameraClip, seconds = 0) => {
     const request = ++playRequest.current;
@@ -336,7 +363,7 @@ function ScopedReplayLibrary({
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          {source && selectedClip ? (
+          {source && selectedClip && canShowPreview ? (
             <>
               <div className="overflow-hidden rounded-lg bg-black">
                 <video
@@ -349,6 +376,9 @@ function ScopedReplayLibrary({
                   onError={() => {
                     closePlayback();
                     setError("Private video could not play. Reopen the clip to check access.");
+                  }}
+                  onPlay={() => {
+                    if (deadline === null || Date.now() >= deadline) closePlayback();
                   }}
                   className="aspect-video w-full object-contain"
                 />
@@ -463,6 +493,21 @@ function ScopedReplayLibrary({
               Matches the scorer’s recorded time with camera segment times; check the footage before
               relying on the cue. Showing {Math.min(cueLimit, cues.length)} of {cues.length} cues.
             </p>
+            <label className="mt-3 grid gap-1 text-xs font-semibold text-slate-300">
+              Delivery type
+              <select
+                className="min-h-11 rounded-md border border-white/20 bg-card px-3 text-sm"
+                value={cueFilter}
+                onChange={(event) => {
+                  setCueFilter(event.target.value as ReplayCueFilter);
+                  setCueLimit(reviewCuePageSize);
+                }}
+              >
+                <option value="all">All deliveries</option>
+                <option value="wickets">Wickets</option>
+                <option value="four-plus">Four or more total runs</option>
+              </select>
+            </label>
             <div className="mt-2 max-h-64 space-y-1 overflow-auto">
               {cues.slice(0, cueLimit).map((cue) => {
                 const clip = clipsById.get(cue.clipId);
@@ -482,7 +527,7 @@ function ScopedReplayLibrary({
               })}
               {cues.length === 0 && !loading && (
                 <p className="py-3 text-sm text-slate-400">
-                  No delivery timestamps overlap the available recordings.
+                  No eligible delivery cues match this filter and recording window.
                 </p>
               )}
             </div>

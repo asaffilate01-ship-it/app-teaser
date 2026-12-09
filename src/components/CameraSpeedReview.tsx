@@ -1,5 +1,6 @@
 import { useState, type RefObject } from "react";
 import { Gauge } from "lucide-react";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import { ballSpeed, reviewableBallSpeed } from "@/lib/ball-speed";
 
 /** Manual timing from the already-authorised replay player; never creates another media URL. */
@@ -19,6 +20,7 @@ export function CameraSpeedReview({
   const [timeScale, setTimeScale] = useState("1");
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
+  const now = useMatchdayClock();
   const metres = Number(distance);
   const uncertainty = Number(errorMetres);
   const reading =
@@ -30,7 +32,8 @@ export function CameraSpeedReview({
     errorMetres.trim() &&
     metres >= 1 &&
     metres <= 25 &&
-    Date.now() < deadline
+    now !== null &&
+    now < deadline
       ? ballSpeed(first, last, metres, Number(fps), Number(timeScale), uncertainty)
       : null;
   const reset = () => {
