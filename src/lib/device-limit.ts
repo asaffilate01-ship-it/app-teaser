@@ -60,3 +60,8 @@ export function deviceLabel(userAgent: string): string {
 export function shouldSignOut(status: DeviceStatus | null): boolean {
   return status === "revoked";
 }
+
+/** Browser account identity is a scope guard; actual permissions remain server-side. */
+export function deviceAccountMatches(expected: string, verified: string | undefined | null): boolean {
+  return Boolean(expected && verified && expected === verified);
+}
