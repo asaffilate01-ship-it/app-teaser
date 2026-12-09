@@ -35,8 +35,6 @@ export function linesToSpeak(
 export function localCommentaryVoice<T extends { lang: string; localService: boolean }>(
   voices: readonly T[],
 ): T | null {
-  const local = voices.filter(
-    (voice) => voice.localService && /^en(?:[-_]|$)/i.test(voice.lang),
-  );
+  const local = voices.filter((voice) => voice.localService && /^en(?:[-_]|$)/i.test(voice.lang));
   return local.find((voice) => /^en[-_]gb$/i.test(voice.lang)) ?? local[0] ?? null;
 }
