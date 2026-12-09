@@ -16,6 +16,7 @@ const button = "action-secondary min-h-11";
 
 export function DemoMatchdayDesk({
   workspace,
+  practiceNow,
   role,
   dispatch,
   onFees,
@@ -23,6 +24,7 @@ export function DemoMatchdayDesk({
   onTravel,
 }: {
   workspace: DemoWorkspace;
+  practiceNow: number;
   role: PlatformRole;
   dispatch: Dispatch;
   onFees: () => void;
@@ -30,12 +32,11 @@ export function DemoMatchdayDesk({
   onTravel: () => void;
 }) {
   const manager = can(role, "events.manage");
-  const [now] = useState(Date.now);
   const [view, setView] = useState<View>(manager ? "planning" : "personal");
   const [eventId, setEventId] = useState<string | undefined>();
   const [error, setError] = useState("");
   const scheduleRef = useRef<HTMLDivElement>(null);
-  const { data, club } = projectDemoOffice(workspace, role, now);
+  const { data, club } = projectDemoOffice(workspace, role, practiceNow);
   const linked = data.myPlayerIds;
   const write = async (action: string, target: string, value: string, other: string) => {
     if (!dispatch(action, target, value, other)) {

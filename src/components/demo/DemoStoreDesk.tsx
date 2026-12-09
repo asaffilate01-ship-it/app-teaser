@@ -11,15 +11,17 @@ type Dispatch = (action: string, target?: string, value?: string, other?: string
 
 export function DemoStoreDesk({
   workspace,
+  practiceNow,
   role,
   dispatch,
 }: {
   workspace: DemoWorkspace;
+  practiceNow: number;
   role: PlatformRole;
   dispatch: Dispatch;
 }) {
   const [error, setError] = useState("");
-  const { club, data } = projectDemoOffice(workspace, role, Date.now());
+  const { club, data } = projectDemoOffice(workspace, role, practiceNow);
   const write = async (action: string, target: string, value: string, other = "") => {
     if (!dispatch(action, target, value, other)) {
       throw new Error(
