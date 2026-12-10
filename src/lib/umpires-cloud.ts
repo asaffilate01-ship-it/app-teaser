@@ -120,9 +120,7 @@ export async function loadUmpirePanel(organisationId: string): Promise<UmpirePan
         .range(from, to);
       return {
         ...result,
-        data:
-          result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ??
-          null,
+        data: result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
       };
     });
     availability.push(...batch);
@@ -190,11 +188,7 @@ export const umpireOffice = {
       }),
     );
     const recorded = receipt(
-      await supabase
-        .from("umpire_appointments")
-        .select("id,payment_status")
-        .eq("id", id)
-        .single(),
+      await supabase.from("umpire_appointments").select("id,payment_status").eq("id", id).single(),
     );
     confirmUmpirePayment(recorded, id, status);
   },
@@ -260,8 +254,7 @@ export async function loadMyUmpireWork(): Promise<MyUmpireData> {
       .range(from, to);
     return {
       ...result,
-      data:
-        result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
+      data: result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
     };
   });
   await requireSameUmpireAccount(userId);
