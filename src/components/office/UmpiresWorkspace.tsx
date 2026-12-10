@@ -150,7 +150,7 @@ function OfficeBody({ organisationId, role, club, data, act, reports }: Workspac
         description={
           practice
             ? "Practice panel, appointments, travel, reports and payment records. Switch to Match official to reply. No real payments or messages."
-            : "Build your panel, appoint umpires to matches, share travel details and pay them. Umpires reply and set their availability at criclume.com/umpire."
+            : "Build your panel, appoint umpires, share travel details and record external payments. Umpires reply and set their availability at criclume.com/umpire."
         }
       >
         <span className="flex flex-wrap gap-1.5">
@@ -647,7 +647,7 @@ function LogisticsForm({
               rows.map((row) => row.id),
               patch,
             ),
-          practice ? "Practice logistics saved" : "Travel details sent to the umpires",
+          practice ? "Practice logistics saved" : "Travel details saved to appointments",
         ).then((ok) => ok && onDone());
       }}
     >
@@ -1122,7 +1122,7 @@ function Payments({ data, manager, act }: { data: UmpirePanelData; manager: bool
         description={
           practice
             ? "Review fictional expenses, approve and record a practice payment. No money moves."
-            : "Fee plus travel the umpire claimed. Pay by bank or wallet transfer, then record the reference."
+            : "Fee plus claimed travel. Pay outside CricLume, then record the reference. This screen does not transfer money."
         }
       >
         {open.length === 0 ? (
