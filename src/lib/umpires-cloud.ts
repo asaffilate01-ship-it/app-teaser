@@ -1,6 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { collectVerifiedDashboardPages, dashboardIdBatchSize } from "@/lib/dashboard-load";
+import {
+  confirmUmpirePayment,
+  requireUmpireReceipt,
+  umpireAvailabilityId,
+} from "@/lib/umpire-evidence";
 import { defaultPanelRules, type AvailabilityStatus, type PanelRules } from "@/lib/umpires";
 
 type Tables = Database["public"]["Tables"];
@@ -18,8 +23,7 @@ function check(result: { error: { message: string } | null }) {
 /** A zero-row write is not evidence of an accepted change. */
 function receipt<T>(result: { data: T | null; error: { message: string } | null }): T {
   check(result);
-  if (!result.data) throw new Error("Change could not be confirmed. Refresh before retrying.");
-  return result.data;
+  return requireUmpireReceipt(result.data);
 }
 
 async function signedInUmpireAccount(): Promise<string> {
@@ -117,7 +121,7 @@ export async function loadUmpirePanel(organisationId: string): Promise<UmpirePan
       return {
         ...result,
         data:
-          result.data?.map((row) => ({ ...row, id: JSON.stringify([row.user_id, row.day]) })) ??
+          result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ??
           null,
       };
     });
@@ -192,8 +196,7 @@ export const umpireOffice = {
         .eq("id", id)
         .single(),
     );
-    if (recorded.id !== id || recorded.payment_status !== status)
-      throw new Error("Payment record could not be verified. Check before retrying.");
+    confirmUmpirePayment(recorded, id, status);
   },
 };
 
@@ -258,7 +261,7 @@ export async function loadMyUmpireWork(): Promise<MyUmpireData> {
     return {
       ...result,
       data:
-        result.data?.map((row) => ({ ...row, id: JSON.stringify([row.user_id, row.day]) })) ?? null,
+        result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
     };
   });
   await requireSameUmpireAccount(userId);
