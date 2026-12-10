@@ -37,7 +37,8 @@ import { playerOfTheMatch } from "@/lib/player-profile";
 import { buildLeagueStandings } from "@/lib/league-standings";
 import { projectLiveTable, readLiveSituation, type LiveMatchSituation } from "@/lib/live-table";
 import type { MatchRecord, PlatformDashboardData } from "@/lib/platform-cloud";
-import { figures, seasonStats, type SeasonStats } from "@/lib/season-stats";
+import { figures, seasonStats } from "@/lib/season-stats";
+import { leagueScorecardPlan, loadLeagueScorecards } from "@/lib/league-scorecard-evidence";
 import { currentPrediction, winTimeline } from "@/lib/win-timeline";
 
 type HubView = "live" | "table" | "results" | "stats";
@@ -559,59 +560,85 @@ function LiveTable({
   );
 }
 
-function StatsBoard({
-  matches,
-  data,
-  competitionId,
-}: {
+type StatsBoardProps = {
   matches: MatchRecord[];
   data: PlatformDashboardData;
   competitionId: string;
-}) {
-  const [stats, setStats] = useState<SeasonStats | null>(null);
-  const [loadedMatches, setLoadedMatches] = useState<CricketMatch[]>([]);
+  canManage: boolean;
+};
+
+function StatsBoard(props: StatsBoardProps) {
+  return (
+    <ScopedStatsBoard
+      key={JSON.stringify([props.data.organisationId, props.competitionId, props.canManage])}
+      {...props}
+    />
+  );
+}
+
+function ScopedStatsBoard({ matches, data, competitionId, canManage }: StatsBoardProps) {
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    loaded: CricketMatch[];
+    failed: number;
+  } | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [failed, setFailed] = useState(0);
-  const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<StatsTab>("awards");
-  const ids = matches
-    .filter((match) => liveStatuses.has(match.status) || match.status === "completed")
-    .slice(0, 40)
-    .map((match) => match.id);
-  const key = ids.join(",");
+  const [retry, setRetry] = useState(0);
+  const plan = leagueScorecardPlan(matches);
+  const key = plan.key;
+  const requestKey = JSON.stringify([key, retry]);
 
   useEffect(() => {
     let active = true;
-    if (!ids.length) {
-      setStats(seasonStats([]));
-      return;
+    const ids = (JSON.parse(key) as [string, string, string][]).map(([id]) => id);
+    if (ids.length) {
+      void loadLeagueScorecards(ids, loadCloudMatchSnapshot, () => active).then((result) => {
+        if (active) setSnapshot({ key: requestKey, ...result });
+      });
     }
-    setLoading(true);
-    void Promise.allSettled(ids.map((id) => loadCloudMatchSnapshot(id))).then((results) => {
-      if (!active) return;
-      const loaded = results.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      );
-      setFailed(results.length - loaded.length);
-      setLoadedMatches(loaded);
-      setStats(seasonStats(loaded));
-      setLoading(false);
-    });
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, requestKey]);
 
-  if (!stats)
+  const current = snapshot?.key === requestKey ? snapshot : null;
+  const loadedMatches = current?.loaded ?? [];
+  const failed = current?.failed ?? 0;
+  const stats = useMemo(() => seasonStats(current?.loaded ?? []), [current]);
+  const incomplete = plan.omitted > 0 || failed > 0;
+  if (plan.total && !current)
     return (
-      <p className="text-sm text-slate-400">
-        {loading ? "Adding up every scorecard…" : "No stats yet."}
+      <p role="status" className="broadcast-panel text-sm text-slate-300">
+        Loading scorecards for this competition…
       </p>
     );
+  const coverage = (
+    <div className="broadcast-panel space-y-2 p-3">
+      <p role="status" className="text-xs text-slate-300">
+        Loaded {loadedMatches.length} of {plan.total} eligible scorecards.
+      </p>
+      {incomplete && (
+        <p className="text-xs text-amber-200">
+          Partial results, not final standings or award winners.
+          {failed ? ` ${failed} scorecards unavailable.` : ""}
+          {plan.omitted ? ` ${plan.omitted} older scorecards exceed the dashboard limit.` : ""}
+        </p>
+      )}
+      <button
+        type="button"
+        className="action-secondary min-h-11"
+        onClick={() => setRetry((value) => value + 1)}
+      >
+        <RefreshCw className="size-4" aria-hidden="true" /> Refresh scorecards
+      </button>
+    </div>
+  );
+  if (plan.total && !loadedMatches.length) return coverage;
   if (playerId)
     return (
       <div className="space-y-4">
+        {coverage}
         <PlayerProfileView
           matches={loadedMatches}
           playerId={playerId}
@@ -655,10 +682,7 @@ function StatsBoard({
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-slate-400">
-        From {stats.matches} scorecard{stats.matches === 1 ? "" : "s"}
-        {failed ? ` · ${failed} could not be loaded` : ""}.
-      </p>
+      {coverage}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
         {highlights.map(([label, name, value]) => (
           <div key={label} className="broadcast-panel p-3">
@@ -791,6 +815,7 @@ function StatsBoard({
           matches={loadedMatches}
           competitionId={competitionId}
           organisationId={data.organisationId}
+          canManage={canManage && !incomplete}
           onPlayer={setPlayerId}
         />
       )}
@@ -1060,7 +1085,12 @@ export function LeagueHub({
         ))}
 
       {view === "stats" && (
-        <StatsBoard matches={matches} data={data} competitionId={competitionId} />
+        <StatsBoard
+          matches={matches}
+          data={data}
+          competitionId={competitionId}
+          canManage={["owner", "league_admin", "club_admin"].includes(role ?? "")}
+        />
       )}
     </section>
   );
