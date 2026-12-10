@@ -37,7 +37,13 @@ function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
   const [refreshing, setRefreshing] = useState(true);
   const [saving, setSaving] = useState(false);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const scope = useRef({ active: false, request: 0, ready: false, writing: false });
+  const scope = useRef({
+    active: false,
+    request: 0,
+    ready: false,
+    writing: false,
+    account: null as string | null,
+  });
   const reload = useCallback(async () => {
     const current = scope.current;
     if (!current.active) return false;
@@ -46,8 +52,15 @@ function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
     current.ready = false;
     setRefreshing(true);
     try {
-      const next = await loadUmpirePanel(organisationId);
+      const auth = await supabase.auth.getUser();
+      if (auth.error || !auth.data.user) throw new Error("Account unavailable");
       if (!valid()) return false;
+      const account = auth.data.user.id;
+      const next = await loadUmpirePanel(organisationId);
+      const after = await supabase.auth.getUser();
+      if (!valid()) return false;
+      if (after.error || after.data.user?.id !== account) throw new Error("Account changed");
+      current.account = account;
       setData(next);
       setError(null);
       setCheckedAt(new Date().toISOString());
@@ -68,10 +81,15 @@ function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
     const current = scope.current;
     current.active = true;
     const timer = window.setTimeout(() => void reload(), 0);
-    const auth = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" || event === "USER_UPDATED") {
+    const auth = supabase.auth.onAuthStateChange((event, session) => {
+      if (
+        event === "SIGNED_OUT" ||
+        event === "USER_UPDATED" ||
+        (event === "SIGNED_IN" && current.account && session?.user.id !== current.account)
+      ) {
         current.request += 1;
         current.ready = false;
+        current.account = null;
         setData(null);
         setCheckedAt(null);
         setError("Account changed. Refresh after signing in.");
@@ -89,17 +107,26 @@ function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
   const act = useCallback<Act>(
     async (action, done) => {
       const current = scope.current;
-      if (!current.active || !current.ready || current.writing) return false;
+      if (!current.active || !current.ready || current.writing || !current.account) return false;
+      const account = current.account;
+      const revision = current.request;
+      const valid = () => current.active && current.request === revision;
       current.writing = true;
       setSaving(true);
       try {
+        const auth = await supabase.auth.getUser();
+        if (!valid() || auth.error || auth.data.user?.id !== account)
+          throw new Error("Account changed. Refresh before retrying.");
         await action();
-        if (!current.active) return false;
+        const after = await supabase.auth.getUser();
+        if (!valid()) return false;
+        if (after.error || after.data.user?.id !== account)
+          throw new Error("Account changed. Check the saved record before retrying.");
         if (done) toast.success(done);
         await reload();
         return current.active;
       } catch (reason) {
-        if (current.active) {
+        if (valid()) {
           toast.error(reason instanceof Error ? friendlyUmpire(reason.message) : "That didn't work.");
           await reload();
         }
