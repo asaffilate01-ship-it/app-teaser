@@ -206,7 +206,8 @@ function ScopedAwardsBoard({
                   setDraft({
                     prize: row.prize ?? "",
                     winner:
-                      settings?.find((item) => item.category === row.category)?.winnerPlayerId ?? "",
+                      settings?.find((item) => item.category === row.category)?.winnerPlayerId ??
+                      "",
                   });
                 }}
               >
