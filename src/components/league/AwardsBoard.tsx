@@ -97,7 +97,7 @@ function ScopedAwardsBoard({
     const current = scope.current;
     if (!canManage || !settings || !current.active || current.writing) return;
     const winnerName = draft.winner
-      ? (players.find(([id]) => id === draft.winner)?.[1].replace(/ \\(.*\\)$/, "") ?? null)
+      ? (players.find(([id]) => id === draft.winner)?.[1].replace(/ \(.*\)$/, "") ?? null)
       : null;
     if (draft.winner && !winnerName) {
       setError("Choose a player from the current competition.");
