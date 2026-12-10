@@ -25,9 +25,7 @@ const operations: UmpireOfficeOperations = {
 };
 
 export function UmpiresPanel(props: OfficeProps) {
-  return (
-    <ScopedUmpiresPanel key={JSON.stringify([props.organisationId, props.role])} {...props} />
-  );
+  return <ScopedUmpiresPanel key={JSON.stringify([props.organisationId, props.role])} {...props} />;
 }
 
 function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
@@ -127,7 +125,9 @@ function ScopedUmpiresPanel({ organisationId, role, club }: OfficeProps) {
         return current.active;
       } catch (reason) {
         if (valid()) {
-          toast.error(reason instanceof Error ? friendlyUmpire(reason.message) : "That didn't work.");
+          toast.error(
+            reason instanceof Error ? friendlyUmpire(reason.message) : "That didn't work.",
+          );
           await reload();
         }
         return false;
