@@ -7,6 +7,7 @@ import {
   applyPatches,
   bowlingHandledByOther,
   collectScoringPatches,
+  fieldingEvidence,
   pendingScoringPatches,
   rememberScoringPatch,
   scoringPatchPageSize,
@@ -307,4 +308,19 @@ test("bowling updates cannot override a score when timestamps are invalid", () =
   assert.equal(applyBowlingUpdate(match, innings.id, next, "invalid"), match);
   innings.deliveries[0]!.recordedAt = "invalid";
   assert.equal(applyBowlingUpdate(match, innings.id, next, "2026-12-01T12:00:00Z"), match);
+});
+
+test("fielding draft evidence detects scoring corrections and independent fielding edits", () => {
+  const match = fixture();
+  const innings = currentInnings(match);
+  const ball = innings.deliveries[0]!;
+  const original = fieldingEvidence(ball);
+  assert.equal(fieldingEvidence({ ...ball }), original);
+  assert.equal(fieldingEvidence({ ...ball, speedKph: 110 }), original);
+  assert.notEqual(fieldingEvidence({ ...ball, batterRuns: 4 }), original);
+  assert.notEqual(fieldingEvidence({ ...ball, fieldZone: "Point" }), original);
+  assert.notEqual(
+    fieldingEvidence({ ...ball, dismissal: { type: "caught", batterId: ball.strikerId } }),
+    original,
+  );
 });

@@ -50,6 +50,7 @@ import {
   applyPatches,
   bowlingHandledByOther,
   dutyAccess,
+  fieldingEvidence,
   isPatchEventType,
   pendingScoringPatches,
   rememberScoringPatch,
@@ -1280,20 +1281,29 @@ function LiveMatch({
     acceptRemotePatch,
   );
   const sendOwnPatch = (patch: ScoringPatch, payload: Record<string, unknown>) => {
-    if (cloudConflict || !access.bowlingFielding) return;
+    if (cloudConflict || !access.bowlingFielding) return false;
     const next = applyPatch(matchRef.current, patch);
-    if (next === matchRef.current) return;
+    if (next === matchRef.current) return false;
     if (cloudMatchId && !cloudSync.publishPatch(patch.kind, payload)) {
       setCloudActionError("The fielding change could not be queued. Please retry.");
-      return;
+      return false;
     }
     matchRef.current = next;
     setCloudActionError(null);
     onSave(next);
+    return true;
   };
   const sendBowler = (bowlerId: string, end: DeliveryEnd) => {
-    const inningsId = currentInnings(match).id;
-    sendOwnPatch(
+    const original = currentInnings(match);
+    const current = currentInnings(matchRef.current);
+    if (
+      current.id !== original.id ||
+      current.bowlerId !== original.bowlerId ||
+      current.end !== original.end
+    )
+      return false;
+    const inningsId = original.id;
+    return sendOwnPatch(
       {
         kind: "bowling.updated",
         sequence: Number.MAX_SAFE_INTEGER,
@@ -1305,9 +1315,13 @@ function LiveMatch({
       { inningsId, bowlerId, end },
     );
   };
-  const sendTag = (ball: { id: string }, tag: DeliveryTag) => {
+  const sendTag = (ball: Delivery, tag: DeliveryTag) => {
     const inningsId = currentInnings(match).id;
-    sendOwnPatch(
+    const current = currentInnings(matchRef.current);
+    const latest = current.deliveries.find((delivery) => delivery.id === ball.id);
+    if (current.id !== inningsId || !latest || fieldingEvidence(latest) !== fieldingEvidence(ball))
+      return false;
+    return sendOwnPatch(
       {
         kind: "delivery.tagged",
         sequence: Number.MAX_SAFE_INTEGER,

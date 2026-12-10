@@ -1,4 +1,4 @@
-import type { CricketMatch, DeliveryEnd, DeliveryStyle, FieldZone } from "./cricket.ts";
+import type { CricketMatch, Delivery, DeliveryEnd, DeliveryStyle, FieldZone } from "./cricket.ts";
 import { allFieldZones } from "./field-positions.ts";
 
 /**
@@ -81,6 +81,36 @@ export function bowlingHandledByOther(
 }
 
 /* ---------- Bowling & fielding notes that travel between phones ---------- */
+
+/** Compare the delivery's editable evidence, independent of unrelated speed annotations. */
+export function fieldingEvidence(ball: Delivery): string {
+  return JSON.stringify([
+    ball.id,
+    ball.sequence,
+    ball.recordedAt,
+    ball.over,
+    ball.ball,
+    ball.legal,
+    ball.strikerId,
+    ball.nonStrikerId,
+    ball.bowlerId,
+    ball.end,
+    ball.outcome,
+    ball.batterRuns,
+    ball.extras.wide,
+    ball.extras.noBall,
+    ball.extras.bye,
+    ball.extras.legBye,
+    ball.extras.penalty,
+    ball.fieldZone,
+    ball.fielderId ?? null,
+    ball.deliveryStyle,
+    ball.dismissal?.type ?? null,
+    ball.dismissal?.batterId ?? null,
+    ball.dismissal?.fielderId ?? null,
+    ball.dismissal?.catchZone ?? null,
+  ]);
+}
 
 export interface DeliveryTag {
   fieldZone?: FieldZone | undefined;
