@@ -15,7 +15,12 @@ export function leagueScorecardPlan(matches: readonly ScorecardSource[]) {
   const ordered = [...eligible].sort(
     (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
   );
-  const unique = [...new Map(ordered.map((match) => [match.id, match])).values()];
+  const seen = new Set<string>();
+  const unique = ordered.filter((match) => {
+    if (seen.has(match.id)) return false;
+    seen.add(match.id);
+    return true;
+  });
   const selected = unique.slice(0, leagueScorecardLimit);
   return {
     total: unique.length,
