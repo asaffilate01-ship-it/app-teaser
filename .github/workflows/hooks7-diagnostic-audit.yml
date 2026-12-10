@@ -1,0 +1,53 @@
+name: React Hooks 7 migration diagnostic
+on:
+  push:
+    branches: [audit/hooks7-dec10-main]
+    paths: [.github/workflows/hooks7-diagnostic-audit.yml]
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Resolve exact candidate plugin locally only
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.devDependencies["eslint-plugin-react-hooks"]="7.1.1";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts
+      - name: Report complete compiler diagnostics without disabling any rule
+        run: |
+          set +e
+          bun run --bun eslint . --format json --output-file /tmp/hooks7-diagnostics.json
+          code=$?
+          set -e
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const files = JSON.parse(fs.readFileSync("/tmp/hooks7-diagnostics.json","utf8"));
+          const rules = {};
+          let errors = 0;
+          let warnings = 0;
+          const impacted = [];
+          for (const file of files) {
+            let count = 0;
+            for (const message of file.messages) {
+              if (message.severity === 2) {
+                errors++;
+                count++;
+                rules[message.ruleId ?? "unknown"] = (rules[message.ruleId ?? "unknown"] ?? 0) + 1;
+              } else if (message.severity === 1) warnings++;
+            }
+            if (count) impacted.push({file:file.filePath.replace(process.cwd()+"/",""), errors:count});
+          }
+          console.log("HOOKS7_SUMMARY",JSON.stringify({errors,warnings,rules,impactedFiles:impacted.length,impacted}));
+          JS
+          exit "$code"
