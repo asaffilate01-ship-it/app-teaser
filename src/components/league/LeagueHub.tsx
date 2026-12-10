@@ -605,7 +605,7 @@ function ScopedStatsBoard({ matches, data, competitionId, canManage }: StatsBoar
   const current = snapshot?.key === requestKey ? snapshot : null;
   const loadedMatches = current?.loaded ?? [];
   const failed = current?.failed ?? 0;
-  const stats = useMemo(() => seasonStats(loadedMatches), [loadedMatches]);
+  const stats = useMemo(() => seasonStats(current?.loaded ?? []), [current]);
   const incomplete = plan.omitted > 0 || failed > 0;
   if (plan.total && !current)
     return (
