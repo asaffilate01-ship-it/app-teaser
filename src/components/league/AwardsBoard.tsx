@@ -128,8 +128,9 @@ function ScopedAwardsBoard({
       await load();
     } catch {
       if (current.active) {
-        setError("Award change could not be confirmed. Check permissions and refresh.");
         await load();
+        if (current.active)
+          setError("Award change could not be confirmed. Check permissions and refresh.");
       }
     } finally {
       current.writing = false;
