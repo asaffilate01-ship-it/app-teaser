@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { can, type PlatformRole } from "@/lib/platform";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 import type { PlatformDashboardData } from "@/lib/platform-cloud";
 import {
   attendanceRate,
@@ -37,7 +38,7 @@ import type {
 import {
   filterTrainingSessions,
   recordedAttendance,
-  trainingSessionStatus,
+  trainingScheduleCounts,
   trainingSquad,
   type TrainingSessionFilter,
 } from "@/lib/training-workspace";
@@ -48,12 +49,20 @@ export type TrainingProps = {
   club: PlatformDashboardData;
 };
 /** Coaching: training sessions with a drill plan, attendance, and each player's goals, feedback and fitness. */
-export function TrainingWorkspace({
+type TrainingWorkspaceProps = TrainingProps & { operations: TrainingOperations };
+
+export function TrainingWorkspace(props: TrainingWorkspaceProps) {
+  return (
+    <ScopedTrainingWorkspace key={JSON.stringify([props.organisationId, props.role])} {...props} />
+  );
+}
+
+function ScopedTrainingWorkspace({
   organisationId,
   role,
   club,
   operations,
-}: TrainingProps & { operations: TrainingOperations }) {
+}: TrainingWorkspaceProps) {
   const coach = can(role, "events.manage");
   const [tab, setTab] = useState<"sessions" | "players">("sessions");
   const [sessions, setSessions] = useState<Session[] | null>(null);
@@ -84,15 +93,18 @@ export function TrainingWorkspace({
       ready.current = true;
     } catch {
       if (!current()) return;
+      setSessions(null);
+      setAttendance([]);
       setError("Training records could not be verified. Refresh before making changes.");
     } finally {
       if (current()) setRefreshing(false);
     }
-  }, [operations, organisationId]);
+  }, [operations]);
   useEffect(() => {
     active.current = true;
-    void load();
+    const task = window.setTimeout(() => void load(), 0);
     return () => {
+      window.clearTimeout(task);
       active.current = false;
       generation.current += 1;
       ready.current = false;
@@ -121,9 +133,16 @@ export function TrainingWorkspace({
     }
   };
   const disabled = saving || refreshing || Boolean(error);
-  const now = Date.now();
-  const filtered = filterTrainingSessions(sessions ?? [], club.teams, search, teamId, status, now);
-  const upcoming = (sessions ?? []).filter((row) => trainingSessionStatus(row, now) === "upcoming");
+  const now = useMatchdayClock();
+  const filtered = filterTrainingSessions(
+    sessions ?? [],
+    club.teams,
+    search,
+    teamId,
+    status,
+    now ?? NaN,
+  );
+  const counts = trainingScheduleCounts(sessions ?? [], now);
 
   return (
     <div className="space-y-4">
@@ -137,7 +156,13 @@ export function TrainingWorkspace({
         <p className="office-meta">Sessions from the last 120 days and future dates.</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold" role="status">
-            {sessions && !error ? `${upcoming.length} upcoming sessions` : "Schedule not verified"}
+            {refreshing
+              ? "Checking schedule…"
+              : !sessions || error
+                ? "Schedule not verified"
+                : now === null
+                  ? "Checking local time…"
+                  : `${counts.upcoming} upcoming sessions`}
           </span>
           <button
             type="button"
@@ -152,6 +177,23 @@ export function TrainingWorkspace({
             Refresh
           </button>
         </div>
+        {sessions && !error && !refreshing && now !== null && (
+          <dl className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
+            {(
+              [
+                ["Upcoming", counts.upcoming],
+                ["Past", counts.past],
+                ["Cancelled", counts.cancelled],
+                ["Date unavailable", counts.unknown],
+              ] as const
+            ).map(([label, count]) => (
+              <div key={label} className="rounded-xl border border-border p-3">
+                <dt className="office-meta">{label}</dt>
+                <dd className="text-xl font-bold tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
       <div className="office-tabs" role="tablist" aria-label="Coaching and player development">
         <button
@@ -230,6 +272,7 @@ export function TrainingWorkspace({
             <OfficeField label="Session status">
               <select
                 className="scorer-input min-h-11"
+                disabled={now === null}
                 value={status}
                 onChange={(event) => {
                   setStatus(event.target.value as TrainingSessionFilter);
@@ -611,7 +654,6 @@ function PlayerDevelopment({
       {selected ? (
         <PlayerRecordPanel
           key={`${organisationId}:${playerId}`}
-          organisationId={organisationId}
           operations={operations}
           playerId={playerId}
           coach={coach}
@@ -626,14 +668,12 @@ function PlayerDevelopment({
 }
 
 function PlayerRecordPanel({
-  organisationId,
   operations,
   playerId,
   coach,
   attendance,
   sessions,
 }: {
-  organisationId: string;
   operations: TrainingOperations;
   playerId: string;
   coach: boolean;
@@ -680,11 +720,12 @@ function PlayerRecordPanel({
     } finally {
       if (current()) setLoading(false);
     }
-  }, [operations, organisationId, playerId]);
+  }, [operations, playerId]);
   useEffect(() => {
     active.current = true;
-    void load();
+    const task = window.setTimeout(() => void load(), 0);
     return () => {
+      window.clearTimeout(task);
       active.current = false;
       generation.current += 1;
       ready.current = false;
@@ -711,13 +752,17 @@ function PlayerRecordPanel({
       if (active.current) setSaving(false);
     }
   };
-  const rate = attendanceRate(
-    recordedAttendance(
-      attendance.filter((row) => row.player_id === playerId),
-      sessions,
-      Date.now(),
-    ),
-  );
+  const now = useMatchdayClock();
+  const rate =
+    now === null
+      ? null
+      : attendanceRate(
+          recordedAttendance(
+            attendance.filter((row) => row.player_id === playerId),
+            sessions,
+            now,
+          ),
+        );
   const disabled = saving || loading || failure;
   const tests = useMemo(() => [...new Set(fitness.map((f) => f.test))], [fitness]);
 
@@ -750,9 +795,11 @@ function PlayerRecordPanel({
           <OfficeCard
             title="Goals"
             description={
-              rate == null
-                ? "No training attendance yet"
-                : `Attendance ${rate}% of eligible recorded marks`
+              now === null
+                ? "Checking attendance dates"
+                : rate == null
+                  ? "No training attendance yet"
+                  : `Attendance ${rate}% of eligible recorded marks`
             }
           >
             <ul className="space-y-2">
@@ -773,25 +820,14 @@ function PlayerRecordPanel({
                     </Pill>
                   </div>
                   {goal.target_date && <p className="office-meta">By {day(goal.target_date)}</p>}
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      disabled={disabled}
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={10}
-                      value={goal.progress}
-                      aria-label="Progress"
-                      className="flex-1"
-                      onChange={(e) =>
-                        void run(
-                          () => operations.progress(playerId, goal, Number(e.target.value)),
-                          "Progress saved",
-                        )
-                      }
-                    />
-                    <span className="w-10 text-right text-xs tabular-nums">{goal.progress}%</span>
-                  </div>
+                  <GoalProgressEditor
+                    key={JSON.stringify([goal.id, goal.progress, goal.status])}
+                    goal={goal}
+                    disabled={disabled}
+                    onSave={(progress) =>
+                      run(() => operations.progress(playerId, goal, progress), "Progress saved")
+                    }
+                  />
                 </li>
               ))}
               {goals.length === 0 && <Empty>No goals yet.</Empty>}
@@ -942,6 +978,63 @@ function PlayerRecordPanel({
               ))
             )}
           </OfficeCard>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Changing a slider is a local draft, not a write for every pointer movement. */
+function GoalProgressEditor({
+  goal,
+  disabled,
+  onSave,
+}: {
+  goal: Goal;
+  disabled: boolean;
+  onSave: (progress: number) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(goal.progress);
+  const dirty = draft !== goal.progress;
+  const finished = goal.status === "achieved" || goal.status === "dropped";
+  const locked = disabled || finished;
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex items-center gap-2">
+        <input
+          disabled={locked}
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={draft}
+          aria-label={`Progress for ${goal.title}`}
+          className="min-h-11 min-w-0 flex-1"
+          onChange={(event) => setDraft(Number(event.target.value))}
+        />
+        <span className="w-12 text-right text-xs tabular-nums">{draft}%</span>
+      </div>
+      {dirty && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="office-meta" role="status">
+            Unsaved progress · recorded {goal.progress}%
+          </p>
+          <button
+            type="button"
+            className="action-secondary min-h-11"
+            disabled={locked}
+            onClick={() => void onSave(draft)}
+          >
+            Save progress
+          </button>
+          <button
+            type="button"
+            className="app-chip-button min-h-11"
+            disabled={locked}
+            onClick={() => setDraft(goal.progress)}
+          >
+            Reset
+          </button>
         </div>
       )}
     </div>

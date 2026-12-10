@@ -4,6 +4,7 @@ import {
   filterTrainingSessions,
   recordedAttendance,
   trainingSessionStatus,
+  trainingScheduleCounts,
   trainingSquad,
 } from "../src/lib/training-workspace.ts";
 
@@ -55,4 +56,27 @@ test("attendance rates use only recorded eligible sessions and recognized marks"
     { session_id: "past", status: "unknown" },
   ];
   assert.deepEqual(recordedAttendance(marks, [past, cancelled, session], now), ["present"]);
+});
+
+test("schedule counts update with time and keep unknown dates separate", () => {
+  const invalid = { ...session, id: "invalid", starts_at: "invalid" };
+  const rows = [past, session, cancelled, invalid];
+  assert.deepEqual(trainingScheduleCounts(rows, now), {
+    upcoming: 1,
+    past: 1,
+    cancelled: 1,
+    unknown: 1,
+  });
+  assert.deepEqual(trainingScheduleCounts(rows, now + 2 * 86_400_000), {
+    upcoming: 0,
+    past: 2,
+    cancelled: 1,
+    unknown: 1,
+  });
+  assert.deepEqual(trainingScheduleCounts(rows, null), {
+    upcoming: 0,
+    past: 0,
+    cancelled: 1,
+    unknown: 3,
+  });
 });

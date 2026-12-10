@@ -17,6 +17,15 @@ export function trainingSessionStatus(session: SessionSummary, now: number) {
   return start >= now ? "upcoming" : "past";
 }
 
+/** Do not count an unknown browser clock or invalid dates as past/upcoming. */
+export function trainingScheduleCounts(sessions: readonly SessionSummary[], now: number | null) {
+  const counts = { upcoming: 0, past: 0, cancelled: 0, unknown: 0 };
+  for (const session of sessions) {
+    counts[trainingSessionStatus(session, now ?? NaN)] += 1;
+  }
+  return counts;
+}
+
 export function filterTrainingSessions<T extends SessionSummary>(
   sessions: readonly T[],
   teams: readonly { id: string; name: string }[],
