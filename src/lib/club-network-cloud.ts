@@ -1,5 +1,6 @@
 /** Club location, league links, team allowance and tournament invitations. Every rule is enforced by database RPCs. */
 import { getCloudClient } from "@/lib/cloud";
+import { readInvitationCount } from "@/lib/invitation-evidence";
 import { cleanPlace, type PlaceValue } from "@/lib/geo";
 import type { TeamAllowance } from "@/lib/team-types";
 
@@ -258,7 +259,7 @@ export async function inviteClubs(
     p_message: message,
   });
   fail(error);
-  return Number(data ?? 0);
+  return readInvitationCount(data);
 }
 
 export async function inviteLeagueClubs(competitionId: string, message: string): Promise<number> {
@@ -267,7 +268,7 @@ export async function inviteLeagueClubs(competitionId: string, message: string):
     p_message: message,
   });
   fail(error);
-  return Number(data ?? 0);
+  return readInvitationCount(data);
 }
 
 export async function withdrawInvite(inviteId: string): Promise<void> {
