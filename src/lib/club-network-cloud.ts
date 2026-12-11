@@ -188,8 +188,15 @@ export async function loadInvitesOverview(organisationId: string): Promise<Invit
     p_org: organisationId,
   });
   fail(error);
-  const value = (data ?? {}) as Partial<InvitesOverview>;
-  return { received: value.received ?? [], sent: value.sent ?? [], entered: value.entered ?? [] };
+  const value = data as unknown as Partial<InvitesOverview> | null;
+  if (
+    !value ||
+    !Array.isArray(value.received) ||
+    !Array.isArray(value.sent) ||
+    !Array.isArray(value.entered)
+  )
+    throw new Error("Competition invitation records could not be verified.");
+  return { received: value.received, sent: value.sent, entered: value.entered };
 }
 
 export interface InvitableClub {
@@ -226,7 +233,8 @@ export async function findClubsToInvite(
     invite_status: string | null;
     in_league: boolean;
   };
-  return ((data ?? []) as Row[]).map((row) => ({
+  if (!Array.isArray(data)) throw new Error("Club search could not be verified.");
+  return (data as Row[]).map((row) => ({
     id: row.id,
     name: row.name,
     kind: row.kind,
