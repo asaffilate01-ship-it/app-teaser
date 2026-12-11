@@ -1,6 +1,6 @@
 /** A successful request with no affected row does not confirm a mutation. */
-export function requireUmpireReceipt<T>(data: T | null): T {
-  if (!data) throw new Error("Change could not be confirmed. Refresh before retrying.");
+export function requireUmpireReceipt<T>(data: T): NonNullable<T> {
+  if (data == null) throw new Error("Change could not be confirmed. Refresh before retrying.");
   return data;
 }
 
