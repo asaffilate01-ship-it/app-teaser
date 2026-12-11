@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, Mail, Search, Send, Trophy, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import {
+  eligibleInvitationTeams,
+  invitationSearchKey,
+  requireInvitationCount,
+} from "@/lib/invitation-evidence";
 import {
   answerInvite,
   findClubsToInvite,
@@ -42,36 +47,65 @@ const statusText: Record<string, string> = {
 };
 
 /** Invitations to and from this club: answer invites with your teams, and invite other clubs to your competitions. */
-export function CompetitionNetwork({
-  data,
-  kind,
-  role,
-  onChanged,
-}: {
+type CompetitionNetworkProps = {
   data: PlatformDashboardData;
   kind: Kind;
   role: PlatformRole;
   onChanged: () => void;
-}) {
+};
+
+export function CompetitionNetwork(props: CompetitionNetworkProps) {
+  return (
+    <ScopedCompetitionNetwork
+      key={JSON.stringify([props.data.organisationId, props.role, props.kind])}
+      {...props}
+    />
+  );
+}
+
+function ScopedCompetitionNetwork({ data, kind, role, onChanged }: CompetitionNetworkProps) {
   const [overview, setOverview] = useState<InvitesOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(true);
+  const scope = useRef({ active: false, revision: 0 });
 
   const reload = useCallback(async () => {
+    const current = scope.current;
+    if (!current.active) return false;
+    const revision = ++current.revision;
+    const valid = () => current.active && current.revision === revision;
+    setRefreshing(true);
     try {
-      setOverview(await loadInvitesOverview(data.organisationId));
+      const result = await loadInvitesOverview(data.organisationId);
+      if (!valid()) return false;
+      setOverview(result);
       setError(null);
+      return true;
     } catch {
-      setError("Couldn't load invitations. Try again shortly.");
+      if (valid()) {
+        setOverview(null);
+        setError("Invitations could not be verified. Refresh to continue.");
+      }
+      return false;
+    } finally {
+      if (valid()) setRefreshing(false);
     }
   }, [data.organisationId]);
 
   useEffect(() => {
-    void reload();
+    const current = scope.current;
+    current.active = true;
+    const timer = window.setTimeout(() => void reload(), 0);
+    return () => {
+      current.active = false;
+      current.revision += 1;
+      window.clearTimeout(timer);
+    };
   }, [reload]);
 
   const changed = async () => {
-    await reload();
-    onChanged();
+    const loaded = await reload();
+    if (loaded && scope.current.active) onChanged();
   };
 
   const canAnswer = ["owner", "club_admin", "team_manager"].includes(role);
@@ -80,6 +114,23 @@ export function CompetitionNetwork({
 
   return (
     <div className="space-y-5">
+      <div className="broadcast-panel flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-xs text-slate-300">
+          {refreshing
+            ? "Checking competition invitations…"
+            : overview
+              ? `${overview.received.length} received · ${overview.sent.length} sent`
+              : "Invitations not verified"}
+        </p>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          disabled={refreshing}
+          onClick={() => void reload()}
+        >
+          Refresh invitations
+        </button>
+      </div>
       {error && (
         <p role="alert" className="text-sm text-red-300">
           {error}
@@ -106,7 +157,7 @@ export function CompetitionNetwork({
                   key={invite.id}
                   invite={invite}
                   teams={ownTeams}
-                  canAnswer={canAnswer}
+                  canAnswer={canAnswer && !refreshing}
                   onDone={changed}
                 />
               ))}
@@ -143,7 +194,13 @@ export function CompetitionNetwork({
         </section>
       )}
       {overview && canInvite && data.competitions.length > 0 && (
-        <InviteClubs data={data} kind={kind} overview={overview} onDone={changed} />
+        <InviteClubs
+          data={data}
+          kind={kind}
+          overview={overview}
+          disabled={refreshing}
+          onDone={changed}
+        />
       )}
     </div>
   );
@@ -184,16 +241,22 @@ function ReceivedRow({
     teams.length === 1 && teams[0] ? [teams[0].id] : [],
   );
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const selected = eligibleInvitationTeams(picked, teams);
   const host = placeLine({ town: invite.hostTown ?? "", province: invite.hostRegion ?? "" });
   const answer = async (accept: boolean) => {
+    if (lock.current || !canAnswer || invite.status !== "pending") return;
+    if (accept && selected.length === 0) return;
+    lock.current = true;
     setBusy(true);
     try {
-      await answerInvite(invite.id, accept, accept ? picked : []);
+      await answerInvite(invite.id, accept, accept ? selected : []);
       toast.success(accept ? `You're in ${invite.competition}.` : "Invitation declined.");
       await onDone();
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "That didn't work. Try again.");
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   };
@@ -236,8 +299,9 @@ function ReceivedRow({
                 <button
                   key={team.id}
                   type="button"
-                  aria-pressed={picked.includes(team.id)}
-                  className="builder-team"
+                  aria-pressed={selected.includes(team.id)}
+                  disabled={busy}
+                  className="builder-team min-h-11"
                   onClick={() =>
                     setPicked((current) =>
                       current.includes(team.id)
@@ -254,8 +318,8 @@ function ReceivedRow({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              className="action-primary"
-              disabled={busy || picked.length === 0}
+              className="action-primary min-h-11"
+              disabled={busy || selected.length === 0}
               onClick={() => void answer(true)}
             >
               {busy ? (
@@ -263,11 +327,11 @@ function ReceivedRow({
               ) : (
                 <Check className="size-4" aria-hidden="true" />
               )}{" "}
-              Accept and enter {picked.length || ""} team{picked.length === 1 ? "" : "s"}
+              Accept and enter {selected.length || ""} team{selected.length === 1 ? "" : "s"}
             </button>
             <button
               type="button"
-              className="app-chip-button"
+              className="app-chip-button min-h-11"
               disabled={busy}
               onClick={() => void answer(false)}
             >
@@ -288,63 +352,86 @@ function InviteClubs({
   data,
   kind,
   overview,
+  disabled,
   onDone,
 }: {
   data: PlatformDashboardData;
   kind: Kind;
   overview: InvitesOverview;
+  disabled: boolean;
   onDone: () => Promise<void>;
 }) {
   const [competitionId, setCompetitionId] = useState(data.competitions[0]?.id ?? "");
   const [country, setCountry] = useState("");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
-  const [results, setResults] = useState<InvitableClub[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    results: InvitableClub[];
+    failed: boolean;
+  } | null>(null);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const countryEdited = useRef(false);
+  const competition = data.competitions.find((item) => item.id === competitionId);
+  const selectedCompetitionId = competition?.id ?? "";
+  const key = JSON.stringify([invitationSearchKey(selectedCompetitionId, query, country), retry]);
+  const enabled = Boolean(selectedCompetitionId && (query.trim().length >= 2 || country));
+  const current = enabled && snapshot?.key === key ? snapshot : null;
+  const results = current?.results ?? [];
+  const searching = enabled && !current;
+  const searchError = current?.failed === true;
+  const locked = disabled || busy || !competition;
 
   useEffect(() => {
+    let active = true;
     void loadOrganisationPlace(data.organisationId)
-      .then((place) => setCountry((current) => current || place.country))
+      .then((place) => {
+        if (active && !countryEdited.current) setCountry(place.country);
+      })
       .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [data.organisationId]);
 
-  const search = useCallback(async () => {
-    if (!competitionId || (query.trim().length < 2 && !country)) {
-      setResults([]);
-      return;
-    }
-    setSearching(true);
-    try {
-      setResults(await findClubsToInvite(competitionId, query.trim(), country));
-    } catch {
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }, [competitionId, country, query]);
-
   useEffect(() => {
-    const timer = window.setTimeout(() => void search(), 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
+    if (!enabled) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void findClubsToInvite(selectedCompetitionId, query.trim(), country)
+        .then((results) => {
+          if (active) setSnapshot({ key, results, failed: false });
+        })
+        .catch(() => {
+          if (active) setSnapshot({ key, results: [], failed: true });
+        });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [enabled, key, selectedCompetitionId, query, country]);
 
   const run = async (action: () => Promise<unknown>, done: string) => {
+    if (lock.current || locked) return;
+    lock.current = true;
     setBusy(true);
     try {
       await action();
       toast.success(done);
       await onDone();
-      await search();
+      setRetry((value) => value + 1);
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "That didn't work. Try again.");
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   };
 
   const sent = overview.sent.filter((invite) => invite.competitionId === competitionId);
-  const competition = data.competitions.find((item) => item.id === competitionId);
 
   return (
     <section
@@ -361,9 +448,11 @@ function InviteClubs({
           <span className="builder-label">Competition</span>
           <select
             className="scorer-input"
-            value={competitionId}
+            value={selectedCompetitionId}
+            disabled={disabled || busy}
             onChange={(event) => setCompetitionId(event.target.value)}
           >
+            {!competition && <option value="">Choose a competition</option>}
             {data.competitions.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name} · {item.seasonName}
@@ -376,7 +465,11 @@ function InviteClubs({
           <select
             className="scorer-input"
             value={country}
-            onChange={(event) => setCountry(event.target.value)}
+            disabled={disabled || busy}
+            onChange={(event) => {
+              countryEdited.current = true;
+              setCountry(event.target.value);
+            }}
           >
             <option value="">Any country</option>
             {[...liveCountryCodes]
@@ -395,7 +488,9 @@ function InviteClubs({
             <Search className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
             <input
               className="scorer-input"
+              type="search"
               value={query}
+              disabled={disabled || busy}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="e.g. Kingsmead or Lahore"
             />
@@ -406,6 +501,7 @@ function InviteClubs({
           <input
             className="scorer-input"
             maxLength={500}
+            disabled={disabled || busy}
             value={message}
             onChange={(event) => setMessage(event.target.value)}
             placeholder="Saturday T20s from May, £150 entry per team"
@@ -415,15 +511,11 @@ function InviteClubs({
       {kind === "league" && competition && (
         <button
           type="button"
-          className="action-secondary mt-3"
-          disabled={busy}
+          className="action-secondary mt-3 min-h-11"
+          disabled={locked}
           onClick={() =>
             void run(async () => {
-              const count = await inviteLeagueClubs(competition.id, message);
-              if (count === 0)
-                throw new Error(
-                  "Every member club is already invited (or you have no approved member clubs yet).",
-                );
+              requireInvitationCount(await inviteLeagueClubs(competition.id, message));
             }, "Member clubs invited.")
           }
         >
@@ -432,9 +524,23 @@ function InviteClubs({
       )}
       <div className="mt-4">
         {searching ? (
-          <p className="text-sm text-slate-400">
+          <p role="status" className="text-sm text-slate-400">
             <LoaderCircle className="mr-1 inline size-4 animate-spin" /> Searching…
           </p>
+        ) : searchError ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-amber-200">
+              Club search unavailable. Results have not been verified.
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              disabled={locked}
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Retry search
+            </button>
+          </div>
         ) : results.length > 0 ? (
           <ul className="grid gap-2 md:grid-cols-2">
             {results.map((club) => {
@@ -464,11 +570,14 @@ function InviteClubs({
                   ) : (
                     <button
                       type="button"
-                      className="app-chip-button shrink-0"
-                      disabled={busy}
+                      className="app-chip-button min-h-11 shrink-0"
+                      disabled={locked}
                       onClick={() =>
                         void run(
-                          () => inviteClubs(competitionId, [club.id], message),
+                          async () =>
+                            requireInvitationCount(
+                              await inviteClubs(competitionId, [club.id], message),
+                            ),
                           `${club.name} invited.`,
                         )
                       }
@@ -522,8 +631,8 @@ function InviteClubs({
                   {invite.status === "pending" && (
                     <button
                       type="button"
-                      className="app-chip-button"
-                      disabled={busy}
+                      className="app-chip-button min-h-11"
+                      disabled={locked}
                       onClick={() =>
                         void run(() => withdrawInvite(invite.id), "Invitation withdrawn.")
                       }
@@ -534,11 +643,14 @@ function InviteClubs({
                   {(invite.status === "declined" || invite.status === "withdrawn") && (
                     <button
                       type="button"
-                      className="app-chip-button"
-                      disabled={busy}
+                      className="app-chip-button min-h-11"
+                      disabled={locked}
                       onClick={() =>
                         void run(
-                          () => inviteClubs(competitionId, [invite.clubId], message),
+                          async () =>
+                            requireInvitationCount(
+                              await inviteClubs(competitionId, [invite.clubId], message),
+                            ),
                           `${invite.clubName} invited again.`,
                         )
                       }
