@@ -8,7 +8,10 @@ import {
 
 test("a zero-row response is not a confirmed write", () => {
   assert.throws(() => requireUmpireReceipt(null), /could not be confirmed/);
+  assert.throws(() => requireUmpireReceipt(undefined), /could not be confirmed/);
   assert.deepEqual(requireUmpireReceipt({ id: "appointment" }), { id: "appointment" });
+  assert.equal(requireUmpireReceipt(0), 0);
+  assert.equal(requireUmpireReceipt(false), false);
 });
 
 test("payment confirmation requires the requested appointment and recorded status", () => {
