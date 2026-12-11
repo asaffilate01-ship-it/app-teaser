@@ -21,7 +21,10 @@ function check(result: { error: { message: string } | null }) {
 }
 
 /** A zero-row write is not evidence of an accepted change. */
-function receipt<T>(result: { data: T | null; error: { message: string } | null }): T {
+function receipt<T>(result: {
+  data: T;
+  error: { message: string } | null;
+}): NonNullable<T> {
   check(result);
   return requireUmpireReceipt(result.data);
 }
