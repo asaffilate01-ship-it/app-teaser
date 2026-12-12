@@ -14,6 +14,7 @@ import {
 import { office, type ClubEvent } from "@/lib/club-office-cloud";
 import { changeClubEventStatus, createClubEvent } from "@/lib/club-event-cloud";
 import { eventPlanIssue } from "@/lib/club-event-plan";
+import { buildCricLumeEventDraft, draftEventTitle } from "@/lib/criclume-event-draft";
 import { personalReplyOpen } from "@/lib/personal-cricket";
 import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { EditClubEvent } from "./EditClubEvent";
@@ -66,6 +67,28 @@ function addToCalendar(event: ClubEvent) {
   link.download = `${event.title.replace(/[^\w-]+/g, "-").slice(0, 60)}.ics`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadEventPlanrDraft(event: ClubEvent, organisationId: string, manager: boolean) {
+  const draft = buildCricLumeEventDraft(event, organisationId, manager);
+  if (!draft) return void toast.error("This event is not eligible for a planning draft.");
+  const description = [
+    "Review your local EventPlanr UK draft:",
+    draftEventTitle(draft.eventKind),
+    "Start (UTC): " + draft.startsAt,
+    "End (UTC): " + (draft.endsAt ?? "Not set"),
+    "No club name, players, contacts, venue, notes or payment details are included.",
+    "Download only? Nothing is sent or booked.",
+  ].join("\n");
+  if (!window.confirm(description)) return;
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(draft, null, 2) + "\n"], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "criclume-eventplanr-draft.json";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] {
@@ -217,6 +240,16 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
                 >
                   <CalendarCheck className="size-3.5" /> Add to calendar
                 </button>
+                {manager && (event.kind === "tournament" || event.kind === "social") && (
+                  <button
+                    type="button"
+                    className="app-chip-button min-h-11"
+                    disabled={writesDisabled}
+                    onClick={() => downloadEventPlanrDraft(event, organisationId, manager)}
+                  >
+                    Prepare EventPlanr draft
+                  </button>
+                )}
               </div>
               {mine.length > 0 && (
                 <div className="mb-3 space-y-2">
