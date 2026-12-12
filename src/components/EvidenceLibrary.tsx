@@ -218,22 +218,14 @@ function EvidenceLibraryPage({
         </>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button
-          className={field}
-          disabled={loading || page === 0}
-          onClick={onPrevious}
-        >
+        <button className={field} disabled={loading || page === 0} onClick={onPrevious}>
           Previous evidence
         </button>
         <span aria-live="polite">
           Evidence page {page + 1}
           {result && !loading ? ` · ${result.files.length} files` : ""}
         </span>
-        <button
-          className={field}
-          disabled={loading || !result?.hasMore}
-          onClick={onNext}
-        >
+        <button className={field} disabled={loading || !result?.hasMore} onClick={onNext}>
           Next evidence
         </button>
       </div>

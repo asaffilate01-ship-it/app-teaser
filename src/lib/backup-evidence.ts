@@ -10,9 +10,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function unixMillis(value: unknown): number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
-    ? value * 1000
-    : NaN;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value * 1000 : NaN;
 }
 
 export function evaluateManagedBackup(value: unknown, nowMs: number): BackupEvidence {
