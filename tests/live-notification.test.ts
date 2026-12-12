@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  browserAlertStatus,
-  requestBrowserAlertPermission,
-} from "../src/lib/live-notification.ts";
+import { browserAlertStatus, requestBrowserAlertPermission } from "../src/lib/live-notification.ts";
 
 test("blocked browser permission cannot enable alerts, but saved intent can be removed", () => {
   for (const permission of ["denied", "unsupported", null] as const) {
