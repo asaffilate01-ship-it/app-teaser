@@ -335,10 +335,7 @@ function Heading({
   );
 }
 
-type PerformInvitation = (
-  action: () => Promise<unknown>,
-  done: string,
-) => Promise<boolean>;
+type PerformInvitation = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
 
 function ReceivedRow({
   invite,
@@ -366,7 +363,9 @@ function ReceivedRow({
     try {
       await perform(
         () => answerInvite(invite.id, accept, accept ? selected : []),
-        accept ? `Invitation response saved for ${invite.competition}.` : "Invitation response saved.",
+        accept
+          ? `Invitation response saved for ${invite.competition}.`
+          : "Invitation response saved.",
       );
     } finally {
       setBusy(false);
