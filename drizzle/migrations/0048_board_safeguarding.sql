@@ -27,7 +27,10 @@ CREATE POLICY board_posts_insert ON public.board_posts FOR INSERT TO authenticat
 
 -- A member can close an authorised open post but cannot change its identity,
 -- creator, club, kind, expiry or content. Existing personal adverts can be closed.
-REVOKE UPDATE ON public.board_posts FROM PUBLIC, anon, authenticated;
+-- Hosted default table grants also include TRUNCATE, which is outside RLS.
+-- Explicitly reduce browser-role privileges to the actual workflow.
+REVOKE ALL ON public.board_posts FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.board_posts TO authenticated;
 GRANT UPDATE (status) ON public.board_posts TO authenticated;
 
 DROP POLICY board_posts_update ON public.board_posts;

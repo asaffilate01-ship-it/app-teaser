@@ -37,6 +37,8 @@ try {
   const end = original.indexOf("DROP TRIGGER IF EXISTS audit_point_adjustments", start);
   assert.ok(start >= 0 && end > start);
   await db.exec(original.slice(start, end));
+  // Mirror the broad default hosted grants confirmed by read-only inspection.
+  await db.exec("grant all on public.board_posts to anon, authenticated");
   await db.query(
     "insert into public.board_posts(id,kind,title,poster_name,created_by,contact) values($1,'player_available','Fixture personal','Fixture',$2,'private fixture contact')",
     [privateId, c],
@@ -89,6 +91,8 @@ try {
   assert.equal((await asUser(c, () => db.query("update public.board_posts set status='closed' where id=$1 returning id", [privateId]))).rows.length, 1);
   assert.equal((await asUser(b, () => db.query("select id from public.board_posts where id=$1", [privateId]))).rows.length, 0);
   await assert.rejects(() => asUser("", () => db.query("select id from public.board_posts"), "anon"), denied);
+  await assert.rejects(() => asUser(a, () => db.exec("truncate public.board_posts")), denied);
+  await assert.rejects(() => asUser("", () => db.exec("truncate public.board_posts"), "anon"), denied);
   assert.equal((await db.query("select count(*)::int as count from public.board_posts")).rows[0].count, 3);
   console.log("Board safeguards: personal privacy, club scope, bounded publication, immutable ownership, closure and anonymous denial passed.");
 } finally {
