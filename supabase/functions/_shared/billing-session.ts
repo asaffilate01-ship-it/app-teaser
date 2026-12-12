@@ -56,7 +56,12 @@ function hostedUrl(value: unknown, host: string): string {
 
 export function verifiedCheckoutSession(
   value: unknown,
-  expected: { organisationId: string; customerId?: string | null; successUrl: string; cancelUrl: string },
+  expected: {
+    organisationId: string;
+    customerId?: string | null;
+    successUrl: string;
+    cancelUrl: string;
+  },
 ) {
   const session = record(value);
   const metadata = record(session?.["metadata"]);
