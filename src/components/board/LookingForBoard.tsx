@@ -166,12 +166,7 @@ export function LookingForBoard({
       if (input.created_by !== userId) throw new Error("Account changed");
       pending.current = input;
       setUnconfirmed(true);
-      const read = () =>
-        db
-          .from("board_posts")
-          .select("*")
-          .eq("id", input.id)
-          .maybeSingle();
+      const read = () => db.from("board_posts").select("*").eq("id", input.id).maybeSingle();
       const existing = await read();
       if (existing.error) throw existing.error;
       let receipt = existing.data;
