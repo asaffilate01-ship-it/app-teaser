@@ -44,10 +44,12 @@ test("RPC count parsing retains zero but rejects coercion", () => {
 
 test("invitation counts and filters keep unknown statuses visible only under All", () => {
   const statuses = ["pending", "accepted", "withdrawn", "declined", "unrecognized"];
-  assert.deepEqual(
-    invitationSummary(statuses.map((status) => ({ status }))),
-    { pending: 1, accepted: 1, closed: 2, unknown: 1 },
-  );
+  assert.deepEqual(invitationSummary(statuses.map((status) => ({ status }))), {
+    pending: 1,
+    accepted: 1,
+    closed: 2,
+    unknown: 1,
+  });
   assert.deepEqual(
     statuses.filter((status) => matchesInvitationFilter(status, "closed")),
     ["withdrawn", "declined"],
