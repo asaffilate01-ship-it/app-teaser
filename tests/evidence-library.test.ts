@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultEvidenceFilters, evidencePageRequest } from "../src/lib/evidence-library.ts";
+import {
+  defaultEvidenceFilters,
+  evidenceLibraryPageKey,
+  evidenceLibraryScopeKey,
+  evidencePageRequest,
+} from "../src/lib/evidence-library.ts";
 test("evidence pages fetch one sentinel row without skipping a displayed item", () => {
   assert.deepEqual(evidencePageRequest(defaultEvidenceFilters, 0), {
     from: 0,
@@ -31,4 +36,32 @@ test("filenames are literal substrings, including SQL pattern characters", () =>
   assert.throws(() =>
     evidencePageRequest({ ...defaultEvidenceFilters, people: "invalid" as "adult" }, 0),
   );
+});
+
+test("private evidence query boundaries change with every scope, filter and revision", () => {
+  assert.notEqual(
+    evidenceLibraryScopeKey("club-a", "match-a"),
+    evidenceLibraryScopeKey("club-b", "match-a"),
+  );
+  assert.notEqual(
+    evidenceLibraryScopeKey("club-a", "match-a"),
+    evidenceLibraryScopeKey("club-a", "match-b"),
+  );
+  assert.notEqual(evidenceLibraryScopeKey("a:b", "c"), evidenceLibraryScopeKey("a", "b:c"));
+  const key = evidenceLibraryPageKey(defaultEvidenceFilters, 0, 1, 0);
+  assert.notEqual(
+    key,
+    evidenceLibraryPageKey({ ...defaultEvidenceFilters, search: "clip" }, 0, 1, 0),
+  );
+  assert.notEqual(
+    key,
+    evidenceLibraryPageKey({ ...defaultEvidenceFilters, kind: "video" }, 0, 1, 0),
+  );
+  assert.notEqual(
+    key,
+    evidenceLibraryPageKey({ ...defaultEvidenceFilters, people: "junior" }, 0, 1, 0),
+  );
+  assert.notEqual(key, evidenceLibraryPageKey(defaultEvidenceFilters, 1, 1, 0));
+  assert.notEqual(key, evidenceLibraryPageKey(defaultEvidenceFilters, 0, 2, 0));
+  assert.notEqual(key, evidenceLibraryPageKey(defaultEvidenceFilters, 0, 1, 1));
 });

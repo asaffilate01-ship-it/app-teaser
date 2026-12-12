@@ -22,3 +22,18 @@ export function evidencePageRequest(filters: EvidenceFilters, page: number) {
     pattern: search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : null,
   };
 }
+
+/** Changing organisation or match discards all private library state. */
+export function evidenceLibraryScopeKey(organisationId: string, matchId: string): string {
+  return JSON.stringify([organisationId, matchId]);
+}
+
+/** Changing the query, evidence revision or retry remounts the result boundary. */
+export function evidenceLibraryPageKey(
+  filters: EvidenceFilters,
+  page: number,
+  version: number,
+  retry: number,
+): string {
+  return JSON.stringify([filters.search, filters.kind, filters.people, page, version, retry]);
+}

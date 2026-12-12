@@ -149,34 +149,24 @@ export function canCheckIntegrationReadiness(role: PlatformRole): boolean {
 
 export const releaseEvidencePhases = [
   {
-    title: "1. Infrastructure",
+    title: "P0 — Production foundation",
     checks: ["core", "backup"],
     evidence:
-      "Confirm deployed schema, TLS, monitoring, access policies and database/Storage restore.",
+      "Verify current deployment, migration parity, CI, RLS and database/Storage restoration.",
   },
   {
-    title: "2. Match-day reliability",
-    checks: ["core"],
-    evidence:
-      "Test two-device scoring, offline replay, conflicts, corrections and result sign-off.",
-  },
-  {
-    title: "3. Role-based workspaces",
+    title: "P1 — Premium product experience",
     checks: ["core", "analysis"],
-    evidence: "Test each authorised role, tenant switching, safeguarding and restricted records.",
+    evidence:
+      "Verify role navigation, phone bottom menu, tablet/desktop layouts and accessibility.",
   },
   {
-    title: "4. Native and PWA",
-    checks: [],
-    evidence: "Test supported iOS/Android devices, offline installation and signed native builds.",
+    title: "P2 — Scoring and live cricket",
+    checks: ["core", "rain"],
+    evidence: "Test full two-device matches, offline replay, disputes and public scoreboards.",
   },
   {
-    title: "5. Club commerce",
-    checks: ["billing", "email"],
-    evidence: "Reconcile test payments, subscription changes, receipts and webhook retries.",
-  },
-  {
-    title: "6. Broadcasting",
+    title: "P3 — Vision and broadcasting",
     checks: [
       "media",
       "video",
@@ -186,19 +176,60 @@ export const releaseEvidencePhases = [
       "private-media-import",
     ],
     evidence:
-      "Test consented camera pairing, network recovery, recording, private storage and deletion.",
+      "Verify consent, camera capture, private storage, synchronisation, deletion and replay.",
   },
   {
-    title: "7. AI and MCP",
+    title: "P4 — AI and intelligence",
     checks: ["intelligence", "omniqora", "omniqora-link", "mcp", "paid-ai"],
     evidence:
-      "Verify tenant credentials, worker certification, privacy, budget limits and read-only tools.",
+      "Verify scoped tenant admission, evidence tools, model budgets and actual usage receipts.",
   },
   {
-    title: "8. Public experience",
+    title: "P5 — Clubs, leagues and academies",
+    checks: ["core"],
+    evidence:
+      "Complete organisation onboarding, fixtures, officials, training and guardian workflows.",
+  },
+  {
+    title: "P6 — Payments and commerce",
+    checks: ["billing"],
+    evidence: "Reconcile authorised payments, subscriptions, tickets, fees and entitlements.",
+  },
+  {
+    title: "P7 — Integration ecosystem",
+    checks: ["email"],
+    evidence:
+      "Verify approved receiving APIs, signed events, consent, replay protection and revocation.",
+  },
+  {
+    title: "P8 — Production acceptance",
+    checks: ["core", "backup"],
+    evidence:
+      "Complete two-organisation field pilot, security tests, monitoring and recovery rehearsal.",
+  },
+  {
+    title: "P9 — Native mobile distribution",
+    checks: [],
+    evidence:
+      "Test native capture, signed iOS/Android builds, privacy declarations and closed testing.",
+  },
+  {
+    title: "P10 — Advanced cricket analytics",
+    checks: ["analysis", "media"],
+    evidence:
+      "Calibrate tracking and validate performance metrics; never imply unvalidated officiating.",
+  },
+  {
+    title: "P11 — White-label and internationalisation",
     checks: ["core", "rain"],
     evidence:
-      "Test public scores, publication revocation, accessibility, sharing and fixture calendars.",
+      "Verify regional rules, currencies, translated flows, tenant domains and entitlements.",
+  },
+  {
+    title: "P12 — Commercial launch and scale",
+    checks: ["billing", "email", "backup"],
+    evidence:
+      "Verify customer onboarding, operational support, recovery, reliability and commercial approval.",
   },
 ] as const;
 
