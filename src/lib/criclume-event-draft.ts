@@ -31,8 +31,7 @@ export function parseCricLumeEventDraft(raw: string): CricLumeEventDraft | null 
     target !== "eventplanr-uk" ||
     (eventKind !== "tournament" && eventKind !== "social") ||
     !canonicalInstant(startsAt) ||
-    (endsAt !== null &&
-      (!canonicalInstant(endsAt) || Date.parse(endsAt) <= Date.parse(startsAt)))
+    (endsAt !== null && (!canonicalInstant(endsAt) || Date.parse(endsAt) <= Date.parse(startsAt)))
   )
     return null;
   return { schema, target, eventKind, startsAt, endsAt };
