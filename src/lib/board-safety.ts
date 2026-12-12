@@ -103,3 +103,23 @@ export function boardReceiptMatches(
       receipt.status === status,
   );
 }
+
+/** A recovered create must match the entire original submitted draft, not just its ID. */
+export function boardDraftReceiptMatches(
+  receipt: NonNullable<ReturnType<typeof boardDraftInput>> | null,
+  expected: NonNullable<ReturnType<typeof boardDraftInput>>,
+): boolean {
+  if (!receipt || !boardReceiptMatches(receipt, expected, "open")) return false;
+  const fields = [
+    "title",
+    "poster_name",
+    "detail",
+    "country_code",
+    "region",
+    "town",
+    "play_date",
+    "format",
+    "contact",
+  ] as const;
+  return fields.every((field) => receipt[field] === expected[field]);
+}

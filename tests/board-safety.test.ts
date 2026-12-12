@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boardCanClose, boardDraftInput, boardReceiptMatches } from "../src/lib/board-safety.ts";
+import {
+  boardCanClose,
+  boardDraftInput,
+  boardDraftReceiptMatches,
+  boardReceiptMatches,
+} from "../src/lib/board-safety.ts";
 
 const form = {
   kind: "match_wanted",
@@ -44,4 +49,13 @@ test("post closure and receipt verification cannot confuse different owners or c
   assert.equal(boardReceiptMatches({ ...row, created_by: "other" }, row, "open"), false);
   assert.equal(boardReceiptMatches({ ...row, organisation_id: "other" }, row, "open"), false);
   assert.equal(boardReceiptMatches(null, row, "open"), false);
+});
+
+test("a recovered post must match every original draft field", () => {
+  const row = boardDraftInput(form, "club", "Club", "user", true, "post");
+  assert.ok(row);
+  assert.equal(boardDraftReceiptMatches(row, row), true);
+  assert.equal(boardDraftReceiptMatches({ ...row, title: "Changed" }, row), false);
+  assert.equal(boardDraftReceiptMatches({ ...row, contact: "Other contact" }, row), false);
+  assert.equal(boardDraftReceiptMatches({ ...row, status: "closed" }, row), false);
 });

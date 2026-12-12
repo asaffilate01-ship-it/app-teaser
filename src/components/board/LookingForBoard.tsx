@@ -4,7 +4,12 @@ import { CalendarDays, Megaphone, Plus, Search, Trash2 } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
 import { can, type PlatformRole } from "@/lib/platform";
 import { countryFlag } from "@/lib/live-centre";
-import { boardCanClose, boardDraftInput, boardReceiptMatches } from "@/lib/board-safety";
+import {
+  boardCanClose,
+  boardDraftInput,
+  boardDraftReceiptMatches,
+  boardReceiptMatches,
+} from "@/lib/board-safety";
 import { Empty, OfficeCard, OfficeField, Pill, day } from "@/components/office/ui";
 
 interface Post {
@@ -52,6 +57,7 @@ export function LookingForBoard({
   } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const scope = useRef({ active: false, writing: false });
   const pending = useRef<ReturnType<typeof boardDraftInput>>(null);
   const [filter, setFilter] = useState<{ kind: string; country: string; town: string }>({
@@ -159,10 +165,11 @@ export function LookingForBoard({
     void runWrite(async (userId) => {
       if (input.created_by !== userId) throw new Error("Account changed");
       pending.current = input;
+      setUnconfirmed(true);
       const read = () =>
         db
           .from("board_posts")
-          .select("id,organisation_id,created_by,kind,status")
+          .select("*")
           .eq("id", input.id)
           .maybeSingle();
       const existing = await read();
@@ -176,9 +183,10 @@ export function LookingForBoard({
           throw inserted.error ?? verified.error ?? new Error("Post not confirmed");
         receipt = verified.data;
       }
-      if (!boardReceiptMatches(receipt, input, "open")) throw new Error("Post not confirmed");
+      if (!boardDraftReceiptMatches(receipt, input)) throw new Error("Post not confirmed");
       pending.current = null;
       if (!scope.current.active) return;
+      setUnconfirmed(false);
       toast.success("Club post confirmed");
       setOpen(false);
       setForm({ ...form, title: "", detail: "", date: "", contact: "" });
@@ -186,11 +194,16 @@ export function LookingForBoard({
   };
 
   const closePost = (post: Post) => {
-    if (!me || !boardCanClose(post, organisationId, me, manager)) return;
+    if (!me || unconfirmed || !boardCanClose(post, organisationId, me, manager)) return;
     if (!window.confirm("Close this post?")) return;
     void runWrite(async (userId) => {
       if (!boardCanClose(post, organisationId, userId, manager)) throw new Error("Wrong scope");
-      const { error } = await db.from("board_posts").update({ status: "closed" }).eq("id", post.id);
+      const { error } = await db
+        .from("board_posts")
+        .update({ status: "closed" })
+        .eq("id", post.id)
+        .eq("created_by", post.created_by)
+        .eq("kind", post.kind);
       if (error) throw error;
       const receipt = await db
         .from("board_posts")
@@ -218,7 +231,7 @@ export function LookingForBoard({
           <button
             type="button"
             className="action-primary min-h-11"
-            disabled={busy || !me}
+            disabled={busy || !me || unconfirmed}
             onClick={() => setOpen(!open)}
           >
             <Plus className="size-4" /> New club post
@@ -227,7 +240,7 @@ export function LookingForBoard({
       </div>
       {open && manager && (
         <OfficeCard title="New club post">
-          <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-3">
+          <fieldset disabled={busy || unconfirmed} className="grid gap-3 sm:grid-cols-3">
             <OfficeField label="Type">
               <select
                 className="scorer-input"
@@ -323,13 +336,18 @@ export function LookingForBoard({
             Use an authorised club contact, not a junior or personal contact. Signed-in users can
             read this advert. An unconfirmed submission will retry the original draft.
           </p>
+          {unconfirmed && (
+            <p role="status" className="office-meta mt-2">
+              Original draft locked until its submission is reconciled. Retry without editing.
+            </p>
+          )}
           <button
             type="button"
             className="action-primary mt-3"
             disabled={busy || !me || form.title.trim().length < 3}
             onClick={() => void post()}
           >
-            <Megaphone className="size-4" /> {busy ? "Checking…" : "Publish club post"}
+            <Megaphone className="size-4" /> {busy ? "Checking…" : unconfirmed ? "Retry original post" : "Publish club post"}
           </button>
         </OfficeCard>
       )}
@@ -409,7 +427,7 @@ export function LookingForBoard({
                 <button
                   type="button"
                   className="app-chip-button mt-2 min-h-11"
-                  disabled={busy}
+                  disabled={busy || unconfirmed}
                   onClick={() => closePost(p)}
                 >
                   <Trash2 className="size-3.5" /> Close post
