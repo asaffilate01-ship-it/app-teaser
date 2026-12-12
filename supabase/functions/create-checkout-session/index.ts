@@ -7,6 +7,12 @@ import {
   requireTrustedOrigin,
 } from "../_shared/http.ts";
 import { requireOrganisationRole, requireUser } from "../_shared/supabase.ts";
+import {
+  billingManagerRoles,
+  billingOrganisationId,
+  scopedBillingReturn,
+  verifiedCheckoutSession,
+} from "../_shared/billing-session.ts";
 
 Deno.serve(async (request) => {
   const options = handleOptions(request);
@@ -24,21 +30,26 @@ Deno.serve(async (request) => {
       successUrl?: string;
       cancelUrl?: string;
     };
-    if (!body.organisationId || !body.priceId || !body.successUrl || !body.cancelUrl)
+    const organisationId = billingOrganisationId(body?.organisationId);
+    if (!organisationId || !body?.priceId || !body.successUrl || !body.cancelUrl)
       throw new Error("Organisation, price and return URLs are required.");
     if (body.priceId !== configuredPriceId) throw new Error("The selected plan is not available.");
-    const successUrl = allowedRedirect(body.successUrl, "Checkout success URL");
-    const cancelUrl = allowedRedirect(body.cancelUrl, "Checkout cancellation URL");
-    await requireOrganisationRole(client, user.id, body.organisationId, [
-      "owner",
-      "league_admin",
-      "club_admin",
-    ]);
+    await requireOrganisationRole(client, user.id, organisationId, [...billingManagerRoles]);
+    const successUrl = allowedRedirect(
+      scopedBillingReturn(body.successUrl, organisationId, "success"),
+      "Checkout success URL",
+    );
+    const cancelUrl = allowedRedirect(
+      scopedBillingReturn(body.cancelUrl, organisationId, "cancelled"),
+      "Checkout cancellation URL",
+    );
+    if (new URL(successUrl).origin !== new URL(cancelUrl).origin)
+      throw new Error("Billing return origins must match.");
 
     const { data: subscription, error: subscriptionError } = await client
       .from("subscriptions")
       .select("stripe_customer_id,status")
-      .eq("organisation_id", body.organisationId)
+      .eq("organisation_id", organisationId)
       .maybeSingle();
     if (subscriptionError) throw subscriptionError;
     if (
@@ -58,9 +69,9 @@ Deno.serve(async (request) => {
       "line_items[0][quantity]": "1",
       success_url: successUrl,
       cancel_url: cancelUrl,
-      "subscription_data[metadata][organisation_id]": body.organisationId,
-      "metadata[organisation_id]": body.organisationId,
-      client_reference_id: body.organisationId,
+      "subscription_data[metadata][organisation_id]": organisationId,
+      "metadata[organisation_id]": organisationId,
+      client_reference_id: organisationId,
       allow_promotion_codes: "true",
     });
     if (subscription?.stripe_customer_id)
@@ -77,10 +88,17 @@ Deno.serve(async (request) => {
       },
       body: parameters,
     });
-    const session = await stripeResponse.json();
     if (!stripeResponse.ok)
-      throw new Error(session.error?.message ?? "Stripe checkout could not be created.");
-    return json({ id: session.id, url: session.url }, 200, request);
+      return json({ error: "Stripe checkout could not be confirmed." }, 503, request);
+    const session = verifiedCheckoutSession(await stripeResponse.json(), {
+      organisationId,
+      customerId: subscription?.stripe_customer_id ?? null,
+      successUrl,
+      cancelUrl,
+    });
+    const response = json(session, 200, request);
+    response.headers.set("cache-control", "no-store");
+    return response;
   } catch (error) {
     return errorResponse(error, 400, request);
   }
