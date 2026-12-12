@@ -347,7 +347,8 @@ export function LookingForBoard({
             disabled={busy || !me || form.title.trim().length < 3}
             onClick={() => void post()}
           >
-            <Megaphone className="size-4" /> {busy ? "Checking…" : unconfirmed ? "Retry original post" : "Publish club post"}
+            <Megaphone className="size-4" />{" "}
+            {busy ? "Checking…" : unconfirmed ? "Retry original post" : "Publish club post"}
           </button>
         </OfficeCard>
       )}
@@ -396,7 +397,9 @@ export function LookingForBoard({
           </button>
         </div>
       ) : posts === null ? (
-        <p role="status" className="office-meta">Loading…</p>
+        <p role="status" className="office-meta">
+          Loading…
+        </p>
       ) : posts.length === 0 ? (
         <Empty>Nothing posted here yet.</Empty>
       ) : (

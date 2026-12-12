@@ -33,7 +33,10 @@ test("club posting requires manager permission and valid bounded data", () => {
     { date: "2027-02-30" },
     { contact: "x".repeat(201) },
   ]) {
-    assert.equal(boardDraftInput({ ...form, ...change }, "club", "Club", "user", true, "post"), null);
+    assert.equal(
+      boardDraftInput({ ...form, ...change }, "club", "Club", "user", true, "post"),
+      null,
+    );
   }
 });
 

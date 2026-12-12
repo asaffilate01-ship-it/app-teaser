@@ -83,9 +83,9 @@ export function boardCanClose(
 ): boolean {
   return Boolean(
     row.id &&
-      userId &&
-      row.status === "open" &&
-      (row.created_by === userId || (manager && row.organisation_id === organisationId)),
+    userId &&
+    row.status === "open" &&
+    (row.created_by === userId || (manager && row.organisation_id === organisationId)),
   );
 }
 
@@ -96,17 +96,20 @@ export function boardReceiptMatches(
 ): boolean {
   return Boolean(
     receipt &&
-      receipt.id === expected.id &&
-      receipt.organisation_id === expected.organisation_id &&
-      receipt.created_by === expected.created_by &&
-      receipt.kind === expected.kind &&
-      receipt.status === status,
+    receipt.id === expected.id &&
+    receipt.organisation_id === expected.organisation_id &&
+    receipt.created_by === expected.created_by &&
+    receipt.kind === expected.kind &&
+    receipt.status === status,
   );
 }
 
+type BoardDraftReceipt = Omit<NonNullable<ReturnType<typeof boardDraftInput>>, "organisation_id"> &
+  BoardIdentity;
+
 /** A recovered create must match the entire original submitted draft, not just its ID. */
 export function boardDraftReceiptMatches(
-  receipt: NonNullable<ReturnType<typeof boardDraftInput>> | null,
+  receipt: BoardDraftReceipt | null,
   expected: NonNullable<ReturnType<typeof boardDraftInput>>,
 ): boolean {
   if (!receipt || !boardReceiptMatches(receipt, expected, "open")) return false;
