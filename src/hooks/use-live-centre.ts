@@ -203,7 +203,9 @@ export function useLiveCentre(onOpen: (slug: string) => void) {
     });
   }, []);
 
-  const setPrefs = useCallback((next: LiveAlertPrefs) => {
+  const setPrefs = useCallback((update: (current: LiveAlertPrefs) => LiveAlertPrefs) => {
+    const next = update(prefsRef.current);
+    prefsRef.current = next;
     setPrefsState(next);
     try {
       window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));

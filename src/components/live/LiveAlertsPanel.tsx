@@ -1,5 +1,11 @@
 import { Bell, BellRing, CircleDot, CloudRain, Flag, Sparkles, Trophy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  readNotificationPermission,
+  requestNotificationPermission,
+  useNotificationPermission,
+} from "@/hooks/use-notification-permission";
+import { browserAlertStatus } from "@/lib/live-notification";
 import { liveAlertKinds, type LiveAlertKind, type LiveAlertPrefs } from "@/lib/live-centre";
 import type { FeedEvent } from "@/hooks/use-live-centre";
 
@@ -22,28 +28,59 @@ export function LiveAlertsPanel({
   followingCount,
 }: {
   prefs: LiveAlertPrefs;
-  setPrefs: (prefs: LiveAlertPrefs) => void;
+  setPrefs: (update: (current: LiveAlertPrefs) => LiveAlertPrefs) => void;
   feed: FeedEvent[];
   onOpen: (slug: string) => void;
   followingCount: number;
 }) {
-  const [permission, setPermission] = useState<string>("default");
+  const permission = useNotificationPermission();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const scope = useRef({ active: false, locked: false, request: 0 });
   useEffect(() => {
-    setPermission("Notification" in window ? Notification.permission : "unsupported");
+    const current = scope.current;
+    current.active = true;
+    return () => {
+      current.active = false;
+      current.locked = false;
+      current.request += 1;
+    };
   }, []);
+  const browser = browserAlertStatus(permission, prefs.browser);
 
   const toggleBrowser = async () => {
+    const current = scope.current;
+    if (!current.active || current.locked) return;
+    setMessage("");
     if (prefs.browser) {
-      setPrefs({ ...prefs, browser: false });
+      setPrefs((latest) => ({ ...latest, browser: false }));
       return;
     }
-    if (!("Notification" in window)) return;
-    const result =
-      Notification.permission === "default"
-        ? await Notification.requestPermission()
-        : Notification.permission;
-    setPermission(result);
-    if (result === "granted") setPrefs({ ...prefs, browser: true });
+    const before = readNotificationPermission();
+    if (before !== "default" && before !== "granted") {
+      setMessage("Browser permission is unavailable. Check your browser settings.");
+      return;
+    }
+    current.locked = true;
+    const request = ++current.request;
+    setBusy(true);
+    const active = () => current.active && current.request === request;
+    try {
+      const result = await requestNotificationPermission();
+      if (!active()) return;
+      if (result === "granted") {
+        setPrefs((latest) => ({ ...latest, browser: true }));
+      } else {
+        setMessage("Notifications were not enabled. Check your browser permissions and retry.");
+      }
+    } catch {
+      if (active()) setMessage("The permission request failed. No alert setting was enabled.");
+    } finally {
+      if (active()) {
+        current.locked = false;
+        setBusy(false);
+      }
+    }
   };
 
   return (
@@ -61,7 +98,10 @@ export function LiveAlertsPanel({
               className="live-toggle"
               aria-pressed={prefs.kinds[kind.id]}
               onClick={() =>
-                setPrefs({ ...prefs, kinds: { ...prefs.kinds, [kind.id]: !prefs.kinds[kind.id] } })
+                setPrefs((latest) => ({
+                  ...latest,
+                  kinds: { ...latest.kinds, [kind.id]: !latest.kinds[kind.id] },
+                }))
               }
             >
               {kind.label}
@@ -73,7 +113,7 @@ export function LiveAlertsPanel({
             type="button"
             role="radio"
             aria-checked={prefs.scope === "all"}
-            onClick={() => setPrefs({ ...prefs, scope: "all" })}
+            onClick={() => setPrefs((latest) => ({ ...latest, scope: "all" }))}
           >
             All matches
           </button>
@@ -81,28 +121,32 @@ export function LiveAlertsPanel({
             type="button"
             role="radio"
             aria-checked={prefs.scope === "following"}
-            onClick={() => setPrefs({ ...prefs, scope: "following" })}
+            onClick={() => setPrefs((latest) => ({ ...latest, scope: "following" }))}
           >
             Followed ({followingCount})
           </button>
         </div>
-        {permission !== "unsupported" && (
-          <label className="rule-toggle mt-3">
-            <input
-              type="checkbox"
-              checked={prefs.browser}
-              disabled={permission === "denied"}
-              onChange={() => void toggleBrowser()}
-            />
-            <span>
-              <span className="rule-toggle-title">Notify me in another tab</span>
-              <span className="rule-toggle-hint">
-                {permission === "denied"
-                  ? "Notifications are blocked for this site in your browser settings."
-                  : "Shows a system notification when this page is in the background."}
-              </span>
-            </span>
-          </label>
+        <label className="rule-toggle mt-3">
+          <input
+            type="checkbox"
+            checked={prefs.browser}
+            disabled={busy || !browser.canChange}
+            onChange={() => void toggleBrowser()}
+          />
+          <span>
+            <span className="rule-toggle-title">Notify me in another tab</span>
+            <span className="rule-toggle-hint">{browser.hint}</span>
+          </span>
+        </label>
+        {busy && (
+          <p role="status" className="mt-2 text-xs scoreboard-muted">
+            Checking browser permission…
+          </p>
+        )}
+        {message && (
+          <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-200">
+            {message}
+          </p>
         )}
         <p className="mt-3 text-[11px] leading-4 scoreboard-muted">
           Want alerts on your phone with the page closed? Open a match and tap “Phone alerts”.
