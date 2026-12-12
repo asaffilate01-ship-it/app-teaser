@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, Mail, Search, Send, Trophy, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { getCloudClient } from "@/lib/cloud";
+import { invitationTeamLimit } from "@/lib/invitation-response";
 import {
   eligibleInvitationTeams,
   invitationSearchKey,
@@ -360,7 +361,7 @@ function ReceivedRow({
   const host = placeLine({ town: invite.hostTown ?? "", province: invite.hostRegion ?? "" });
   const answer = async (accept: boolean) => {
     if (disabled || busy || !canAnswer || invite.status !== "pending") return;
-    if (accept && selected.length === 0) return;
+    if (accept && (selected.length === 0 || selected.length > invitationTeamLimit)) return;
     setBusy(true);
     try {
       await perform(
@@ -385,7 +386,7 @@ function ReceivedRow({
           </p>
         </div>
         <span className={`office-pill ${statusTone[invite.status] ?? ""}`}>
-          {statusText[invite.status]}
+          {statusText[invite.status] ?? "Unverified"}
         </span>
       </div>
       {invite.message && (
@@ -397,10 +398,13 @@ function ReceivedRow({
         <p className="mt-2 text-sm text-emerald-200">
           Entered: {enteredNames.join(", ") || "your teams"}
         </p>
-      ) : canAnswer ? (
+      ) : canAnswer && invite.status === "pending" ? (
         <div className="mt-3">
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
             Which teams are entering?
+          </p>
+          <p role="status" className="mt-1 text-xs text-slate-300">
+            {selected.length} / {invitationTeamLimit} teams selected
           </p>
           {teams.length === 0 ? (
             <p className="mt-1 text-sm text-slate-400">Register a team under Players first.</p>
@@ -411,14 +415,18 @@ function ReceivedRow({
                   key={team.id}
                   type="button"
                   aria-pressed={selected.includes(team.id)}
-                  disabled={disabled || busy}
-                  className="builder-team min-h-11"
+                  disabled={
+                    disabled ||
+                    busy ||
+                    (selected.length >= invitationTeamLimit && !selected.includes(team.id))
+                  }
+                  className="builder-team min-h-11 max-w-full whitespace-normal break-words"
                   onClick={() =>
-                    setPicked((current) =>
-                      current.includes(team.id)
-                        ? current.filter((id) => id !== team.id)
-                        : [...current, team.id],
-                    )
+                    setPicked((current) => {
+                      const valid = eligibleInvitationTeams(current, teams);
+                      if (valid.includes(team.id)) return valid.filter((id) => id !== team.id);
+                      return valid.length < invitationTeamLimit ? [...valid, team.id] : valid;
+                    })
                   }
                 >
                   {team.name}
@@ -430,7 +438,9 @@ function ReceivedRow({
             <button
               type="button"
               className="action-primary min-h-11"
-              disabled={disabled || busy || selected.length === 0}
+              disabled={
+                disabled || busy || selected.length === 0 || selected.length > invitationTeamLimit
+              }
               onClick={() => void answer(true)}
             >
               {busy ? (
