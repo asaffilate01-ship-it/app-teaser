@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { listEvidence, type EvidenceFile } from "@/lib/analysis-cloud";
-import { defaultEvidenceFilters, type EvidenceFilters } from "@/lib/evidence-library";
+import {
+  defaultEvidenceFilters,
+  evidenceLibraryPageKey,
+  evidenceLibraryScopeKey,
+  type EvidenceFilters,
+} from "@/lib/evidence-library";
 const field = "rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white";
-export function EvidenceLibrary({
-  organisationId,
-  matchId,
-  version,
-  busy,
-  onOpen,
-  onSelect,
-  onRemove,
-}: {
+type EvidenceLibraryProps = {
   organisationId: string;
   matchId: string;
   version: number;
@@ -18,38 +15,24 @@ export function EvidenceLibrary({
   onOpen: (file: EvidenceFile) => void;
   onSelect: (file: EvidenceFile) => void;
   onRemove: (file: EvidenceFile) => void;
-}) {
+};
+
+export function EvidenceLibrary(props: EvidenceLibraryProps) {
+  return (
+    <ScopedEvidenceLibrary
+      key={evidenceLibraryScopeKey(props.organisationId, props.matchId)}
+      {...props}
+    />
+  );
+}
+
+function ScopedEvidenceLibrary({ version, ...props }: EvidenceLibraryProps) {
   const [draft, setDraft] = useState<EvidenceFilters>({ ...defaultEvidenceFilters });
   const [filters, setFilters] = useState<EvidenceFilters>({ ...defaultEvidenceFilters });
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [result, setResult] = useState<{ files: EvidenceFile[]; hasMore: boolean } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setResult(null);
-    setError("");
-    void listEvidence(organisationId, matchId, filters, page)
-      .then((value) => {
-        if (active) setResult(value);
-      })
-      .catch(() => {
-        if (active)
-          setError(
-            "Evidence could not be loaded. Check your connection and club access, then try again.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [organisationId, matchId, filters, page, version, retry]);
   return (
-    <div className="mt-5 space-y-4" aria-busy={loading}>
+    <div className="mt-5 space-y-4">
       <form
         aria-label="Evidence library filters"
         className="grid gap-3 sm:grid-cols-2"
@@ -57,6 +40,7 @@ export function EvidenceLibrary({
           e.preventDefault();
           setFilters({ ...draft });
           setPage(0);
+          setRetry((value) => value + 1);
         }}
       >
         <label className="grid gap-1 text-sm">
@@ -109,6 +93,7 @@ export function EvidenceLibrary({
               setDraft({ ...defaultEvidenceFilters });
               setFilters({ ...defaultEvidenceFilters });
               setPage(0);
+              setRetry((value) => value + 1);
             }}
           >
             Reset library filters
@@ -119,11 +104,68 @@ export function EvidenceLibrary({
         Search covers unexpired evidence for this match. Age categories are recorded by the
         uploader; they are not AI estimates or permission for external analysis.
       </p>
+      <EvidenceLibraryPage
+        key={evidenceLibraryPageKey(filters, page, version, retry)}
+        {...props}
+        filters={filters}
+        page={page}
+        onRetry={() => setRetry((value) => value + 1)}
+        onPrevious={() => setPage((value) => value - 1)}
+        onNext={() => setPage((value) => value + 1)}
+      />
+    </div>
+  );
+}
+
+type EvidenceLibraryPageProps = Omit<EvidenceLibraryProps, "version"> & {
+  filters: EvidenceFilters;
+  page: number;
+  onRetry: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+};
+
+function EvidenceLibraryPage({
+  organisationId,
+  matchId,
+  filters,
+  page,
+  busy,
+  onOpen,
+  onSelect,
+  onRemove,
+  onRetry,
+  onPrevious,
+  onNext,
+}: EvidenceLibraryPageProps) {
+  const [result, setResult] = useState<{ files: EvidenceFile[]; hasMore: boolean } | null>(null);
+  const [error, setError] = useState("");
+  const loading = result === null && !error;
+
+  useEffect(() => {
+    let active = true;
+    void listEvidence(organisationId, matchId, filters, page)
+      .then((value) => {
+        if (active) setResult(value);
+      })
+      .catch(() => {
+        if (active)
+          setError(
+            "Evidence could not be loaded. Check your connection and club access, then try again.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [organisationId, matchId, filters, page]);
+
+  return (
+    <div className="space-y-4" aria-busy={loading}>
       {loading && <p role="status">Loading evidence library…</p>}
       {error && (
         <div role="alert" className="text-sm text-amber-200">
           {error}{" "}
-          <button className="underline" onClick={() => setRetry((v) => v + 1)}>
+          <button className="underline" onClick={onRetry}>
             Retry library
           </button>
         </div>
@@ -176,22 +218,14 @@ export function EvidenceLibrary({
         </>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button
-          className={field}
-          disabled={loading || page === 0}
-          onClick={() => setPage((p) => p - 1)}
-        >
+        <button className={field} disabled={loading || page === 0} onClick={onPrevious}>
           Previous evidence
         </button>
         <span aria-live="polite">
           Evidence page {page + 1}
           {result && !loading ? ` · ${result.files.length} files` : ""}
         </span>
-        <button
-          className={field}
-          disabled={loading || !result?.hasMore}
-          onClick={() => setPage((p) => p + 1)}
-        >
+        <button className={field} disabled={loading || !result?.hasMore} onClick={onNext}>
           Next evidence
         </button>
       </div>

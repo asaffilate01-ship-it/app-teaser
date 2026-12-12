@@ -11,40 +11,46 @@ permissions:
 jobs:
   verify-managed-backup:
     runs-on: ubuntu-latest
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    timeout-minutes: 5
     steps:
-      - name: Require backup-monitor credentials
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify recent managed recovery evidence
         shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
+          set -euo pipefail
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
-            echo "::error::Set a fine-grained Supabase token with backups_read and the production project ref."
+            echo "::error::Missing backup monitor configuration. Set the backups_read token and existing project ref."
             exit 1
           fi
           if [ "$SUPABASE_PROJECT_REF" != "eivwnjbykohrlxavvpcr" ]; then
-            echo "::error::Refusing to verify an unrelated project; set CricLume\x27s existing Supabase project ref."
+            echo "::error::Refusing to verify an unrelated project."
             exit 1
           fi
-      - name: Verify PITR or a recent completed managed backup
-        shell: bash
-        run: |
-          response="$(curl --fail --silent --show-error \
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 45 --retry 2 --retry-max-time 90 \
             --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/backups")"
-          if [ "$(jq -r '.pitr_enabled // false' <<< "$response")" = "true" ]; then
-            echo "Point-in-time recovery is enabled."
-            exit 0
-          fi
-          latest="$(jq -r '[.backups[]? | select(.status == "COMPLETED") | .inserted_at] | sort | last // empty' <<< "$response")"
-          if [ -z "$latest" ]; then
-            echo "::error::No completed managed database backup was reported."
-            exit 1
-          fi
-          latest_epoch="$(date --date="$latest" +%s)"
-          current_epoch="$(date -u +%s)"
-          if [ $((current_epoch - latest_epoch)) -gt 129600 ]; then
-            echo "::error::The most recent completed managed backup is more than 36 hours old."
-            exit 1
-          fi
-          echo "A recent completed managed database backup was verified."
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/backups" |
+            node --experimental-strip-types --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              import { evaluateManagedBackup } from "./src/lib/backup-evidence.ts";
+              let result;
+              try {
+                result = evaluateManagedBackup(JSON.parse(readFileSync(0, "utf8")), Date.now());
+              } catch {
+                console.error("::error::Invalid backup provider response.");
+                process.exit(1);
+              }
+              if (!result.ok) {
+                console.error("::error::Managed backup evidence unavailable: " + result.reason);
+                process.exit(1);
+              }
+              console.log("Recent provider recovery point verified: " + result.kind + " / " + result.latestAt);
+              console.log("Database and private media restoration still require separate acceptance.");
+            '

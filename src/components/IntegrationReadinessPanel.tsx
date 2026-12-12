@@ -175,10 +175,11 @@ function ScopedReadinessPanel({ organisationId }: { organisationId: string }) {
           )}
           <details className="mt-4 rounded-xl border border-border p-3">
             <summary className="cursor-pointer py-2 text-sm font-semibold">
-              Eight-phase release acceptance
+              P0–P12 delivery evidence
             </summary>
             <p className="mt-2 text-xs text-muted-foreground">
-              Configuration is not release approval. Each phase still needs live tests.
+              Configuration is not release approval. This roadmap does not replace the protected
+              release gate or real operational acceptance.
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {releaseEvidence(report).map((phase) => (

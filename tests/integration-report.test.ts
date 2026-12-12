@@ -117,7 +117,7 @@ test("configuration access matches server role checks and does not grant billing
   assert.equal(canCheckIntegrationReadiness("coach"), false);
 });
 
-test("all eight release phases show missing and configured evidence without certifying deployment", () => {
+test("all 13 delivery phases show missing and configured evidence without certifying deployment", () => {
   const report = parseIntegrationReport({
     checkedAt,
     checks: [
@@ -128,11 +128,11 @@ test("all eight release phases show missing and configured evidence without cert
   });
   assert.ok(report);
   const phases = releaseEvidence(report);
-  assert.equal(phases.length, 8);
-  assert.equal(phases[3]?.checks.length, 0);
-  assert.equal(phases[6]?.checks.find((check) => check.id === "mcp")?.status, "configured");
+  assert.equal(phases.length, 13);
+  assert.equal(phases[9]?.checks.length, 0);
+  assert.equal(phases[4]?.checks.find((check) => check.id === "mcp")?.status, "configured");
   assert.equal(
-    phases[6]?.checks.find((check) => check.id === "omniqora-link")?.status,
+    phases[4]?.checks.find((check) => check.id === "omniqora-link")?.status,
     "not-returned",
   );
   assert.doesNotMatch(JSON.stringify(phases), /private value/);
