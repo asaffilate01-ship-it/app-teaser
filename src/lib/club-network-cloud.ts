@@ -1,6 +1,7 @@
 /** Club location, league links, team allowance and tournament invitations. Every rule is enforced by database RPCs. */
 import { getCloudClient } from "@/lib/cloud";
 import { readInvitationCount } from "@/lib/invitation-evidence";
+import { confirmInvitationResponse, invitationResponseTeams } from "@/lib/invitation-response";
 import { cleanPlace, type PlaceValue } from "@/lib/geo";
 import type { TeamAllowance } from "@/lib/team-types";
 
@@ -272,10 +273,18 @@ export async function inviteLeagueClubs(competitionId: string, message: string):
 }
 
 export async function withdrawInvite(inviteId: string): Promise<void> {
-  const { error } = await getCloudClient().rpc("withdraw_competition_invite", {
+  const client = getCloudClient();
+  const { error } = await client.rpc("withdraw_competition_invite", {
     p_invite: inviteId,
   });
   fail(error);
+  const receipt = await client
+    .from("competition_invites")
+    .select("id,status,team_ids")
+    .eq("id", inviteId)
+    .single();
+  fail(receipt.error);
+  confirmInvitationResponse(receipt.data, inviteId, "withdrawn");
 }
 
 export async function answerInvite(
@@ -283,10 +292,19 @@ export async function answerInvite(
   accept: boolean,
   teamIds: string[],
 ): Promise<void> {
-  const { error } = await getCloudClient().rpc("respond_competition_invite", {
+  const teams = invitationResponseTeams(accept, teamIds);
+  const client = getCloudClient();
+  const { error } = await client.rpc("respond_competition_invite", {
     p_invite: inviteId,
     p_accept: accept,
-    p_team_ids: teamIds,
+    p_team_ids: teams,
   });
   fail(error);
+  const receipt = await client
+    .from("competition_invites")
+    .select("id,status,team_ids")
+    .eq("id", inviteId)
+    .single();
+  fail(receipt.error);
+  confirmInvitationResponse(receipt.data, inviteId, accept ? "accepted" : "declined", teams);
 }
