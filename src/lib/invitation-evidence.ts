@@ -26,9 +26,12 @@ export function requireInvitationCount(value: unknown): number {
   return count;
 }
 
-export function invitationSummary(
-  rows: readonly { status: string }[],
-): { pending: number; accepted: number; closed: number; unknown: number } {
+export function invitationSummary(rows: readonly { status: string }[]): {
+  pending: number;
+  accepted: number;
+  closed: number;
+  unknown: number;
+} {
   const result = { pending: 0, accepted: 0, closed: 0, unknown: 0 };
   for (const row of rows) {
     if (row.status === "pending") result.pending++;
@@ -46,4 +49,3 @@ export function matchesInvitationFilter(status: string, filter: InvitationFilter
   if (filter === "closed") return status === "declined" || status === "withdrawn";
   return status === filter;
 }
-
