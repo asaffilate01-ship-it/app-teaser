@@ -1,5 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { collectVerifiedDashboardPages, dashboardIdBatchSize } from "@/lib/dashboard-load";
+import {
+  confirmUmpirePayment,
+  requireUmpireReceipt,
+  umpireAvailabilityId,
+} from "@/lib/umpire-evidence";
 import { defaultPanelRules, type AvailabilityStatus, type PanelRules } from "@/lib/umpires";
 
 type Tables = Database["public"]["Tables"];
@@ -12,6 +18,23 @@ export type PanelRulesRow = Tables["umpire_panel_settings"]["Row"];
 
 function check(result: { error: { message: string } | null }) {
   if (result.error) throw new Error(friendlyUmpire(result.error.message));
+}
+
+/** A zero-row write is not evidence of an accepted change. */
+function receipt<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
+  check(result);
+  return requireUmpireReceipt(result.data);
+}
+
+async function signedInUmpireAccount(): Promise<string> {
+  const auth = await supabase.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in again to verify umpire records.");
+  return auth.data.user.id;
+}
+
+async function requireSameUmpireAccount(userId: string) {
+  if ((await signedInUmpireAccount()) !== userId)
+    throw new Error("Account changed. Refresh the umpire workspace.");
 }
 
 export function friendlyUmpire(message: string): string {
@@ -50,6 +73,7 @@ export interface UmpirePanelData {
 
 /** Everything the Umpires tab needs. Row-level security limits it to managers and treasurers. */
 export async function loadUmpirePanel(organisationId: string): Promise<UmpirePanelData> {
+  const account = await signedInUmpireAccount();
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString();
   const [rules, umpires, appointments] = await Promise.all([
     supabase
@@ -57,70 +81,97 @@ export async function loadUmpirePanel(organisationId: string): Promise<UmpirePan
       .select("*")
       .eq("organisation_id", organisationId)
       .maybeSingle(),
-    supabase
-      .from("umpires")
-      .select("*")
-      .eq("organisation_id", organisationId)
-      .order("display_name"),
-    supabase
-      .from("umpire_appointments")
-      .select("*")
-      .eq("organisation_id", organisationId)
-      .gte("starts_at", since)
-      .order("starts_at")
-      .limit(2000),
+    collectVerifiedDashboardPages((from, to) =>
+      supabase
+        .from("umpires")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", organisationId)
+        .order("display_name")
+        .order("id")
+        .range(from, to),
+    ),
+    collectVerifiedDashboardPages((from, to) =>
+      supabase
+        .from("umpire_appointments")
+        .select("*", { count: "exact" })
+        .eq("organisation_id", organisationId)
+        .gte("starts_at", since)
+        .order("starts_at")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
   check(rules);
-  check(umpires);
-  check(appointments);
-  const umpireRows = (umpires.data ?? []) as UmpireRow[];
-  const userIds = umpireRows.map((row) => row.user_id).filter((id): id is string => Boolean(id));
-  let availability: AvailabilityRow[] = [];
-  if (userIds.length) {
-    const today = new Date().toISOString().slice(0, 10);
-    const result = await supabase
-      .from("umpire_availability")
-      .select("*")
-      .in("user_id", userIds)
-      .gte("day", today)
-      .limit(5000);
-    check(result);
-    availability = (result.data ?? []) as AvailabilityRow[];
+  const userIds = [
+    ...new Set(umpires.map((row) => row.user_id).filter((id): id is string => Boolean(id))),
+  ];
+  const availability: AvailabilityRow[] = [];
+  const today = new Date().toISOString().slice(0, 10);
+  for (let offset = 0; offset < userIds.length; offset += dashboardIdBatchSize) {
+    const ids = userIds.slice(offset, offset + dashboardIdBatchSize);
+    const batch = await collectVerifiedDashboardPages(async (from, to) => {
+      const result = await supabase
+        .from("umpire_availability")
+        .select("*", { count: "exact" })
+        .in("user_id", ids)
+        .gte("day", today)
+        .order("user_id")
+        .order("day")
+        .range(from, to);
+      return {
+        ...result,
+        data: result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
+      };
+    });
+    availability.push(...batch);
   }
+  await requireSameUmpireAccount(account);
   return {
     rules: rulesFrom(rules.data),
     hasRules: Boolean(rules.data),
-    umpires: umpireRows,
-    appointments: (appointments.data ?? []) as AppointmentRow[],
+    umpires,
+    appointments,
     availability,
   };
 }
 
 export const umpireOffice = {
   async saveRules(organisationId: string, rules: PanelRules) {
-    check(
+    const result = receipt(
       await supabase
         .from("umpire_panel_settings")
         .upsert(
           { organisation_id: organisationId, ...rules, guidance: rules.guidance?.trim() || null },
           { onConflict: "organisation_id" },
-        ),
+        )
+        .select("organisation_id")
+        .single(),
     );
+    if (result.organisation_id !== organisationId) throw new Error("Panel rules not confirmed.");
   },
   async addUmpire(input: UmpireInsert) {
-    check(await supabase.from("umpires").insert(input));
+    receipt(await supabase.from("umpires").insert(input).select("id").single());
   },
   async updateUmpire(id: string, patch: Tables["umpires"]["Update"]) {
-    check(await supabase.from("umpires").update(patch).eq("id", id));
+    const result = receipt(
+      await supabase.from("umpires").update(patch).eq("id", id).select("id").single(),
+    );
+    if (result.id !== id) throw new Error("Umpire change not confirmed.");
   },
   async appoint(input: AppointmentInsert) {
-    check(await supabase.from("umpire_appointments").insert(input));
+    receipt(await supabase.from("umpire_appointments").insert(input).select("id").single());
   },
   async updateAppointment(id: string, patch: Tables["umpire_appointments"]["Update"]) {
-    check(await supabase.from("umpire_appointments").update(patch).eq("id", id));
+    const result = receipt(
+      await supabase.from("umpire_appointments").update(patch).eq("id", id).select("id").single(),
+    );
+    if (result.id !== id) throw new Error("Appointment change not confirmed.");
   },
   async removeAppointment(id: string) {
-    check(await supabase.from("umpire_appointments").delete().eq("id", id));
+    const result = receipt(
+      await supabase.from("umpire_appointments").delete().eq("id", id).select("id").single(),
+    );
+    if (result.id !== id) throw new Error("Appointment removal not confirmed.");
   },
   async setPayment(
     id: string,
@@ -136,6 +187,10 @@ export const umpireOffice = {
         ...(paidOn ? { p_paid_on: paidOn } : {}),
       }),
     );
+    const recorded = receipt(
+      await supabase.from("umpire_appointments").select("id,payment_status").eq("id", id).single(),
+    );
+    confirmUmpirePayment(recorded, id, status);
   },
 };
 
@@ -155,10 +210,8 @@ export interface MyUmpireData {
 
 /** The signed-in umpire's own panels, appointments and availability (links new panels by email first). */
 export async function loadMyUmpireWork(): Promise<MyUmpireData> {
-  const { data: auth } = await supabase.auth.getUser();
-  const userId = auth.user?.id;
-  if (!userId) throw new Error("Sign in again to see your umpiring.");
-  await supabase.rpc("link_my_umpire_profiles");
+  const userId = await signedInUmpireAccount();
+  check(await supabase.rpc("link_my_umpire_profiles"));
   const panels = await supabase.rpc("my_umpire_panels");
   check(panels);
   const list = (
@@ -173,33 +226,45 @@ export async function loadMyUmpireWork(): Promise<MyUmpireData> {
     rules: rulesFrom(row.rules),
     guidance: row.rules?.guidance ?? null,
   }));
-  const umpireIds = list.map((row) => row.umpire.id);
+  const umpireIds = [...new Set(list.map((row) => row.umpire.id))];
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString();
   const today = new Date().toISOString().slice(0, 10);
-  const [appointments, availability] = await Promise.all([
-    umpireIds.length
-      ? supabase
-          .from("umpire_appointments")
-          .select("*")
-          .in("umpire_id", umpireIds)
-          .gte("starts_at", since)
-          .order("starts_at")
-          .limit(2000)
-      : Promise.resolve({ data: [], error: null }),
-    supabase
+  const appointments: AppointmentRow[] = [];
+  for (let offset = 0; offset < umpireIds.length; offset += dashboardIdBatchSize) {
+    const ids = umpireIds.slice(offset, offset + dashboardIdBatchSize);
+    const batch = await collectVerifiedDashboardPages((from, to) =>
+      supabase
+        .from("umpire_appointments")
+        .select("*", { count: "exact" })
+        .in("umpire_id", ids)
+        .gte("starts_at", since)
+        .order("starts_at")
+        .order("id")
+        .range(from, to),
+    );
+    appointments.push(...batch);
+  }
+  const availability = await collectVerifiedDashboardPages(async (from, to) => {
+    const result = await supabase
       .from("umpire_availability")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("user_id", userId)
       .gte("day", today)
-      .order("day"),
-  ]);
-  check(appointments);
-  check(availability);
+      .order("day")
+      .range(from, to);
+    return {
+      ...result,
+      data: result.data?.map((row) => ({ ...row, id: umpireAvailabilityId(row) })) ?? null,
+    };
+  });
+  await requireSameUmpireAccount(userId);
   return {
     userId,
     panels: list,
-    appointments: (appointments.data ?? []) as AppointmentRow[],
-    availability: (availability.data ?? []) as AvailabilityRow[],
+    appointments: appointments.sort(
+      (a, b) => a.starts_at.localeCompare(b.starts_at) || a.id.localeCompare(b.id),
+    ),
+    availability,
   };
 }
 
