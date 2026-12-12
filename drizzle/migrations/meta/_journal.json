@@ -344,6 +344,13 @@
       "when": 1797096540000,
       "tag": "0048_board_safeguarding",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797096540001,
+      "tag": "0049_public_api_privilege_hardening",
+      "breakpoints": true
     }
   ]
 }
