@@ -8,6 +8,7 @@ import { resolveClubHost } from "./lib/club-domains.server";
 import { frameHeaders } from "./lib/frame-policy";
 import { extendCameraConnectPolicy } from "./lib/camera-connect-policy";
 import { extendMonitoringConnectPolicy } from "./lib/monitoring-policy";
+import { offlineShellRequest, offlineShellResponse } from "./lib/offline-shell";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -118,6 +119,13 @@ export default {
         }
       }
       const handler = await getServerEntry();
+      if (url.pathname.startsWith("/offline-shell/")) {
+        const shell = offlineShellRequest(request);
+        if (!shell || !isPlatformHost(url.hostname))
+          return applySecurityHeaders(new Response("Not found", { status: 404 }));
+        const response = await handler.fetch(shell.request, env, ctx);
+        return applySecurityHeaders(offlineShellResponse(response, shell.route), "/" + shell.route, env);
+      }
       const response = await handler.fetch(request, env, ctx);
       return applySecurityHeaders(
         await normalizeCatastrophicSsrResponse(response),

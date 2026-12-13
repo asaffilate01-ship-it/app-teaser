@@ -35,3 +35,17 @@ The scorer dashboard includes a read-only offline preparation check for worker c
 ### Local browser recovery acceptance
 
 The browser matrix exercises offline scoring on an already loaded scorer, an undo, reconnect/reload persistence, download of a fictional match backup, preview before import and restoration under a distinct local ID. Browser fixtures block external network requests and service workers; this does not certify installed-PWA offline cold starts, cloud queue reconciliation, physical two-device handovers or production backup restoration. Keep those separate acceptance gates.
+
+### Installed PWA shell privacy
+
+The generated service worker precaches only dedicated, credential-free scorer and training SSR
+shells. Query-bearing navigations and other application pages are network-only; no account-specific
+HTML is written to a runtime page cache. On a failed navigation, the worker selects only an
+unambiguous marked shell in its own root-scoped precache for allowed scorer/training routes.
+Unknown or sensitive query parameters, invalid cache entries and private workspaces cannot use
+the scorer shell. Existing local score storage and unsent event queues are not cleared.
+
+Unit tests exercise credential stripping, response admission, cache scope, revision ambiguity and
+navigation fallback. These tests and a production build do not certify cold-start offline scoring
+on a real installed phone or native background camera capture. Test the deployed worker upgrade,
+airplane-mode cold restart, local queue recovery and both Android/iOS devices separately.

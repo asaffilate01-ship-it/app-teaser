@@ -30,6 +30,7 @@ export default defineConfig({
         // The Cloudflare build serves browser files from dist/client.
         outDir: "dist/client",
         workbox: {
+          cacheId: "criclume",
           globDirectory: "dist/client",
           globPatterns: [
             "assets/**/*.{js,css,woff,woff2,png,jpg,svg,webp}",
@@ -44,64 +45,47 @@ export default defineConfig({
           clientsClaim: true,
           skipWaiting: true,
           importScripts: ["/sw-extras.js"],
-          // The scorer page itself, fetched fresh from this build when the worker installs.
+          // Cache only isolated, cookie-free SSR shells, not actual user navigation responses.
           additionalManifestEntries: [
-            { url: "/app", revision: buildId },
-            { url: "/demo", revision: buildId },
+            { url: "/offline-shell/app", revision: buildId },
+            { url: "/offline-shell/demo", revision: buildId },
           ],
           runtimeCaching: [
             {
               // App images (logo, icons) served by hosting under fixed per-file addresses: keep for offline.
-              urlPattern: ({ request, url }) =>
-                request.destination === "image" && url.pathname.startsWith("/__l5e/assets-v1/"),
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin &&
+                request.destination === "image" &&
+                url.pathname.startsWith("/__l5e/assets-v1/"),
               handler: "CacheFirst",
               options: {
                 cacheName: "criclume-images",
+                cacheableResponse: { statuses: [200] },
                 expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 3600 },
               },
             },
             {
-              // Scorer: always try the network first; offline, use the last copy or the installed one.
-              urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && ["/app", "/demo"].includes(url.pathname),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: `criclume-scorer-${buildId}`,
-                networkTimeoutSeconds: 6,
-                expiration: { maxEntries: 12 },
-                plugins: [
-                  {
-                    // Fall back to the copy saved when this version installed (never an older version's).
-                    handlerDidError: async ({ request }) => {
-                      const name = (await caches.keys()).find((key) =>
-                        key.startsWith("workbox-precache"),
-                      );
-                      const installed = name
-                        ? await (
-                            await caches.open(name)
-                          ).match(new URL(request.url).pathname, { ignoreSearch: true })
-                        : undefined;
-                      return (
-                        installed ??
-                        (await caches.match("/offline.html", { ignoreSearch: true })) ??
-                        Response.error()
-                      );
-                    },
-                  },
-                ],
-              },
-            },
-            {
-              // Every other page needs the internet (sign-in, club data); offline shows a friendly page.
-              urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
+              // Navigation must never persist account, match, auth or query-specific HTML.
+              // On network failure, the imported worker helper chooses an isolated shell.
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin &&
+                request.mode === "navigate" &&
+                !url.pathname.startsWith("/~oauth") &&
+                !url.pathname.startsWith("/api/") &&
+                url.searchParams.get("sw") !== "off",
               handler: "NetworkOnly",
               options: {
+                networkTimeoutSeconds: 6,
                 plugins: [
                   {
-                    handlerDidError: async () =>
-                      (await caches.match("/offline.html", { ignoreSearch: true })) ??
-                      Response.error(),
+                    handlerDidError: async ({ request }) => {
+                      const worker = globalThis as unknown as {
+                        criclumeOfflineFallback?: (request: Request) => Promise<Response>;
+                      };
+                      return worker.criclumeOfflineFallback
+                        ? worker.criclumeOfflineFallback(request)
+                        : Response.error();
+                    },
                   },
                 ],
               },

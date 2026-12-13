@@ -18,6 +18,68 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Only use our root-scoped Workbox precache, never an arbitrary cache or a runtime page.
+self.criclumeOfflineFallback = async (request) => {
+  try {
+    const url = new URL(request.url);
+    if (
+      request.method !== "GET" ||
+      url.origin !== self.location.origin ||
+      self.registration.scope !== new URL("/", self.location.origin).href ||
+      url.searchParams.get("sw") === "off" ||
+      url.pathname.startsWith("/~oauth") ||
+      url.pathname.startsWith("/api/")
+    )
+      return Response.error();
+
+    const name = "criclume-precache-v2-" + self.registration.scope;
+    if (!(await caches.keys()).includes(name)) return Response.error();
+    const cache = await caches.open(name);
+    const route = url.pathname === "/app" ? "app" : url.pathname === "/demo" ? "demo" : null;
+    const keys = [...url.searchParams.keys()];
+    const safeQuery =
+      new Set(keys).size === keys.length &&
+      keys.every((key) =>
+        key === "source"
+          ? ["installed", "shortcut"].includes(url.searchParams.get(key))
+          : route === "app" &&
+            key === "cloudMatch" &&
+            /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+              url.searchParams.get(key) || "",
+            ),
+      );
+    if (route && safeQuery) {
+      const shellPath = "/offline-shell/" + route;
+      const matches = (await cache.keys()).filter((key) => {
+        const candidate = new URL(key.url);
+        return (
+          candidate.origin === url.origin &&
+          candidate.pathname === shellPath &&
+          [...candidate.searchParams.keys()].length === 1 &&
+          /^[a-z0-9]+$/.test(candidate.searchParams.get("__WB_REVISION__") || "")
+        );
+      });
+      // During an upgrade, multiple cached revisions are not proof of a usable shell.
+      if (matches.length === 1) {
+        const response = await cache.match(matches[0]);
+        if (
+          response &&
+          response.status === 200 &&
+          !response.redirected &&
+          response.headers.get("x-criclume-offline-shell") === route + "-v1" &&
+          (response.headers.get("content-type") || "").toLowerCase().includes("text/html")
+        ) {
+          const source = new URL(response.url);
+          if (source.origin === url.origin && source.pathname === shellPath) return response;
+        }
+      }
+    }
+    return (await cache.match("/offline.html", { ignoreSearch: true })) ?? Response.error();
+  } catch {
+    return Response.error();
+  }
+};
+
 // Notification navigation may only open a public match or the CricLume home page.
 function safeNotificationPath(value) {
   if (typeof value !== "string" || value.length > 300 || !value.startsWith("/")) return "/";

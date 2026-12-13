@@ -12,22 +12,32 @@ async function inspectOfflineDevice(): Promise<OfflinePreparationEvidence> {
   let storageReadable = false;
   let persistence: boolean | null = null;
   try {
-    const names = (await caches.keys()).filter((name) => name.startsWith("workbox-precache"));
-    for (const name of names) {
-      const response = await (
-        await caches.open(name)
-      ).match(new URL("/app", window.location.origin), { ignoreSearch: true });
-      if (
-        response &&
-        isScorerShellResponse({
-          ok: response.ok,
-          url: response.url,
-          contentType: response.headers.get("content-type"),
-          origin: window.location.origin,
-        })
-      ) {
-        shellCached = true;
-        break;
+    const origin = window.location.origin;
+    const name = "criclume-precache-v2-" + new URL("/", origin).href;
+    if ((await caches.keys()).includes(name)) {
+      const cache = await caches.open(name);
+      const keys = (await cache.keys()).filter((key) => {
+        const url = new URL(key.url);
+        return (
+          url.origin === origin &&
+          url.pathname === "/offline-shell/app" &&
+          [...url.searchParams.keys()].length === 1 &&
+          /^[a-z0-9]+$/.test(url.searchParams.get("__WB_REVISION__") ?? "")
+        );
+      });
+      if (keys.length === 1) {
+        const response = await cache.match(keys[0]!);
+        shellCached = Boolean(
+          response &&
+            isScorerShellResponse({
+              ok: response.status === 200,
+              url: response.url,
+              contentType: response.headers.get("content-type"),
+              marker: response.headers.get("x-criclume-offline-shell"),
+              redirected: response.redirected,
+              origin,
+            }),
+        );
       }
     }
   } catch {
