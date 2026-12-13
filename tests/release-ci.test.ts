@@ -66,7 +66,10 @@ test("truncated, malformed and duplicate workflow records fail closed", () => {
 test("missing, failed or pending browser workflow independently blocks release", () => {
   const path = ".github/workflows/browser-smoke.yml";
   const runs = green();
-  assert.equal(evaluateReleaseCi(payload(runs.filter((r) => r.path !== path)), sha).approved, false);
+  assert.equal(
+    evaluateReleaseCi(payload(runs.filter((r) => r.path !== path)), sha).approved,
+    false,
+  );
   for (const change of [{ status: "in_progress" }, { conclusion: "failure" }]) {
     const result = evaluateReleaseCi(
       payload(runs.map((run) => (run.path === path ? { ...run, ...change } : run))),

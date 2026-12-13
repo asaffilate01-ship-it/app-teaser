@@ -29,8 +29,7 @@ try {
   };
   const root = `https://api.github.com/repos/${releaseRepository}`;
   const mainRef = root + "/git/ref/heads/main";
-  if (!releaseHeadMatches(await read(mainRef), sha))
-    throw new Error("Main release has changed");
+  if (!releaseHeadMatches(await read(mainRef), sha)) throw new Error("Main release has changed");
   const url = new URL(root + "/actions/runs");
   url.search = new URLSearchParams({
     branch: "main",
