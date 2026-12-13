@@ -52,7 +52,13 @@ function stateFor(match: CricketMatch, inningsIndex: number, deliveriesCount: nu
 /** Current prediction for the live innings, from the batting side's point of view. */
 export function currentPrediction(match: CricketMatch): Prediction | null {
   // A decided match (including a rain result) has no "chance" left to estimate.
-  if (match.status === "completed" || match.settings.rules?.pairs) return null;
+  if (
+    match.status === "completed" ||
+    match.stoppage ||
+    match.days?.atStumps ||
+    match.settings.rules?.pairs
+  )
+    return null;
   const index = match.innings.length - 1;
   const innings = match.innings[index];
   return innings ? (stateFor(match, index, innings.deliveries.length)?.prediction ?? null) : null;

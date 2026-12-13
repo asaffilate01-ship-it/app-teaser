@@ -1,0 +1,34 @@
+{
+  "schema": "criclume.t20-chase-halfway.v1",
+  "datasetKind": "synthetic",
+  "rows": [
+    {
+      "matchKey": "00000000000000000000000000000001",
+      "runs": 80,
+      "wickets": 2,
+      "target": 150,
+      "battingWon": true
+    },
+    {
+      "matchKey": "00000000000000000000000000000002",
+      "runs": 50,
+      "wickets": 5,
+      "target": 160,
+      "battingWon": false
+    },
+    {
+      "matchKey": "00000000000000000000000000000003",
+      "runs": 70,
+      "wickets": 1,
+      "target": 145,
+      "battingWon": false
+    },
+    {
+      "matchKey": "00000000000000000000000000000004",
+      "runs": 85,
+      "wickets": 4,
+      "target": 160,
+      "battingWon": true
+    }
+  ]
+}
