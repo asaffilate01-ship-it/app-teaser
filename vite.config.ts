@@ -75,7 +75,6 @@ export default defineConfig({
                 url.searchParams.get("sw") !== "off",
               handler: "NetworkOnly",
               options: {
-                networkTimeoutSeconds: 6,
                 plugins: [
                   {
                     handlerDidError: async ({ request }) => {
