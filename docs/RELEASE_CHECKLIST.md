@@ -54,3 +54,8 @@ The browser workflow also installs the actual generated production worker in an 
 fixture, visits a synthetic query-specific page online, disables the network, and checks that only
 approved precached shells can answer offline navigation. Fixture HTML is not the live SSR renderer;
 the actual server-shell rendering path and physical phone recovery still need deployed acceptance.
+
+The PWA generator runs once in Vite's post-application-build hook against Nitro's actual
+`.output/public` assets. Missing offline files, JavaScript/CSS or precache warnings now fail the
+build. The Chromium fixture serves this same production output directory; it no longer tests an
+empty `dist/client` directory. Do not move generation back to a per-environment build hook.

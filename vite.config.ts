@@ -1,37 +1,35 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+// Lovable's shared configuration owns TanStack Start, React, Tailwind and Nitro.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { VitePWA } from "vite-plugin-pwa";
+import { access } from "node:fs/promises";
+import { resolve } from "node:path";
+import type { Plugin } from "vite";
+import { generateSW } from "workbox-build";
 
-// One id per build: the scorer page saved for offline use always matches this build's files.
-const buildId = Date.now().toString(36);
+// Generate once, after Nitro has assembled the actual deployable public directory.
+// The earlier per-environment VitePWA hook targeted dist/client, which was empty.
+function criclumePwa(): Plugin {
+  return {
+    name: "criclume-production-pwa",
+    apply: "build",
+    enforce: "post",
+    buildApp: {
+      order: "post",
+      async handler(builder) {
+        const publicDir = resolve(builder.config.root, ".output/public");
+        for (const file of [
+          "offline.html",
+          "sw-extras.js",
+          "icon-192.png",
+          "icon-maskable-192.png",
+          "favicon.png",
+        ])
+          await access(resolve(publicDir, file));
 
-export default defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
-  vite: {
-    plugins: [
-      // Offline scoring: the scorer page and the app's files are kept on the phone so /app opens
-      // without internet. Registration happens only in src/lib/sw-guard.ts (never in preview/dev).
-      VitePWA({
-        strategies: "generateSW",
-        filename: "sw.js",
-        injectRegister: null,
-        registerType: "autoUpdate",
-        manifest: false,
-        devOptions: { enabled: false },
-        // The Cloudflare build serves browser files from dist/client.
-        outDir: "dist/client",
-        workbox: {
+        const buildId = Date.now().toString(36);
+        const result = await generateSW({
           cacheId: "criclume",
-          globDirectory: "dist/client",
+          globDirectory: publicDir,
+          swDest: resolve(publicDir, "sw.js"),
           globPatterns: [
             "assets/**/*.{js,css,woff,woff2,png,jpg,svg,webp}",
             "offline.html",
@@ -45,14 +43,24 @@ export default defineConfig({
           clientsClaim: true,
           skipWaiting: true,
           importScripts: ["/sw-extras.js"],
-          // Cache only isolated, cookie-free SSR shells, not actual user navigation responses.
           additionalManifestEntries: [
             { url: "/offline-shell/app", revision: buildId },
             { url: "/offline-shell/demo", revision: buildId },
           ],
+          manifestTransforms: [
+            async (entries) => {
+              const urls = entries.map((entry) => entry.url);
+              if (
+                !urls.includes("offline.html") ||
+                !urls.some((url) => /^assets\/.*\.js$/.test(url)) ||
+                !urls.some((url) => /^assets\/.*\.css$/.test(url))
+              )
+                throw new Error("Production offline inventory is missing HTML or browser assets.");
+              return { manifest: entries, warnings: [] };
+            },
+          ],
           runtimeCaching: [
             {
-              // App images (logo, icons) served by hosting under fixed per-file addresses: keep for offline.
               urlPattern: ({ request, url, sameOrigin }) =>
                 sameOrigin &&
                 request.destination === "image" &&
@@ -65,8 +73,7 @@ export default defineConfig({
               },
             },
             {
-              // Navigation must never persist account, match, auth or query-specific HTML.
-              // On network failure, the imported worker helper chooses an isolated shell.
+              // Never cache navigation responses containing match or account context.
               urlPattern: ({ request, url, sameOrigin }) =>
                 sameOrigin &&
                 request.mode === "navigate" &&
@@ -90,8 +97,18 @@ export default defineConfig({
               },
             },
           ],
-        },
-      }),
-    ],
+        });
+        if (result.warnings.length > 0 || result.count < 8)
+          throw new Error("Incomplete production PWA precache: " + result.warnings.join("; "));
+        console.log("CricLume production PWA precached " + result.count + " entries.");
+      },
+    },
+  };
+}
+
+export default defineConfig({
+  tanstackStart: {
+    server: { entry: "server" },
   },
+  vite: { plugins: [criclumePwa()] },
 });

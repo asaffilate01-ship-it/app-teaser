@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
 
-const root = resolve("dist/client");
+const root = resolve(".output/public");
 const types = {
   ".js": "application/javascript",
   ".css": "text/css",
@@ -21,6 +21,8 @@ let origin;
 test.beforeAll(async () => {
   // Fail before starting the fixture if CI did not build a real worker.
   await readFile(resolve(root, "sw.js"));
+  await readFile(resolve(root, "sw-extras.js"));
+  await readFile(resolve(root, "offline.html"));
   server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -96,6 +98,8 @@ test("generated worker keeps private navigation out of cache and uses marked off
     }
     return entries;
   });
+  expect(stored.some((item) => item.path.startsWith("/assets/") && item.path.endsWith(".js"))).toBe(true);
+  expect(stored.some((item) => item.path === "/offline.html")).toBe(true);
   expect(stored.some((item) => item.path === "/offline-shell/app")).toBe(true);
   expect(stored.some((item) => item.path === "/offline-shell/demo")).toBe(true);
   expect(stored.some((item) => item.path === "/app" || item.path === "/platform")).toBe(false);
