@@ -29,6 +29,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --experimental-strip-types verification/release-ci.mjs
+      - name: Verify fresh reviewed hosted Drizzle ledger against exact source
+        env:
+          CRICLUME_DRIZZLE_LEDGER_JSON: ${{ secrets.CRICLUME_DRIZZLE_LEDGER_JSON }}
+        run: node --experimental-strip-types verification/drizzle-ledger-check.mjs --acceptance
       - name: Evaluate signed-off release evidence without production mutations
         env:
           CRICLUME_RELEASE_EVIDENCE_JSON: ${{ secrets.CRICLUME_RELEASE_EVIDENCE_JSON }}

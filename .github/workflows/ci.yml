@@ -23,6 +23,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Lint and formatting (fail fast)
         run: bun run lint
+      - name: Verify canonical Drizzle migration inventory
+        run: node --experimental-strip-types verification/drizzle-ledger-check.mjs --source-only
       - name: Analysis database isolation
         run: bun run test:database
       - name: Typecheck
