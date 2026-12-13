@@ -11,24 +11,28 @@ const dataset = { schema: evaluationVersion, datasetKind: "synthetic", rows: sam
 
 test("fixed-checkpoint evaluation agrees with independent score arithmetic", () => {
   const report = evaluateWinModel(dataset);
-  const probabilities = sample.map((row) =>
-    predictWin({
-      oversPerInnings: 20,
-      ballsPerOver: 6,
-      inningsPerSide: 1,
-      inningsNumber: 2,
-      legalBalls: 60,
-      maxWickets: 10,
-      runs: row.runs,
-      wickets: row.wickets,
-      target: row.target,
-    })!.battingWin / 100,
+  const probabilities = sample.map(
+    (row) =>
+      predictWin({
+        oversPerInnings: 20,
+        ballsPerOver: 6,
+        inningsPerSide: 1,
+        inningsNumber: 2,
+        legalBalls: 60,
+        maxWickets: 10,
+        runs: row.runs,
+        wickets: row.wickets,
+        target: row.target,
+      })!.battingWin / 100,
   );
   const [a, b] = probabilities;
   assert.equal(report.sample, 2);
   assert.equal(report.brierScore, ((1 - a!) ** 2 + b! ** 2) / 2);
   assert.equal(report.logLoss, (-Math.log(a!) - Math.log1p(-b!)) / 2);
-  assert.equal(report.calibrationBins.reduce((sum, bin) => sum + bin.count, 0), 2);
+  assert.equal(
+    report.calibrationBins.reduce((sum, bin) => sum + bin.count, 0),
+    2,
+  );
   assert.equal(report.baselineBrierScore, 0.25);
   assert.equal(report.review, "illustration-only");
   assert.equal(report.certified, false);

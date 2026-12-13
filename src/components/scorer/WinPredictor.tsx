@@ -243,8 +243,8 @@ export function WinPredictor({
         </>
       ) : null}
       <p className="win-note">
-        Rules-based estimate, not a calibrated probability or an official result. Historical estimates
-        are omitted when the chase has a revised rain target or over limit.
+        Rules-based estimate, not a calibrated probability or an official result. Historical
+        estimates are omitted when the chase has a revised rain target or over limit.
       </p>
     </section>
   );
