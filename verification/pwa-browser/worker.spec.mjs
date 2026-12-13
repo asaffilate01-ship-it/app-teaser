@@ -98,7 +98,9 @@ test("generated worker keeps private navigation out of cache and uses marked off
     }
     return entries;
   });
-  expect(stored.some((item) => item.path.startsWith("/assets/") && item.path.endsWith(".js"))).toBe(true);
+  expect(stored.some((item) => item.path.startsWith("/assets/") && item.path.endsWith(".js"))).toBe(
+    true,
+  );
   expect(stored.some((item) => item.path === "/offline.html")).toBe(true);
   expect(stored.some((item) => item.path === "/offline-shell/app")).toBe(true);
   expect(stored.some((item) => item.path === "/offline-shell/demo")).toBe(true);
