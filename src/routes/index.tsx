@@ -8,6 +8,9 @@ import {
   findRegion,
   pricingRegionFor,
   browserLocales,
+  pricingPreferenceKey,
+  readPricingPreference,
+  selectedPricingRegion,
   type Region,
 } from "@/lib/pricing";
 import { getVisitorCountry } from "@/lib/visitor-country.functions";
@@ -187,23 +190,44 @@ function HomepageRoot() {
 }
 
 function useVisitorRegion() {
-  const [region, setRegion] = useState<Region>(defaultRegion);
-  const [detected, setDetected] = useState(false);
+  const [manual, setManual] = useState<Region>();
+  const [automatic, setAutomatic] = useState<Region>();
   useEffect(() => {
     let active = true;
-    getVisitorCountry()
-      .then((result) => result.country)
-      .catch(() => null)
-      .then((country) => {
-        if (!active) return;
-        setRegion(pricingRegionFor(country, browserLocales()));
-        setDetected(true);
-      });
+    void Promise.resolve().then(async () => {
+      let saved: Region | undefined;
+      try {
+        saved = readPricingPreference(window.localStorage.getItem(pricingPreferenceKey));
+      } catch {
+        // Pricing remains usable when browser storage is unavailable.
+      }
+      if (!active) return;
+      if (saved) {
+        setManual((current) => current ?? saved);
+        return;
+      }
+      const country = await getVisitorCountry()
+        .then((result) => result.country)
+        .catch(() => null);
+      if (active) setAutomatic(pricingRegionFor(country, browserLocales()));
+    });
     return () => {
       active = false;
     };
   }, []);
-  return { region, setRegion, detected };
+  const setRegion = (region: Region) => {
+    setManual(region);
+    try {
+      window.localStorage.setItem(pricingPreferenceKey, region.code);
+    } catch {
+      // The selection still applies for the current visit.
+    }
+  };
+  return {
+    region: selectedPricingRegion(manual, automatic),
+    setRegion,
+    detected: Boolean(manual || automatic),
+  };
 }
 
 type RegionState = ReturnType<typeof useVisitorRegion>;
