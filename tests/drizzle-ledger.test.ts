@@ -30,7 +30,9 @@ test("source manifest detects orphaned, missing or reordered migration entries",
   assert.equal(source.length, 2);
   assert.match(source[0]!.sha256, /^[a-f0-9]{64}$/);
   assert.throws(() => sourceDrizzleLedger(journal, [names[0]], () => "select 1"));
-  assert.throws(() => sourceDrizzleLedger(journal, [...names, "0002_orphan.sql"], () => "select 1"));
+  assert.throws(() =>
+    sourceDrizzleLedger(journal, [...names, "0002_orphan.sql"], () => "select 1"),
+  );
   assert.throws(() =>
     sourceDrizzleLedger(
       { ...journal, entries: [...journal.entries].reverse() },
@@ -67,10 +69,7 @@ test("wrong release, stale snapshot, changed hashes and duplicate rows all fail 
     { ...snapshot, migrations: [...snapshot.migrations, snapshot.migrations[1]] },
     {
       ...snapshot,
-      migrations: [
-        { ...snapshot.migrations[0], sha256: "f".repeat(64) },
-        snapshot.migrations[1],
-      ],
+      migrations: [{ ...snapshot.migrations[0], sha256: "f".repeat(64) }, snapshot.migrations[1]],
     },
   ]) {
     const result = auditHostedDrizzleLedger(source, evidence, sha, now);

@@ -7,7 +7,9 @@ import {
 
 const mode = process.argv[2];
 if (!["--source-only", "--acceptance", "--deploy"].includes(mode)) {
-  console.error("Usage: node verification/drizzle-ledger-check.mjs --source-only|--acceptance|--deploy");
+  console.error(
+    "Usage: node verification/drizzle-ledger-check.mjs --source-only|--acceptance|--deploy",
+  );
   process.exit(2);
 }
 
@@ -27,7 +29,8 @@ try {
     console.log("Canonical Drizzle source inventory verified: " + source.length + " migrations.");
   } else {
     const raw = process.env.CRICLUME_DRIZZLE_LEDGER_JSON ?? "";
-    if (!raw || raw.length > 48_000) throw new Error("Missing or oversized reviewed ledger evidence");
+    if (!raw || raw.length > 48_000)
+      throw new Error("Missing or oversized reviewed ledger evidence");
     const now = Date.now();
     const report = auditHostedDrizzleLedger(source, JSON.parse(raw), sha, now);
     // Only source tags, counts and bounded reasons are emitted. No raw evidence or hashes.
@@ -36,12 +39,16 @@ try {
     if (mode === "--deploy") {
       const bundle = process.env.CRICLUME_RELEASE_EVIDENCE_JSON ?? "";
       if (!bundle || !backendDeployEvidenceReady(JSON.parse(bundle), sha, now)) {
-        console.error("Backend deployment BLOCKED: current CI, schema and recovery proof required.");
+        console.error(
+          "Backend deployment BLOCKED: current CI, schema and recovery proof required.",
+        );
         process.exitCode = 1;
       }
     }
   }
 } catch {
-  console.error("Drizzle verification BLOCKED: invalid source or missing/invalid reviewed evidence.");
+  console.error(
+    "Drizzle verification BLOCKED: invalid source or missing/invalid reviewed evidence.",
+  );
   process.exitCode = 2;
 }
