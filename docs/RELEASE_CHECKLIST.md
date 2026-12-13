@@ -49,3 +49,8 @@ Unit tests exercise credential stripping, response admission, cache scope, revis
 navigation fallback. These tests and a production build do not certify cold-start offline scoring
 on a real installed phone or native background camera capture. Test the deployed worker upgrade,
 airplane-mode cold restart, local queue recovery and both Android/iOS devices separately.
+
+The browser workflow also installs the actual generated production worker in an isolated loopback
+fixture, visits a synthetic query-specific page online, disables the network, and checks that only
+approved precached shells can answer offline navigation. Fixture HTML is not the live SSR renderer;
+the actual server-shell rendering path and physical phone recovery still need deployed acceptance.

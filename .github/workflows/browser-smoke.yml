@@ -26,3 +26,11 @@ jobs:
         run: bun run --bun playwright install --with-deps chromium webkit
       - name: Test local-only browser journeys
         run: bun run test:browser
+      - name: Build the production worker for an isolated browser fixture
+        env:
+          VITE_SUPABASE_URL: https://browser-test.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_browser_test_only
+          VITE_MONITORING_ENDPOINT: ""
+        run: bun run build
+      - name: Verify generated worker navigation and cache isolation
+        run: bun run --bun playwright test --config playwright.pwa.config.mjs
