@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "npm run typecheck && npm run test && npm run lint && npm run build",
-    "test:database": "node verification/analysis-database.mjs && node verification/board-database.mjs && node verification/public-api-privileges.mjs",
+    "test:database": "node verification/analysis-database.mjs && node verification/board-database.mjs && node verification/public-api-privileges.mjs && node verification/ai-admission-database.mjs",
     "test:browser": "playwright test --config playwright.config.mjs"
   },
   "overrides": {

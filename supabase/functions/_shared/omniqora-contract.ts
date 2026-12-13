@@ -58,6 +58,7 @@ export function parseCricketIntelligenceRequest(value: unknown):
       organisationId: string;
       matchId: string;
       task: CricketIntelligenceTask;
+      sourceRevision: string;
     }
   | { operation: "run.get"; organisationId: string; matchId: string; requestId: string }
   | { operation: "run.list"; organisationId: string; matchId: string }
@@ -69,11 +70,18 @@ export function parseCricketIntelligenceRequest(value: unknown):
     throw new Error("A valid organisation and match are required.");
   }
   if (input.operation === "run.start.budgeted" && isCricketTask(input.task)) {
+    if (
+      typeof input.sourceRevision !== "string" ||
+      input.sourceRevision.length > 50 ||
+      !Number.isFinite(Date.parse(input.sourceRevision))
+    )
+      throw new Error("Invalid request: review the current score revision.");
     return {
       operation: "run.start.budgeted",
       organisationId: input.organisationId,
       matchId: input.matchId,
       task: input.task,
+      sourceRevision: input.sourceRevision,
     };
   }
   if (input.operation === "run.start" && isCricketTask(input.task)) {
@@ -284,4 +292,27 @@ export function safeRunView(value: unknown): OmniqoraRunView {
     model: typeof raw.model === "string" ? raw.model.slice(0, 120) : null,
     humanReviewRequired: true,
   };
+}
+
+/** Advisory freshness must never overwrite the state of a cost reservation. */
+export function intelligenceStatusForRevision(status: string, recorded: unknown, current: unknown) {
+  // Older code persisted stale even for uncertain reservations. Require review.
+  if (status === "stale") return "reconcile_required";
+  if (status === "completed" && !sameScoreRevision(recorded, current)) return "stale";
+  return status;
+}
+
+/** An upstream run receipt must identify the exact run requested. */
+export function scopedRunView(value: unknown, expectedRunId: string): OmniqoraRunView {
+  if (!isUuid(expectedRunId) || !value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid upstream run identity.");
+  const run = (value as Record<string, unknown>)["run"];
+  if (
+    !run ||
+    typeof run !== "object" ||
+    Array.isArray(run) ||
+    (run as Record<string, unknown>)["id"] !== expectedRunId
+  )
+    throw new Error("Invalid upstream run identity.");
+  return safeRunView(value);
 }

@@ -65,6 +65,7 @@ type GatewayRequest =
       organisationId: string;
       matchId: string;
       task: IntelligenceTask;
+      sourceRevision: string;
     };
 
 async function invokeIntelligence(body: GatewayRequest): Promise<unknown> {
@@ -124,6 +125,7 @@ export async function requestBudgetedIntelligence(input: {
   organisationId: string;
   matchId: string;
   task: IntelligenceTask;
+  sourceRevision: string;
 }) {
   return readIntelligenceRequest(
     await invokeIntelligence({ operation: "run.start.budgeted", ...input }),

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import {
   omniqoraBudgetedPayload,
   parseCricketIntelligenceRequest,
+  intelligenceStatusForRevision,
+  scopedRunView,
 } from "../supabase/functions/_shared/omniqora-contract.ts";
 
 const tenantId = "33333333-3333-4333-8333-333333333333";
@@ -17,6 +19,7 @@ test("budgeted request parser strips client-selected model, tool and callback UR
     organisationId,
     matchId,
     task: "match_insights",
+    sourceRevision: "2026-10-25T06:01:23.321Z",
     providerKey: "bypass",
     model: "expensive-model",
     tool: "score.write",
@@ -27,6 +30,7 @@ test("budgeted request parser strips client-selected model, tool and callback UR
     organisationId,
     matchId,
     task: "match_insights",
+    sourceRevision: "2026-10-25T06:01:23.321Z",
   });
 });
 
@@ -125,4 +129,31 @@ test("the deployed source defaults to no paid model calls and preserves ambiguou
   assert.match(src, /never auto retry|Never assume no reservation|Never permit the legacy/i);
   assert.match(migration, /omniqora_reservation_id/);
   assert.match(migration, /reconcile_required/);
+});
+
+test("paid request must bind to a reviewed source revision", () => {
+  const input = { operation: "run.start.budgeted", organisationId, matchId, task: "match_insights" };
+  assert.throws(() => parseCricketIntelligenceRequest(input), /review the current score/);
+  assert.throws(
+    () => parseCricketIntelligenceRequest({ ...input, sourceRevision: "not-a-date" }),
+    /review the current score/,
+  );
+});
+
+test("score changes do not hide unsettled requests or old ambiguous reservations", () => {
+  const old = "2026-10-25T06:01:23.321Z";
+  const current = "2026-10-25T06:02:23.321Z";
+  for (const status of ["starting", "queued", "running", "waiting_review", "reconcile_required"]) {
+    assert.equal(intelligenceStatusForRevision(status, old, current), status);
+  }
+  assert.equal(intelligenceStatusForRevision("completed", old, current), "stale");
+  assert.equal(intelligenceStatusForRevision("completed", current, current), "completed");
+  assert.equal(intelligenceStatusForRevision("stale", old, current), "reconcile_required");
+});
+
+test("an advisory response must identify the requested upstream run", () => {
+  const value = { run: { id: requestId, status: "completed", result: { summary: "Review" } } };
+  assert.equal(scopedRunView(value, requestId).summary, "Review");
+  assert.throws(() => scopedRunView(value, matchId), /identity/);
+  assert.throws(() => scopedRunView({ run: { status: "completed" } }, requestId), /identity/);
 });
