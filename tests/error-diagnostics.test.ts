@@ -27,6 +27,7 @@ test("runtime diagnostics never stringify an unknown thrown value or inspect its
   );
   assert.equal(errorCategory(new Response("private", { status: 500 })), "HttpResponse");
   Object.defineProperty(error, "name", {
+    configurable: true,
     get() {
       throw new Error("private");
     },

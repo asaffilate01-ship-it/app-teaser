@@ -50,7 +50,7 @@ export function forwardEditorDiagnostic(
     try {
       const safe = new Error(diagnostic.message);
       safe.name = diagnostic.category;
-      safe.stack = undefined;
+      delete safe.stack;
       hooks.capture(safe, {
         source: "react_error_boundary",
         routeGroup: diagnostic.routeGroup,
