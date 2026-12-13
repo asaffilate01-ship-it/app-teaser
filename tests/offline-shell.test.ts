@@ -48,7 +48,9 @@ test("only successful HTML without cookie/redirect is marked for offline use", (
     assert.equal(offlineShellResponse(unsafe, "app").status, 503);
 });
 
-function worker(options: { duplicate?: boolean; marker?: string; scope?: string; wrongCache?: boolean } = {}) {
+function worker(
+  options: { duplicate?: boolean; marker?: string; scope?: string; wrongCache?: boolean } = {},
+) {
   const shellUrl = origin + "/offline-shell/app";
   const keys = [{ url: shellUrl + "?__WB_REVISION__=v1" }];
   if (options.duplicate) keys.push({ url: shellUrl + "?__WB_REVISION__=v2" });
@@ -118,7 +120,11 @@ test("private or malformed navigation never returns the scorer shell", async () 
     assert.equal(await (await fixture.run(origin + path)).text(), "offline-help");
     assert.deepEqual(fixture.matches, ["/offline.html"]);
   }
-  for (const url of [origin + "/app?sw=off", origin + "/api/private", "https://other.invalid/app"]) {
+  for (const url of [
+    origin + "/app?sw=off",
+    origin + "/api/private",
+    "https://other.invalid/app",
+  ]) {
     const fixture = worker();
     assert.equal((await fixture.run(url)).type, "error");
     assert.equal(fixture.matches.length, 0);

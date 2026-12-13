@@ -29,14 +29,14 @@ async function inspectOfflineDevice(): Promise<OfflinePreparationEvidence> {
         const response = await cache.match(keys[0]!);
         shellCached = Boolean(
           response &&
-            isScorerShellResponse({
-              ok: response.status === 200,
-              url: response.url,
-              contentType: response.headers.get("content-type"),
-              marker: response.headers.get("x-criclume-offline-shell"),
-              redirected: response.redirected,
-              origin,
-            }),
+          isScorerShellResponse({
+            ok: response.status === 200,
+            url: response.url,
+            contentType: response.headers.get("content-type"),
+            marker: response.headers.get("x-criclume-offline-shell"),
+            redirected: response.redirected,
+            origin,
+          }),
         );
       }
     }

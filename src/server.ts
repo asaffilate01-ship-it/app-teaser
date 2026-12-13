@@ -124,7 +124,11 @@ export default {
         if (!shell || !isPlatformHost(url.hostname))
           return applySecurityHeaders(new Response("Not found", { status: 404 }));
         const response = await handler.fetch(shell.request, env, ctx);
-        return applySecurityHeaders(offlineShellResponse(response, shell.route), "/" + shell.route, env);
+        return applySecurityHeaders(
+          offlineShellResponse(response, shell.route),
+          "/" + shell.route,
+          env,
+        );
       }
       const response = await handler.fetch(request, env, ctx);
       return applySecurityHeaders(
