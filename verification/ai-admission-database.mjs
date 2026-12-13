@@ -44,10 +44,14 @@ try {
     await db.exec("begin; set local role " + role);
     try {
       const fn = legacy ? "claim_criclume_omniqora_run" : "claim_criclume_omniqora_run_v2";
-      const result = await db.query(
-        "select public." + fn + "($1,$2,$3,$4,$5,$6) as receipt",
-        [org, match, tenant, task, revision, user],
-      );
+      const result = await db.query("select public." + fn + "($1,$2,$3,$4,$5,$6) as receipt", [
+        org,
+        match,
+        tenant,
+        task,
+        revision,
+        user,
+      ]);
       await db.exec("commit");
       return result.rows[0].receipt;
     } catch (error) {
@@ -62,7 +66,14 @@ try {
   assert.equal(replay.requestId, original.requestId);
   assert.equal(replay.reused, true);
   await db.query("update public.matches set updated_at=$1 where id=$2", [second, match]);
-  for (const status of ["starting", "queued", "running", "waiting_review", "reconcile_required", "stale"]) {
+  for (const status of [
+    "starting",
+    "queued",
+    "running",
+    "waiting_review",
+    "reconcile_required",
+    "stale",
+  ]) {
     await db.query("update public.criclume_omniqora_runs set status=$1 where id=$2", [
       status,
       original.requestId,
@@ -81,11 +92,14 @@ try {
   const reviewed = await claim(second);
   assert.equal(reviewed.reused, false);
   assert.notEqual(reviewed.requestId, original.requestId);
-  await assert.rejects(() => claim(second, "training_plan", false, "authenticated"), (error) =>
-    error.code === "42501",
+  await assert.rejects(
+    () => claim(second, "training_plan", false, "authenticated"),
+    (error) => error.code === "42501",
   );
   await assert.rejects(() => claim(first), /CRICLUME_AI_MATCH_CHANGED/);
-  console.log("AI admission: replay, cross-revision unresolved reservation, and API role gates passed.");
+  console.log(
+    "AI admission: replay, cross-revision unresolved reservation, and API role gates passed.",
+  );
 } finally {
   await db.close();
 }

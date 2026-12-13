@@ -294,16 +294,23 @@ Deno.serve(async (request) => {
       // devices bypassing one-per-score dedupe or the club request cap.
       const revision = String(match.updated_at);
       if (!sameScoreRevision(command.sourceRevision, revision))
-        return fail("The score has changed. Review the current match before requesting AI.", 409, request);
+        return fail(
+          "The score has changed. Review the current match before requesting AI.",
+          409,
+          request,
+        );
       // Versioned RPC fails closed until the reviewed cross-revision guard is deployed.
-      const { data: claimed, error: claimError } = await client.rpc("claim_criclume_omniqora_run_v2", {
-        _organisation_id: command.organisationId,
-        _match_id: command.matchId,
-        _tenant_id: tenantId,
-        _task: command.task,
-        _source_version: revision,
-        _requested_by: user.id,
-      });
+      const { data: claimed, error: claimError } = await client.rpc(
+        "claim_criclume_omniqora_run_v2",
+        {
+          _organisation_id: command.organisationId,
+          _match_id: command.matchId,
+          _tenant_id: tenantId,
+          _task: command.task,
+          _source_version: revision,
+          _requested_by: user.id,
+        },
+      );
       if (claimError || !claimed || !isUuid(claimed.requestId)) {
         return fail(
           "Club AI admission is not approved or the match has changed. Confirm the Lovable migration and club limits.",

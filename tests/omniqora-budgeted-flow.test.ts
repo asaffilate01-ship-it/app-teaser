@@ -132,7 +132,12 @@ test("the deployed source defaults to no paid model calls and preserves ambiguou
 });
 
 test("paid request must bind to a reviewed source revision", () => {
-  const input = { operation: "run.start.budgeted", organisationId, matchId, task: "match_insights" };
+  const input = {
+    operation: "run.start.budgeted",
+    organisationId,
+    matchId,
+    task: "match_insights",
+  };
   assert.throws(() => parseCricketIntelligenceRequest(input), /review the current score/);
   assert.throws(
     () => parseCricketIntelligenceRequest({ ...input, sourceRevision: "not-a-date" }),
