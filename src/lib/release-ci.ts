@@ -6,6 +6,7 @@ export const requiredReleaseWorkflows = [
   ".github/workflows/security.yml",
   ".github/workflows/camera-edge-check.yml",
   ".github/workflows/camera-long-transfer.yml",
+  ".github/workflows/browser-smoke.yml",
 ] as const;
 
 type WorkflowStatus = "passed" | "pending" | "failed" | "missing" | "invalid";
@@ -69,4 +70,16 @@ export function evaluateReleaseCi(payload: unknown, sha: string) {
     return { path, status };
   });
   return { approved: checks.every((check) => check.status === "passed"), checks };
+}
+
+/** A stale workflow_dispatch must not approve a superseded main release. */
+export function releaseHeadMatches(value: unknown, sha: string): boolean {
+  return (
+    /^[a-f0-9]{40}$/.test(sha) &&
+    record(value) &&
+    value["ref"] === "refs/heads/main" &&
+    record(value["object"]) &&
+    value["object"]["type"] === "commit" &&
+    value["object"]["sha"] === sha
+  );
 }

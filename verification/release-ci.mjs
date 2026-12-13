@@ -1,4 +1,4 @@
-import { evaluateReleaseCi, releaseRepository } from "../src/lib/release-ci.ts";
+import { evaluateReleaseCi, releaseHeadMatches, releaseRepository } from "../src/lib/release-ci.ts";
 
 // Read-only: never dispatch workflows, change production, or disclose the token.
 const sha = process.env.GITHUB_SHA ?? "";
@@ -14,24 +14,34 @@ if (
 }
 
 try {
-  const url = new URL(`https://api.github.com/repos/${releaseRepository}/actions/runs`);
+  const read = async (url) => {
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error("GitHub verification failed");
+    return response.json();
+  };
+  const root = `https://api.github.com/repos/${releaseRepository}`;
+  const mainRef = root + "/git/ref/heads/main";
+  if (!releaseHeadMatches(await read(mainRef), sha))
+    throw new Error("Main release has changed");
+  const url = new URL(root + "/actions/runs");
   url.search = new URLSearchParams({
     branch: "main",
     event: "push",
     head_sha: sha,
     per_page: "100",
   }).toString();
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error("Workflow query failed");
-  const result = evaluateReleaseCi(await response.json(), sha);
+  const runs = await read(url);
+  if (!releaseHeadMatches(await read(mainRef), sha))
+    throw new Error("Main release changed during verification");
+  const result = evaluateReleaseCi(runs, sha);
   console.log(JSON.stringify(result, null, 2));
   if (!result.approved) process.exitCode = 1;
 } catch {
