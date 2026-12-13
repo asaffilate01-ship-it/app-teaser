@@ -17,9 +17,20 @@ test("runtime diagnostics never stringify an unknown thrown value or inspect its
     message: "CricLume application request failed.",
   });
   assert.doesNotMatch(describeError(error), /private|signed|player|tenant/);
-  assert.equal(errorCategory({ toString() { throw new Error("private"); } }), "ApplicationError");
+  assert.equal(
+    errorCategory({
+      toString() {
+        throw new Error("private");
+      },
+    }),
+    "ApplicationError",
+  );
   assert.equal(errorCategory(new Response("private", { status: 500 })), "HttpResponse");
-  Object.defineProperty(error, "name", { get() { throw new Error("private"); } });
+  Object.defineProperty(error, "name", {
+    get() {
+      throw new Error("private");
+    },
+  });
   assert.equal(errorCategory(error), "ApplicationError");
 });
 
@@ -53,5 +64,8 @@ test("server recovery has no process-global capture and published editor telemet
   assert.doesNotMatch(source("src/lib/error-capture.ts"), /lastCapturedError|console\.error\s*=/);
   assert.doesNotMatch(source("src/server.ts"), /consumeLastCapturedError|console\.error\(error\)/);
   assert.match(source("src/server.ts"), /response\.status >= 500.*no-store/);
-  assert.match(source("src/lib/lovable-error-reporting.ts"), /import\.meta\.env\.PROD && !lovablePreviewHost/);
+  assert.match(
+    source("src/lib/lovable-error-reporting.ts"),
+    /import\.meta\.env\.PROD && !lovablePreviewHost/,
+  );
 });
