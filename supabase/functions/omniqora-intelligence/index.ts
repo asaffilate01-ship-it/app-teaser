@@ -11,7 +11,8 @@ import {
   omniqoraBudgetedPayload,
   omniqoraEndpoint,
   parseCricketIntelligenceRequest,
-  safeRunView,
+  intelligenceStatusForRevision,
+  scopedRunView,
   sameScoreRevision,
 } from "../_shared/omniqora-contract.ts";
 
@@ -66,13 +67,22 @@ async function sendToOmniqora(input: RecordData): Promise<RecordData> {
 async function setRunStatus(
   client: ReturnType<(typeof import("../_shared/supabase.ts"))["adminClient"]>,
   runId: string,
+  remoteId: string,
+  expected: string,
   status: string,
-  omniqoraRunId?: string,
 ) {
-  const patch: RecordData = { status, updated_at: new Date().toISOString() };
-  if (omniqoraRunId) patch.omniqora_run_id = omniqoraRunId;
-  const { error } = await client.from("criclume_omniqora_runs").update(patch).eq("id", runId);
-  if (error) throw error;
+  if (expected === status) return;
+  if (["completed", "failed", "cancelled", "reconcile_required", "stale"].includes(expected))
+    throw new Error("Run state needs operator review.");
+  const { data, error } = await client
+    .from("criclume_omniqora_runs")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", runId)
+    .eq("omniqora_run_id", remoteId)
+    .eq("status", expected)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) throw new Error("Run state could not be confirmed.");
 }
 
 Deno.serve(async (request) => {
@@ -131,7 +141,7 @@ Deno.serve(async (request) => {
           requests: data.slice(0, 10).map((row) => ({
             requestId: row.id,
             task: row.task,
-            status: sameScoreRevision(row.source_version, match.updated_at) ? row.status : "stale",
+            status: intelligenceStatusForRevision(row.status, row.source_version, match.updated_at),
             requestedAt: row.requested_at,
             sourceRevision: row.source_version,
             humanReviewRequired: true,
@@ -146,11 +156,16 @@ Deno.serve(async (request) => {
 
     const { data: link, error: linkError } = await client
       .from("criclume_omniqora_links")
-      .select("omniqora_tenant_id,enabled")
+      .select("omniqora_tenant_id,enabled,approved_at,approved_by")
       .eq("organisation_id", command.organisationId)
       .maybeSingle();
     if (linkError) throw linkError;
-    if (!(link as LinkedTenant | null)?.enabled || !isUuid(link?.omniqora_tenant_id)) {
+    if (
+      !(link as LinkedTenant | null)?.enabled ||
+      !isUuid(link?.omniqora_tenant_id) ||
+      !link.approved_at ||
+      !link.approved_by
+    ) {
       return fail("Omniqora has not been activated for this CricLume club.", 409, request);
     }
     const tenantId: string = link.omniqora_tenant_id;
@@ -203,31 +218,28 @@ Deno.serve(async (request) => {
       if (error) throw error;
       if (!local || local.omniqora_tenant_id !== tenantId)
         return fail("Intelligence request not found.", 404, request);
-      if (!sameScoreRevision(local.source_version, match.updated_at)) {
-        if (local.status !== "stale") await setRunStatus(client, local.id, "stale");
+      const revisionCurrent = sameScoreRevision(local.source_version, match.updated_at);
+      const projected = intelligenceStatusForRevision(
+        local.status,
+        local.source_version,
+        match.updated_at,
+      );
+      // Never mark an unsettled reservation stale because its score changed.
+      // Legacy persisted stale and ambiguous requests need operator reconciliation.
+      if (
+        projected === "reconcile_required" ||
+        !local.omniqora_run_id ||
+        (!revisionCurrent && ["completed", "failed", "cancelled"].includes(local.status))
+      ) {
         return json(
           {
             requestId: local.id,
             task: local.task,
             sourceRevision: local.source_version,
-            status: "stale",
-            summary: null,
-            recommendations: [],
+            status: projected,
             humanReviewRequired: true,
-            reason: "The match has changed since this report was requested.",
-          },
-          200,
-          request,
-        );
-      }
-      if (!local.omniqora_run_id) {
-        return json(
-          {
-            requestId: local.id,
-            task: local.task,
-            sourceRevision: local.source_version,
-            status: local.status,
-            humanReviewRequired: true,
+            reservedMinor: local.omniqora_reserved_minor,
+            currency: local.omniqora_currency,
           },
           200,
           request,
@@ -240,14 +252,25 @@ Deno.serve(async (request) => {
         productKey: "criclume",
         runId: local.omniqora_run_id,
       });
-      const view = safeRunView(upstream);
-      if (local.status !== view.status) await setRunStatus(client, local.id, view.status);
+      const view = scopedRunView(upstream, local.omniqora_run_id);
+      const storedStatus = view.status === "stale" ? "reconcile_required" : view.status;
+      await setRunStatus(client, local.id, local.omniqora_run_id, local.status, storedStatus);
+      const status = intelligenceStatusForRevision(
+        storedStatus,
+        local.source_version,
+        match.updated_at,
+      );
       return json(
         {
           requestId: local.id,
           task: local.task,
           sourceRevision: local.source_version,
-          ...view,
+          status,
+          summary: revisionCurrent && status === "completed" ? view.summary : null,
+          recommendations: revisionCurrent && status === "completed" ? view.recommendations : [],
+          provider: revisionCurrent && status === "completed" ? view.provider : null,
+          model: revisionCurrent && status === "completed" ? view.model : null,
+          humanReviewRequired: true,
           reservedMinor: local.omniqora_reserved_minor,
           currency: local.omniqora_currency,
         },
@@ -270,14 +293,24 @@ Deno.serve(async (request) => {
       // Strict, atomic, server-role-only source claim: prevents concurrent
       // devices bypassing one-per-score dedupe or the club request cap.
       const revision = String(match.updated_at);
-      const { data: claimed, error: claimError } = await client.rpc("claim_criclume_omniqora_run", {
-        _organisation_id: command.organisationId,
-        _match_id: command.matchId,
-        _tenant_id: tenantId,
-        _task: command.task,
-        _source_version: revision,
-        _requested_by: user.id,
-      });
+      if (!sameScoreRevision(command.sourceRevision, revision))
+        return fail(
+          "The score has changed. Review the current match before requesting AI.",
+          409,
+          request,
+        );
+      // Versioned RPC fails closed until the reviewed cross-revision guard is deployed.
+      const { data: claimed, error: claimError } = await client.rpc(
+        "claim_criclume_omniqora_run_v2",
+        {
+          _organisation_id: command.organisationId,
+          _match_id: command.matchId,
+          _tenant_id: tenantId,
+          _task: command.task,
+          _source_version: revision,
+          _requested_by: user.id,
+        },
+      );
       if (claimError || !claimed || !isUuid(claimed.requestId)) {
         return fail(
           "Club AI admission is not approved or the match has changed. Confirm the Lovable migration and club limits.",

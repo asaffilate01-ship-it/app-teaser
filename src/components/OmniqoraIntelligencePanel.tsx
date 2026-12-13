@@ -175,7 +175,16 @@ function ScopedIntelligencePanel({
   };
 
   const requestBudgeted = async () => {
-    if (!matchId || !mayRequest || !canStartPaid || busy || loading || requestLock.current) return;
+    if (
+      !matchId ||
+      !selectedMatch ||
+      !mayRequest ||
+      !canStartPaid ||
+      busy ||
+      loading ||
+      requestLock.current
+    )
+      return;
     requestLock.current = true;
     setBusy(true);
     setMessage("");
@@ -185,6 +194,7 @@ function ScopedIntelligencePanel({
         organisationId,
         matchId,
         task,
+        sourceRevision: selectedMatch.updatedAt,
       });
       if (!mounted.current) return;
       setReport(receipt);

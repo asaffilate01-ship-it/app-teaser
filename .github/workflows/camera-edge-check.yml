@@ -31,4 +31,5 @@ jobs:
             supabase/functions/camera-cloud-webhook/index.ts \
             supabase/functions/integration-readiness/index.ts \
             supabase/functions/create-checkout-session/index.ts \
-            supabase/functions/create-billing-portal/index.ts
+            supabase/functions/create-billing-portal/index.ts \
+            supabase/functions/omniqora-intelligence/index.ts

@@ -351,6 +351,13 @@
       "when": 1797096540001,
       "tag": "0049_public_api_privilege_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797155460000,
+      "tag": "0050_omniqora_cross_revision_admission",
+      "breakpoints": true
     }
   ]
 }
