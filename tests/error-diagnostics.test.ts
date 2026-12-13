@@ -32,31 +32,41 @@ test("runtime diagnostics never stringify an unknown thrown value or inspect its
     },
   });
   assert.equal(errorCategory(error), "ApplicationError");
+  let reads = 0;
+  Object.defineProperty(error, "name", {
+    get() {
+      reads += 1;
+      return reads === 1 ? "TypeError" : "private token";
+    },
+  });
+  assert.equal(errorCategory(error), "TypeError");
+  assert.equal(reads, 1);
 });
 
 test("disabled editor hooks never run; enabled hooks receive redacted independent payloads", () => {
-  let captures = 0;
-  let reports = 0;
+  const captures: { error: Error; context: Record<string, string> }[] = [];
+  const reports: { message: string; filename: string }[] = [];
   const hooks = {
     capture: (error: Error, context: Record<string, string>) => {
-      captures += 1;
-      assert.equal(error.name, "TypeError");
-      assert.equal(error.stack, undefined);
-      assert.doesNotMatch(error.message + JSON.stringify(context), /private|token/);
+      captures.push({ error, context });
       throw new Error("Optional hook failed");
     },
     report: (payload: { message: string; filename: string }) => {
-      reports += 1;
-      assert.equal(payload.filename, "app");
-      assert.doesNotMatch(JSON.stringify(payload), /private|token/);
+      reports.push(payload);
     },
   };
   forwardEditorDiagnostic(false, new TypeError("private"), "/app/private", hooks);
-  assert.equal(captures, 0);
-  assert.equal(reports, 0);
+  assert.equal(captures.length, 0);
+  assert.equal(reports.length, 0);
   forwardEditorDiagnostic(true, new TypeError("private token"), "/app/private", hooks);
-  assert.equal(captures, 1);
-  assert.equal(reports, 1);
+  assert.equal(captures.length, 1);
+  assert.equal(reports.length, 1);
+  const captured = captures[0]!;
+  assert.equal(captured.error.name, "TypeError");
+  assert.equal(captured.error.stack, undefined);
+  assert.doesNotMatch(captured.error.message + JSON.stringify(captured.context), /private|token/);
+  assert.equal(reports[0]!.filename, "app");
+  assert.doesNotMatch(JSON.stringify(reports[0]), /private|token/);
 });
 
 test("server recovery has no process-global capture and published editor telemetry is blocked", () => {

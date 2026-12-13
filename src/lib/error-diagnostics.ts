@@ -14,7 +14,10 @@ const allowedErrorNames = new Set([
 export function errorCategory(error: unknown): string {
   try {
     if (error instanceof Response) return "HttpResponse";
-    if (error instanceof Error && allowedErrorNames.has(error.name)) return error.name;
+    if (error instanceof Error) {
+      const name = error.name;
+      if (typeof name === "string" && allowedErrorNames.has(name)) return name;
+    }
   } catch {
     // A thrown proxy or custom accessor must not break the recovery path.
   }
