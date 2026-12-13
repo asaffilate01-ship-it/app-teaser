@@ -18,6 +18,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { runtimeDiagnostic } from "../lib/error-diagnostics";
 import { reportMonitoringEvent } from "../lib/monitoring";
 import { themeBootScript } from "../lib/theme";
 import { usePublicLanguage } from "../lib/i18n";
@@ -48,14 +49,13 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   const router = useRouter();
   useEffect(() => {
-    const safeError = error instanceof Error ? error : new Error(String(error));
-    console.error(safeError);
-    reportLovableError(safeError, { boundary: "tanstack_root_error_component" });
+    const diagnostic = runtimeDiagnostic(error, window.location.pathname);
+    console.error(diagnostic.message, diagnostic.category, diagnostic.routeGroup);
+    reportLovableError(error);
     reportMonitoringEvent({
       level: "error",
-      name: safeError.name,
-      message: safeError.message,
-      context: { boundary: "tanstack_root_error_component" },
+      name: diagnostic.category,
+      message: diagnostic.message,
     });
   }, [error]);
 
