@@ -93,3 +93,15 @@ test("invalid or unsupported innings do not create win estimates", () => {
   assert.equal(currentPrediction({ ...match, innings: [] }), null);
   assert.deepEqual(winTimeline({ ...match, settings: { ...match.settings, ballsPerOver: 0 } }), []);
 });
+
+test("current estimates pause when play is stopped", () => {
+  const match = makeMatch();
+  assert.ok(currentPrediction(match));
+  assert.equal(
+    currentPrediction({
+      ...match,
+      stoppage: { reason: "rain", since: "2026-11-29T12:00:00Z" },
+    }),
+    null,
+  );
+});

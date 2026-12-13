@@ -137,3 +137,16 @@ test("invalid run totals, wicket limits and targets never produce win estimates"
   }
   assert.equal(predictWin({ ...score, oversPerInnings: Number.MAX_VALUE }), null);
 });
+
+test("impossible resource counters and a first-innings target are rejected", () => {
+  const state = { ...t20, inningsNumber: 1, runs: 20, wickets: 1, legalBalls: 12 };
+  for (const change of [
+    { legalBalls: 121 },
+    { wickets: 11 },
+    { wickets: 3, maxWickets: 2 },
+    { target: 150 },
+    { runs: Number.MAX_SAFE_INTEGER },
+  ]) {
+    assert.equal(predictWin({ ...state, ...change }), null);
+  }
+});

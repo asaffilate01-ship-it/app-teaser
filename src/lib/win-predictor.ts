@@ -152,7 +152,9 @@ export function predictWin(state: PredictorState): Prediction | null {
   const bpo = state.ballsPerOver;
   const fullBalls = overs * bpo;
   if (!Number.isSafeInteger(fullBalls) || fullBalls < 1) return null;
-  const maxWickets = Math.max(1, Math.min(10, state.maxWickets ?? 10));
+  const maxWickets = state.maxWickets ?? 10;
+  if (state.wickets > maxWickets || state.legalBalls > fullBalls) return null;
+  if (state.inningsNumber === 1 && state.target != null) return null;
   const rpo = parRunRate(overs);
   const ballsLeft = Math.max(0, fullBalls - state.legalBalls);
   const wicketsInHand = Math.max(0, maxWickets - state.wickets);
@@ -162,6 +164,7 @@ export function predictWin(state: PredictorState): Prediction | null {
     strengthFactor(conditions, state.battingIsHome, true);
   const rest = expectedRuns(ballsLeft, wicketsInHand, maxWickets, rpo * batFactor, bpo, fullBalls);
   const projected = Math.round(state.runs + rest);
+  if (!Number.isSafeInteger(projected) || !Number.isFinite(rest)) return null;
   const sdRest = spread(ballsLeft, rest);
 
   if (state.inningsNumber === 2) {
