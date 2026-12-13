@@ -103,7 +103,7 @@ its signing secret alongside `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the web
 route verifies the raw Stripe signature before it uses the Supabase secret key; there is no
 JWT-disabled Edge Function.
 Subscription state is reconciled from the current provider subscription; a signed Checkout event only identifies the subscription to retrieve. Exact configured price IDs determine the plan, not lookup labels. The optional league/video price IDs must be commercially approved. Conflicting subscriptions require manual review, and optimistic-write contention re-fetches provider state. The webhook journal and subscription write are separate: verify retry, duplicate, cancellation and out-of-order event acceptance in Stripe test mode before enabling plan locks. Never grant an entitlement from the Checkout
-redirect alone.
+redirect alone. Both checkout and the billing portal require the active organisation owner, matching the application permission matrix. The Edge Functions verify the canonical organisation-specific return URLs and hosted Stripe session response before redirecting; no session or return link establishes a paid entitlement. Concurrent checkout initiation and provider retry/expiry still need real test-mode acceptance before commercial activation.
 
 Auth invites use Supabase's admin API. Application notifications use a provider-neutral HTTPS adapter.
 Set the provider endpoint and schedule `send-notifications` with the same high-entropy
