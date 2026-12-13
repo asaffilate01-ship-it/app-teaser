@@ -16,21 +16,26 @@ matches the active Lovable project, and inspect actual deployment/migration stat
 before doing anything. Do not create another CricLume production database or
 apply CricLume migrations to Dishbee or an unrelated tenant.
 
-If the project owner elects to deploy via Supabase CLI rather than the Lovable
-connection, review and target the existing authorised project explicitly:
+The hosted environment uses the existing custom Drizzle migration history. Do not use
+`supabase db push` or replay the parallel Supabase migration history on this database.
+The latter is maintained for local SQL/Edge acceptance, not a second hosted ledger.
 
-```sh
-supabase link --project-ref YOUR_PROJECT_REF
-supabase db push --dry-run --include-all
-supabase db push --include-all
-supabase functions deploy --project-ref YOUR_PROJECT_REF
-```
+Use the authorised existing Drizzle migration route after reviewing the migration plan and
+confirming current recoverability. Independently collect the ledger using
+`verification/drizzle-ledger-evidence.sql`, verify the actual project and release SHA,
+and supply the fresh JSON (including `projectRef` and `releaseSha`) in the protected
+`CRICLUME_DRIZZLE_LEDGER_JSON` secret. The source verifier hashes the exact committed
+SQL bytes, checks every ordered timestamp/hash and rejects missing, changed or extra history.
+A matching but incomplete prefix lists pending source tags and blocks release.
+The snapshot expires after 24 hours and is not a live connection.
 
-The `Deploy production backend` GitHub Action is an **optional alternate
-release route**. It requires a protected production environment containing
-`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and `SUPABASE_PROJECT_REF`.
-Those GitHub secrets are not prerequisites for Lovable's own linked Supabase
-runtime. Never commit credentials or apply both release routes unreviewed.
+The manual **Deploy production backend** GitHub Action deploys Edge Functions only.
+It requires green CI on the exact main SHA, a complete reviewed ledger snapshot,
+current recovery/schema approval in `CRICLUME_RELEASE_EVIDENCE_JSON`, and the existing
+project ref and approved function deployment token in the protected production environment.
+It never applies migrations. After deployment, complete the separate release-acceptance
+workflow with actual live function, role, tenant and provider evidence. No green source
+build or manually entered snapshot alone certifies production readiness.
 
 Copy `.env.example` to `.env.local` for local development. Only the Supabase URL and publishable key
 and non-secret Stripe Price ID belong in the browser. Store all secret values with
