@@ -196,9 +196,12 @@ const EU_COUNTRIES = new Set([
 /** Get the region from a browser language tag without making any network requests. */
 export function regionFromLocale(locale: string | null | undefined): string | null {
   if (!locale) return null;
-  const parts = locale.replaceAll("_", "-").split("-");
-  const region = parts.slice(1).find((part) => /^[A-Za-z]{2}$/.test(part));
-  return region ? region.toUpperCase() : null;
+  try {
+    const region = new Intl.Locale(locale.replaceAll("_", "-")).region;
+    return region && /^[A-Z]{2}$/.test(region) ? region : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -261,4 +264,20 @@ export function pakistanLeagueFee(teams: number, options: { video?: boolean } = 
     if (count <= from) break;
   }
   return total + (options.video ? count * pakistanPrices.leagueVideoPerTeam : 0);
+}
+
+/** Only a supported, explicitly chosen market may be restored from local storage. */
+export const pricingPreferenceKey = "criclume.pricing-market.v1";
+
+export function readPricingPreference(value: unknown): Region | undefined {
+  if (typeof value !== "string") return undefined;
+  return regions.find((region) => region.code === value);
+}
+
+/** A visitor's manual selection always wins over asynchronous country detection. */
+export function selectedPricingRegion(
+  manual: Region | undefined,
+  detected: Region | undefined,
+): Region {
+  return manual ?? detected ?? defaultRegion;
 }

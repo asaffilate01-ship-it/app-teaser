@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pricingRegionFor, regionFromLocale } from "../src/lib/pricing.ts";
+import {
+  pricingRegionFor,
+  regionFromLocale,
+  readPricingPreference,
+  selectedPricingRegion,
+} from "../src/lib/pricing.ts";
 
 test("language tags give a region code", () => {
   assert.equal(regionFromLocale("en-GB"), "GB");
@@ -33,4 +38,22 @@ test("with no country known, the browser language is used, else GBP", () => {
   assert.equal(pricingRegionFor(null, ["en-ZA"]).currency, "ZAR");
   assert.equal(pricingRegionFor(null, ["pt-BR"]).currency, "GBP");
   assert.equal(pricingRegionFor(null, []).currency, "GBP");
+});
+
+test("language extensions and private subtags are not country codes", () => {
+  assert.equal(regionFromLocale("en-u-ca-gregory"), null);
+  assert.equal(regionFromLocale("en-x-us"), null);
+  assert.equal(regionFromLocale("en-GB-u-ca-gregory"), "GB");
+  assert.equal(regionFromLocale("not_a_valid_locale_tag_!"), null);
+});
+
+test("explicit markets survive late country detection and invalid saved values", () => {
+  const manual = readPricingPreference("PK");
+  assert.equal(selectedPricingRegion(manual, undefined).code, "PK");
+  assert.equal(selectedPricingRegion(manual, pricingRegionFor("GB")).code, "PK");
+  assert.equal(selectedPricingRegion(undefined, pricingRegionFor("AU")).code, "AU");
+  assert.equal(selectedPricingRegion(undefined, undefined).code, "GB");
+  assert.equal(readPricingPreference("FR"), undefined);
+  assert.equal(readPricingPreference("pk"), undefined);
+  assert.equal(readPricingPreference({ code: "PK" }), undefined);
 });
