@@ -78,7 +78,9 @@ test("generated worker keeps private navigation out of cache and uses marked off
     await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
   });
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
 
   // Online query-bearing navigation must use network rather than a cached shell.
   await page.goto(origin + "/app?token=fictional-fixture");
