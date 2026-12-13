@@ -3,14 +3,25 @@ import test from "node:test";
 import { isScorerShellResponse, offlinePreparationChecks } from "../src/lib/offline-preparation.ts";
 
 const origin = "https://criclume.com";
-const shell = { ok: true, url: origin + "/app", contentType: "text/html; charset=utf-8", origin };
+const shell = {
+  ok: true,
+  url: origin + "/offline-shell/app",
+  contentType: "text/html; charset=utf-8",
+  origin,
+  marker: "app-v1",
+  redirected: false,
+};
 
 test("offline preparation never treats an error, another route or cross-origin response as a shell", () => {
   assert.equal(isScorerShellResponse(shell), true);
   for (const input of [
     { ...shell, ok: false },
     { ...shell, url: origin + "/offline.html" },
-    { ...shell, url: "https://other.example/app" },
+    { ...shell, url: "https://other.example/offline-shell/app" },
+    { ...shell, url: origin + "/app" },
+    { ...shell, marker: null },
+    { ...shell, marker: "demo-v1" },
+    { ...shell, redirected: true },
     { ...shell, contentType: "application/json" },
     { ...shell, url: "" },
   ])

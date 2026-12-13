@@ -19,7 +19,7 @@ export function offlinePreparationChecks(evidence: OfflinePreparationEvidence) {
       label: "Cached scorer shell",
       available: evidence.shellCached,
       detail: evidence.shellCached
-        ? "A cached scorer page was found; the current build still needs an offline pilot."
+        ? "A marked, isolated scorer shell was found; the current build still needs an offline pilot."
         : "No cached scorer page was found. Do not rely on offline restart.",
     },
     {
@@ -53,13 +53,17 @@ export function isScorerShellResponse(input: {
   url: string;
   contentType: string | null;
   origin: string;
+  marker: string | null;
+  redirected: boolean;
 }): boolean {
   try {
     const url = new URL(input.url);
     return (
       input.ok &&
       url.origin === input.origin &&
-      url.pathname === "/app" &&
+      url.pathname === "/offline-shell/app" &&
+      input.marker === "app-v1" &&
+      !input.redirected &&
       Boolean(input.contentType?.toLowerCase().includes("text/html"))
     );
   } catch {
