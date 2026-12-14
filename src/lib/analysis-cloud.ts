@@ -12,6 +12,7 @@ import {
 import { getCloudClient } from "@/lib/cloud";
 import { collectVerifiedDashboardPages } from "./dashboard-load.ts";
 import { requireAnalysisDeliveryOrder, requireAnalysisReadScope } from "./analysis-read-scope.ts";
+import { verifyEvidencePage } from "./evidence-page-verification.ts";
 import { signedRoomClipUrl } from "@/lib/camera-review-cloud";
 import type { CameraClip } from "@/lib/camera-review";
 import type { DeliveryEvidence, Discipline } from "@/lib/analysis";
@@ -190,6 +191,9 @@ export async function evidenceUrl(file: EvidenceFile) {
 }
 export async function removeEvidence(file: EvidenceFile) {
   const db = getCloudClient();
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user || auth.data.user.id !== file.created_by)
+    throw new Error("Only the uploader can remove this evidence.");
   const r = await db.storage.from("criclume-evidence").remove([file.storage_path]);
   if (r.error) throw r.error;
   const deleted = await db.from("criclume_analysis_files").delete().eq("id", file.id).select("id");
@@ -248,9 +252,13 @@ export async function listEvidence(
   page: number,
 ) {
   const bounds = evidencePageRequest(filters, page);
-  let query = getCloudClient()
+  const db = getCloudClient();
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in to browse private evidence.");
+  const accountId = auth.data.user.id;
+  let query = db
     .from("criclume_analysis_files")
-    .select(evidenceColumns)
+    .select(evidenceColumns, { count: "exact" })
     .eq("organisation_id", org)
     .eq("match_id", match)
     .eq("analysis_consent", true)
@@ -263,10 +271,16 @@ export async function listEvidence(
     .order("id")
     .range(bounds.from, bounds.to);
   if (result.error) throw result.error;
-  return {
-    files: result.data.slice(0, evidencePageSize) as EvidenceFile[],
-    hasMore: result.data.length > evidencePageSize,
-  };
+  const verified = verifyEvidencePage(
+    result.data as EvidenceFile[] | null,
+    result.count,
+    bounds.from,
+    evidencePageSize,
+  );
+  const after = await db.auth.getUser();
+  if (after.error || after.data.user?.id !== accountId)
+    throw new Error("Account changed. Refresh the private evidence library.");
+  return { ...verified, accountId };
 }
 export async function readEvidenceFile(
   org: string,
