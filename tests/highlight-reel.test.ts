@@ -123,7 +123,10 @@ test("recordings without consent are never used", () => {
 
 test("coach selection includes ordinary balls and only plays explicitly chosen moments", () => {
   const candidates = buildHighlightReel({ clips, deliveries, kind: "review", nowMs: now });
-  assert.deepEqual(candidates.map((item) => item.deliveryId), ["d1", "d2", "d3", "d4"]);
+  assert.deepEqual(
+    candidates.map((item) => item.deliveryId),
+    ["d1", "d2", "d3", "d4"],
+  );
   assert.equal(candidates[1]?.tone, "review");
   assert.deepEqual(curatedReel(candidates, clips, []).items, []);
   const selected = [
@@ -132,7 +135,10 @@ test("coach selection includes ordinary balls and only plays explicitly chosen m
   ];
   const result = curatedReel(candidates, clips, selected);
   assert.equal(result.missing, 0);
-  assert.deepEqual(result.items.map((item) => item.deliveryId), ["d2", "d4"]);
+  assert.deepEqual(
+    result.items.map((item) => item.deliveryId),
+    ["d2", "d4"],
+  );
 });
 
 test("changed source, cut or permission invalidates the complete curated selection", () => {

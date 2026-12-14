@@ -76,8 +76,7 @@ export function buildHighlightReel(input: {
   const post = input.postRollMs ?? 5_000;
   if (!Number.isFinite(pre) || !Number.isFinite(post) || pre < 0 || post < 0) return [];
   const clipCounts = new Map<string, number>();
-  for (const clip of input.clips)
-    clipCounts.set(clip.id, (clipCounts.get(clip.id) ?? 0) + 1);
+  for (const clip of input.clips) clipCounts.set(clip.id, (clipCounts.get(clip.id) ?? 0) + 1);
   const deliveryCounts = new Map<string, number>();
   for (const ball of input.deliveries)
     deliveryCounts.set(ball.id, (deliveryCounts.get(ball.id) ?? 0) + 1);
@@ -171,9 +170,7 @@ export function curatedReel(
     if (matches.length === 1) available.set(reelMomentKey(item, matches[0]!), item);
   }
   const missing = [...wanted].filter((key) => !available.has(key)).length;
-  const items = [...available.entries()]
-    .filter(([key]) => wanted.has(key))
-    .map(([, item]) => item);
+  const items = [...available.entries()].filter(([key]) => wanted.has(key)).map(([, item]) => item);
   return {
     items: missing === 0 && wanted.size <= maxReelItems ? items : [],
     missing,

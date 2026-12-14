@@ -354,9 +354,9 @@ export function HighlightReel({
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Up to 40 recorded moments in the loaded window, including ordinary balls. Choose
-            an earlier or narrower recording window to see other deliveries. Nothing is saved
-            or published.
+            Up to 40 recorded moments in the loaded window, including ordinary balls. Choose an
+            earlier or narrower recording window to see other deliveries. Nothing is saved or
+            published.
           </p>
           <p role="status" className="text-sm font-semibold">
             {curated.selected} selected
@@ -382,7 +382,9 @@ export function HighlightReel({
                       const checked = event.target.checked;
                       closeReel();
                       setSelectedKeys((previous) =>
-                        checked ? [...new Set([...previous, key])] : previous.filter((id) => id !== key),
+                        checked
+                          ? [...new Set([...previous, key])]
+                          : previous.filter((id) => id !== key),
                       );
                     }}
                   />
@@ -394,7 +396,9 @@ export function HighlightReel({
             })}
           </div>
           {candidates.length === 0 && (
-            <p className="text-sm text-muted-foreground">No reviewable delivery moments in this window.</p>
+            <p className="text-sm text-muted-foreground">
+              No reviewable delivery moments in this window.
+            </p>
           )}
         </section>
       )}
