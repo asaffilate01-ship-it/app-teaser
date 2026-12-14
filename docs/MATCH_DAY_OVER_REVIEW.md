@@ -1,0 +1,5 @@
+# Match-day completed-over review
+
+Inspired by the independent reconciliation workflow in NV Play and the reduced match-day navigation friction in CricHeroes, this panel gives an authorised scorer a compact local comparison directly in the score entry screen. It shows the latest completed over, net runs, extras, delivery wickets and the cumulative score at the boundary. Legal balls determine completion; wides and no-balls remain recorded events without advancing the over. Variable balls-per-over and pairs deductions are respected. A score revision invalidates the local comparison; the existing correction and check-scorer workflows remain the authorities for score changes and formal review.
+
+The independent tally is entered manually, is neither transmitted nor persisted, and never locks scoring or alters a match. Matching totals do not prove that another scorer checked the score. Tests use fictional matches on phone, tablet, desktop and WebKit browser configurations. They are not evidence of a real two-device match or official sign-off.
