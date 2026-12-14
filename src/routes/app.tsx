@@ -45,6 +45,7 @@ import { cachedDuties, useMatchDuties } from "@/hooks/use-match-duties";
 import { FieldingDesk } from "@/components/scorer/FieldingDesk";
 import { ScoringTeamStrip, VideoDutyCard } from "@/components/scorer/ScoringTeam";
 import { CheckScorerStrip } from "@/components/scorer/CheckScorerStrip";
+import { OverReview } from "@/components/scorer/OverReview";
 import {
   applyPatch,
   applyPatches,
@@ -2261,6 +2262,7 @@ function ScoringPad({
         </div>
 
         <BallTrail match={match} />
+        <OverReview match={match} />
         <RateStrip match={match} />
 
         <div className="flex flex-wrap justify-center gap-2">

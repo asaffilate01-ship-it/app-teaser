@@ -158,3 +158,26 @@ test("a loaded scorer continues offline and restores a separate private backup",
   await page.reload();
   await expect(main.locator("article.match-card")).toHaveCount(2);
 });
+
+test("completed-over review compares a local scorebook without mutating the match", async ({ page }) => {
+  await page.goto("/app");
+  const main = page.locator("main");
+  await main.getByRole("button", { name: "New match", exact: true }).click();
+  await main.getByPlaceholder("Enter home team").fill("Review North");
+  await main.getByPlaceholder("Enter away team").fill("Review South");
+  await main.locator("textarea").nth(0).fill("Batter One\nBatter Two\nBatter Three");
+  await main.locator("textarea").nth(1).fill("Bowler One\nBowler Two\nBowler Three");
+  await main.getByRole("button", { name: "Start scoring", exact: true }).click();
+  for (let i = 0; i < 6; i++)
+    await page.getByRole("button", { name: "1 run", exact: true }).click();
+  const review = page.getByRole("region", { name: "Completed over review" });
+  await expect(review.getByText("6/0 · 1.0", { exact: true })).toBeVisible();
+  await review.getByText("Compare with an independent scorebook", { exact: true }).click();
+  await review.getByLabel("Scorebook runs").fill("7");
+  await review.getByLabel("Scorebook wickets").fill("0");
+  await expect(review.getByRole("status")).toContainText("Totals differ");
+  await review.getByLabel("Scorebook runs").fill("6");
+  await expect(review.getByRole("status")).toHaveText("Recorded totals match your entries.");
+  await page.getByRole("button", { name: "Undo last ball", exact: true }).click();
+  await expect(review).toHaveCount(0);
+});
