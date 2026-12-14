@@ -116,8 +116,5 @@ test("duplicate availability rows require reconciliation instead of inviting a b
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.eventId, event.id);
   assert.match(rows[0]?.detail ?? "", /Multiple availability records need review/);
-  assert.equal(
-    plan({ availability: [answer, { ...answer, organisation_id: "other" }] }).length,
-    0,
-  );
+  assert.equal(plan({ availability: [answer, { ...answer, organisation_id: "other" }] }).length, 0);
 });

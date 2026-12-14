@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
-import { clubUpcomingEvents, filterClubEvents, focusedClubEvents } from "@/lib/club-calendar-navigation";
+import {
+  clubUpcomingEvents,
+  filterClubEvents,
+  focusedClubEvents,
+} from "@/lib/club-calendar-navigation";
 import { Car, ShieldCheck } from "lucide-react";
 import { can } from "@/lib/platform";
 import { eventSquad, rideBlocker, seatsLeft, type BookingStatus } from "@/lib/club-office";

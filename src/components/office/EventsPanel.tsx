@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
-import { clubUpcomingEvents, filterClubEvents, focusedClubEvents } from "@/lib/club-calendar-navigation";
+import {
+  clubUpcomingEvents,
+  filterClubEvents,
+  focusedClubEvents,
+} from "@/lib/club-calendar-navigation";
 import { BellRing, CalendarCheck, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { can } from "@/lib/platform";
