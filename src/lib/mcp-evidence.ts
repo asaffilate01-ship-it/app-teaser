@@ -13,7 +13,10 @@ const toolSchema = z.object({
   }),
 });
 const catalogSchema = z.object({ tools: z.array(toolSchema).length(2) });
-const revision = z.string().max(50).refine((value) => Number.isFinite(Date.parse(value)));
+const revision = z
+  .string()
+  .max(50)
+  .refine((value) => Number.isFinite(Date.parse(value)));
 const receiptSchema = z.object({
   receiptVersion: z.literal("criclume.mcp-evidence.v1"),
   organisationId: z.string().regex(uuid),

@@ -149,8 +149,9 @@ export function McpEvidencePanel({
         <div className="mt-3 space-y-3" role="status">
           <p className="text-sm font-semibold">Two scoped read-only tool responses verified</p>
           <p className="text-xs text-muted-foreground">
-            Same score revision · checked {new Date(result.inventory.observedAt).toLocaleTimeString()}
-            . Evidence expires after two minutes; this is not a model or release certificate.
+            Same score revision · checked{" "}
+            {new Date(result.inventory.observedAt).toLocaleTimeString()}. Evidence expires after two
+            minutes; this is not a model or release certificate.
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
