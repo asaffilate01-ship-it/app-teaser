@@ -6,7 +6,12 @@ import {
   requireSameAnalysisMediaLink,
 } from "../src/lib/analysis-media-link.ts";
 
-const link = { delivery_id: "delivery", asset_id: "asset", offset_start_ms: 0, offset_end_ms: 1000 };
+const link = {
+  delivery_id: "delivery",
+  asset_id: "asset",
+  offset_start_ms: 0,
+  offset_end_ms: 1000,
+};
 const allowed = new Set(["delivery"]);
 
 test("media link identity distinguishes delivery and camera asset", () => {
