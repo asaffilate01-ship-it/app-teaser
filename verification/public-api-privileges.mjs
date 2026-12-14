@@ -61,6 +61,27 @@ try {
 
   await db.exec("create table public.fixture_future(id integer)");
   await checkApi("public.fixture_future");
+  const effectiveColumns = await db.query(
+    "select has_any_column_privilege('anon','public.fixture_future','REFERENCES') as anon_refs,has_any_column_privilege('authenticated','public.fixture_public','REFERENCES') as auth_refs",
+  );
+  assert.deepEqual(effectiveColumns.rows, [{ anon_refs: false, auth_refs: false }]);
+  // Demonstrate why the hosted audit inspects explicit column ACLs as well as table ACLs.
+  await db.exec("grant references(id) on public.fixture_public to anon");
+  assert.equal(await privilege("anon", "public.fixture_public", "REFERENCES"), false);
+  const columnOnly = await db.query(
+    "select has_any_column_privilege('anon','public.fixture_public','REFERENCES') as allowed",
+  );
+  assert.equal(columnOnly.rows[0].allowed, true);
+  await db.exec("revoke references(id) on public.fixture_public from anon");
+  // Schema-scoped REVOKE cannot undo a global default. The existing hosted review
+  // confirms none, but make that deployment prerequisite explicit in the fixture.
+  await db.exec("alter default privileges for role postgres grant truncate on tables to anon");
+  await db.exec(migration);
+  await db.exec("create table public.fixture_global_default(id integer)");
+  assert.equal(await privilege("anon", "public.fixture_global_default", "TRUNCATE"), true);
+  await db.exec("alter default privileges for role postgres revoke truncate on tables from anon");
+  await db.exec(migration);
+  await checkApi("public.fixture_global_default");
 
   // Re-running the migration is safe; unexpected inherited grants are not silently accepted.
   await db.exec(migration);
