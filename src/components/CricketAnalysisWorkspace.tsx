@@ -103,7 +103,7 @@ export function CricketAnalysisWorkspace({
           </label>
           {match && matches.some((m) => m.id === match) && (
             <MatchAnalysis
-              key={`${organisationId}:${match}`}
+              key={`${organisationId}:${role}:${match}`}
               org={organisationId}
               match={match}
               players={players}
@@ -825,7 +825,10 @@ function MatchAnalysis({
           does not send media to an AI provider.
         </p>
         {data && !data.workspaceAvailable ? (
-          <p className="mt-3 text-amber-200">Evidence storage needs the analysis migration.</p>
+          <p role="status" className="mt-3 text-amber-200">
+            Evidence or coaching notes could not be verified. Refresh the workspace or check access
+            with your club administrator.
+          </p>
         ) : (
           data && (
             <>

@@ -10,6 +10,9 @@ import {
   type CoachingAnnotation,
 } from "@/lib/coaching";
 import { getCloudClient } from "@/lib/cloud";
+import { collectVerifiedDashboardPages } from "./dashboard-load.ts";
+import { requireAnalysisDeliveryOrder, requireAnalysisReadScope } from "./analysis-read-scope.ts";
+import { verifyEvidencePage } from "./evidence-page-verification.ts";
 import { signedRoomClipUrl } from "@/lib/camera-review-cloud";
 import type { CameraClip } from "@/lib/camera-review";
 import type { DeliveryEvidence, Discipline } from "@/lib/analysis";
@@ -33,31 +36,36 @@ export type AnalysisNote = CoachingAnnotation & {
 };
 export async function loadAnalysis(organisationId: string, matchId: string, selectedSourceId = "") {
   const db = getCloudClient();
-  const m = await db
-    .from("matches")
-    .select("id")
-    .eq("id", matchId)
-    .eq("owner_organisation_id", organisationId)
-    .single();
-  if (m.error) throw m.error;
-  const deliveries: DeliveryEvidence[] = [];
-  for (let offset = 0; ; offset += 500) {
-    const r = await db
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Account unavailable.");
+  const actor = auth.data.user.id;
+  const readScope = async (revision?: string) => {
+    const result = await db
+      .from("matches")
+      .select("id,owner_organisation_id,updated_at")
+      .eq("id", matchId)
+      .eq("owner_organisation_id", organisationId)
+      .single();
+    if (result.error) throw result.error;
+    return requireAnalysisReadScope(result.data, matchId, organisationId, revision);
+  };
+  const revision = await readScope();
+  const deliveryRecords = await collectVerifiedDashboardPages((from, to) =>
+    db
       .from("deliveries")
       .select(
-        "id,innings_id,sequence,over_number,ball_in_over,striker_id,bowler_id,fielder_id,delivery_style,outcome,batter_runs,total_runs,legal_ball,wicket,shot_zone,fielding_zone,superseded_by,voided_by_event_id",
+        "id,match_id,innings_id,sequence,over_number,ball_in_over,striker_id,bowler_id,fielder_id,delivery_style,outcome,batter_runs,total_runs,legal_ball,wicket,shot_zone,fielding_zone,superseded_by,voided_by_event_id",
+        { count: "exact" },
       )
       .eq("match_id", matchId)
       .is("superseded_by", null)
       .is("voided_by_event_id", null)
       .order("sequence")
       .order("id")
-      .range(offset, offset + 499);
-    if (r.error) throw r.error;
-    deliveries.push(...(r.data as DeliveryEvidence[]));
-    if (r.data.length < 500) break;
-    if (offset >= 9500) throw new Error("Match exceeds workspace limit.");
-  }
+      .range(from, to),
+  );
+  requireAnalysisDeliveryOrder(deliveryRecords, matchId);
+  const deliveries = deliveryRecords as DeliveryEvidence[];
   const clips: Array<{
     delivery_id: string;
     asset_id: string;
@@ -96,28 +104,30 @@ export async function loadAnalysis(organisationId: string, matchId: string, sele
     const selected = await readEvidenceFile(organisationId, matchId, selectedSourceId);
     if (selected) files.data?.push(selected);
   }
-  const notes: AnalysisNote[] = [];
+  let notes: AnalysisNote[] = [];
   let notesAvailable = true;
-  for (let offset = 0; ; offset += 500) {
-    const result = await db
-      .from("criclume_analysis_notes")
-      .select(
-        "id,discipline,note,tags,delivery_id,created_at,shot_type,bowling_line,bowling_length,fielding_action,evidence_file_id,evidence_time_seconds",
-      )
-      .eq("organisation_id", organisationId)
-      .eq("match_id", matchId)
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(offset, offset + 499);
-    if (result.error) {
-      notesAvailable = false;
-      notes.length = 0;
-      break;
-    }
-    notes.push(...(result.data as AnalysisNote[]));
-    if (result.data.length < 500) break;
-    if (offset >= 9500) throw new Error("Match exceeds coaching review limit.");
+  try {
+    const records = await collectVerifiedDashboardPages((from, to) =>
+      db
+        .from("criclume_analysis_notes")
+        .select(
+          "id,discipline,note,tags,delivery_id,created_at,shot_type,bowling_line,bowling_length,fielding_action,evidence_file_id,evidence_time_seconds",
+          { count: "exact" },
+        )
+        .eq("organisation_id", organisationId)
+        .eq("match_id", matchId)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+    notes = records as AnalysisNote[];
+  } catch {
+    notesAvailable = false;
   }
+  await readScope(revision);
+  const after = await db.auth.getUser();
+  if (after.error || after.data.user?.id !== actor)
+    throw new Error("Account changed. Refresh the analysis.");
   return {
     deliveries,
     clips,
@@ -181,6 +191,9 @@ export async function evidenceUrl(file: EvidenceFile) {
 }
 export async function removeEvidence(file: EvidenceFile) {
   const db = getCloudClient();
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user || auth.data.user.id !== file.created_by)
+    throw new Error("Only the uploader can remove this evidence.");
   const r = await db.storage.from("criclume-evidence").remove([file.storage_path]);
   if (r.error) throw r.error;
   const deleted = await db.from("criclume_analysis_files").delete().eq("id", file.id).select("id");
@@ -239,9 +252,13 @@ export async function listEvidence(
   page: number,
 ) {
   const bounds = evidencePageRequest(filters, page);
-  let query = getCloudClient()
+  const db = getCloudClient();
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in to browse private evidence.");
+  const accountId = auth.data.user.id;
+  let query = db
     .from("criclume_analysis_files")
-    .select(evidenceColumns)
+    .select(evidenceColumns, { count: "exact" })
     .eq("organisation_id", org)
     .eq("match_id", match)
     .eq("analysis_consent", true)
@@ -254,10 +271,16 @@ export async function listEvidence(
     .order("id")
     .range(bounds.from, bounds.to);
   if (result.error) throw result.error;
-  return {
-    files: result.data.slice(0, evidencePageSize) as EvidenceFile[],
-    hasMore: result.data.length > evidencePageSize,
-  };
+  const verified = verifyEvidencePage(
+    result.data as EvidenceFile[] | null,
+    result.count,
+    bounds.from,
+    evidencePageSize,
+  );
+  const after = await db.auth.getUser();
+  if (after.error || after.data.user?.id !== accountId)
+    throw new Error("Account changed. Refresh the private evidence library.");
+  return { ...verified, accountId };
 }
 export async function readEvidenceFile(
   org: string,

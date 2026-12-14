@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listEvidence, type EvidenceFile } from "@/lib/analysis-cloud";
+import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import {
   defaultEvidenceFilters,
   evidenceLibraryPageKey,
@@ -138,15 +139,32 @@ function EvidenceLibraryPage({
   onPrevious,
   onNext,
 }: EvidenceLibraryPageProps) {
-  const [result, setResult] = useState<{ files: EvidenceFile[]; hasMore: boolean } | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof listEvidence>> | null>(null);
   const [error, setError] = useState("");
   const loading = result === null && !error;
 
   useEffect(() => {
     let active = true;
+    let accountId: string | null = null;
+    const subscription = isCloudConfigured()
+      ? getCloudClient().auth.onAuthStateChange((event, session) => {
+          if (
+            event === "SIGNED_OUT" ||
+            event === "USER_UPDATED" ||
+            (event === "SIGNED_IN" && session?.user.id !== accountId)
+          ) {
+            active = false;
+            setResult(null);
+            setError("Account changed. Retry the private evidence library.");
+          }
+        })
+      : null;
     void listEvidence(organisationId, matchId, filters, page)
       .then((value) => {
-        if (active) setResult(value);
+        if (active) {
+          accountId = value.accountId;
+          setResult(value);
+        }
       })
       .catch(() => {
         if (active)
@@ -156,6 +174,7 @@ function EvidenceLibraryPage({
       });
     return () => {
       active = false;
+      subscription?.data.subscription.unsubscribe();
     };
   }, [organisationId, matchId, filters, page]);
 
@@ -174,7 +193,9 @@ function EvidenceLibraryPage({
         <>
           {!result.files.length && (
             <p role="status" className="text-sm text-slate-400">
-              No evidence on this page. Change filters or return to the previous page.
+              {result.total === 0
+                ? "No matching evidence. Try changing your filters."
+                : "This page is now empty. Return to a previous page or reset the filters."}
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -203,14 +224,16 @@ function EvidenceLibraryPage({
                   >
                     Use in observation
                   </button>
-                  <button
-                    disabled={busy}
-                    aria-label={`Remove my upload: ${f.label}`}
-                    className="min-h-11 text-sm text-slate-300 underline"
-                    onClick={() => onRemove(f)}
-                  >
-                    Remove my upload
-                  </button>
+                  {f.created_by === result.accountId && (
+                    <button
+                      disabled={busy}
+                      aria-label={`Remove my upload: ${f.label}`}
+                      className="min-h-11 text-sm text-slate-300 underline"
+                      onClick={() => onRemove(f)}
+                    >
+                      Remove my upload
+                    </button>
+                  )}
                 </div>
               </article>
             ))}
@@ -223,7 +246,11 @@ function EvidenceLibraryPage({
         </button>
         <span aria-live="polite">
           Evidence page {page + 1}
-          {result && !loading ? ` · ${result.files.length} files` : ""}
+          {result && !loading
+            ? result.files.length
+              ? ` · ${result.first}–${result.last} of ${result.total} matching files`
+              : ` · ${result.total} matching files at last check`
+            : ""}
         </span>
         <button className={field} disabled={loading || !result?.hasMore} onClick={onNext}>
           Next evidence
