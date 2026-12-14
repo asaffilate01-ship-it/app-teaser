@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { formatMoney } from "@/lib/club-office";
 import { formatTicketCode, ticketStatusLabel } from "@/lib/tickets";
 import { ticketDesk, type MyTicket } from "@/lib/tickets-cloud";
+import { entryCode } from "@/lib/ticket-wallet";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, {
@@ -16,12 +17,15 @@ const when = (iso: string) =>
 export function MyTicketCard({
   ticket,
   showClub = false,
+  allowEntry = true,
   onChange,
 }: {
   ticket: MyTicket;
   showClub?: boolean;
+  allowEntry?: boolean;
   onChange: () => void;
 }) {
+  const code = allowEntry ? entryCode(ticket) : null;
   const tone =
     ticket.status === "confirmed" ? "good" : ticket.status === "pending" ? "warn" : "bad";
   return (
@@ -43,13 +47,17 @@ export function MyTicketCard({
       </div>
       <div className="ticket-stub-side">
         <span className={`ticket-status ticket-status-${tone}`}>
-          {ticket.checkedInAt ? "Used" : ticketStatusLabel[ticket.status]}
+          {ticket.status === "confirmed" && ticket.checkedInAt
+            ? "Used"
+            : ticketStatusLabel[ticket.status]}
         </span>
-        {ticket.code ? (
+        {code ? (
           <span className="ticket-code" aria-label="Ticket code">
-            {formatTicketCode(ticket.code)}
+            {formatTicketCode(code)}
           </span>
-        ) : ticket.status === "pending" ? (
+        ) : allowEntry && ticket.status === "confirmed" && !ticket.checkedInAt ? (
+          <span className="text-xs opacity-75">Code unavailable. Refresh before entry.</span>
+        ) : ticket.status === "pending" && ticket.reference ? (
           <span className="text-xs opacity-75">Ref {ticket.reference}</span>
         ) : null}
         {ticket.status === "pending" && (
