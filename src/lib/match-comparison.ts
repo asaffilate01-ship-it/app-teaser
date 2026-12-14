@@ -19,10 +19,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Deliberately narrow first release: two conventional innings, six-ball overs. */
-export function comparableCompletedMatch(
-  status: string,
-  state: Record<string, unknown>,
-): boolean {
+export function comparableCompletedMatch(status: string, state: Record<string, unknown>): boolean {
   const settings = record(state["settings"]);
   const progress = state["progress"];
   const overs = settings["oversPerInnings"];
@@ -58,10 +55,7 @@ export function requireComparisonRevision(
 }
 
 /** Player statistics from an internally consistent completed match, not a predicted ability. */
-export function recordedPlayerMatchSample(
-  innings: readonly VerifiedInnings[],
-  playerId: string,
-) {
+export function recordedPlayerMatchSample(innings: readonly VerifiedInnings[], playerId: string) {
   const first = innings[0];
   const second = innings[1];
   if (

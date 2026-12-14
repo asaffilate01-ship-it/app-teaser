@@ -16,9 +16,10 @@ function labelFor(match: MatchRecord, index: number, teams: readonly TeamName[])
   const home = teams.find((team) => team.id === match.homeTeamId)?.name;
   const away = teams.find((team) => team.id === match.awayTeamId)?.name;
   const instant = match.scheduledAt ?? match.startedAt;
-  const date = instant && Number.isFinite(Date.parse(instant))
-    ? new Date(instant).toLocaleDateString("en-GB")
-    : "Date unavailable";
+  const date =
+    instant && Number.isFinite(Date.parse(instant))
+      ? new Date(instant).toLocaleDateString("en-GB", { timeZone: "UTC" }) + " UTC"
+      : "Date unavailable";
   return `${home && away ? `${home} v ${away}` : `Match ${index + 1}`} · ${date}`;
 }
 
@@ -43,6 +44,10 @@ export function PlayerMatchComparison({
   const second = eligible.find(({ match }) => match.id === secondId);
   const player = players.find((item) => item.id === playerId);
   const ready = Boolean(player && first && second && firstId !== secondId);
+  const selectors = [
+    ["First match", firstId, setFirstId],
+    ["Second match", secondId, setSecondId],
+  ] as const;
 
   return (
     <details className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -72,24 +77,25 @@ export function PlayerMatchComparison({
                 onChange={(event) => setPlayerId(event.target.value)}
               >
                 <option value="">Choose a player</option>
-                {[...players].sort((a, b) => a.name.localeCompare(b.name)).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-                {playerId && !player && <option value={playerId}>Player no longer available</option>}
+                {[...players]
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                {playerId && !player && (
+                  <option value={playerId}>Player no longer available</option>
+                )}
               </select>
             </label>
-            {[
-              ["First match", firstId, setFirstId],
-              ["Second match", secondId, setSecondId],
-            ].map(([label, selected, choose]) => (
-              <label key={String(label)} className="grid min-w-0 gap-1 text-sm">
-                {String(label)}
+            {selectors.map(([label, selected, choose]) => (
+              <label key={label} className="grid min-w-0 gap-1 text-sm">
+                {label}
                 <select
                   className="scorer-input min-h-11 w-full"
-                  value={String(selected)}
-                  onChange={(event) => (choose as (value: string) => void)(event.target.value)}
+                  value={selected}
+                  onChange={(event) => choose(event.target.value)}
                 >
                   <option value="">Choose a match</option>
                   {eligible.map(({ match, label: name }) => (
@@ -98,7 +104,7 @@ export function PlayerMatchComparison({
                     </option>
                   ))}
                   {selected && !eligible.some(({ match }) => match.id === selected) && (
-                    <option value={String(selected)}>Match no longer eligible</option>
+                    <option value={selected}>Match no longer eligible</option>
                   )}
                 </select>
               </label>
@@ -144,9 +150,10 @@ function ComparisonRead({
   first: ComparisonMatch;
   second: ComparisonMatch;
 }) {
-  const [result, setResult] = useState<{ first: PlayerMatchSample; second: PlayerMatchSample } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    first: PlayerMatchSample;
+    second: PlayerMatchSample;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
@@ -220,13 +227,45 @@ function ComparisonRead({
   const rows = result
     ? [
         ["Batting runs", display(result.first.batting?.runs), display(result.second.batting?.runs)],
-        ["Balls faced", display(result.first.batting?.balls), display(result.second.batting?.balls)],
-        ["Strike rate", display(result.first.batting?.strikeRate, 2), display(result.second.batting?.strikeRate, 2)],
-        ["Fours / sixes", result.first.batting ? `${result.first.batting.fours} / ${result.first.batting.sixes}` : "—", result.second.batting ? `${result.second.batting.fours} / ${result.second.batting.sixes}` : "—"],
-        ["Bowling wickets", display(result.first.bowling?.wickets), display(result.second.bowling?.wickets)],
-        ["Legal balls bowled", display(result.first.bowling?.legalBalls), display(result.second.bowling?.legalBalls)],
-        ["Runs conceded", display(result.first.bowling?.runs), display(result.second.bowling?.runs)],
-        ["Economy / six balls", display(result.first.bowling?.economy, 2), display(result.second.bowling?.economy, 2)],
+        [
+          "Balls faced",
+          display(result.first.batting?.balls),
+          display(result.second.batting?.balls),
+        ],
+        [
+          "Strike rate",
+          display(result.first.batting?.strikeRate, 2),
+          display(result.second.batting?.strikeRate, 2),
+        ],
+        [
+          "Fours / sixes",
+          result.first.batting
+            ? `${result.first.batting.fours} / ${result.first.batting.sixes}`
+            : "—",
+          result.second.batting
+            ? `${result.second.batting.fours} / ${result.second.batting.sixes}`
+            : "—",
+        ],
+        [
+          "Bowling wickets",
+          display(result.first.bowling?.wickets),
+          display(result.second.bowling?.wickets),
+        ],
+        [
+          "Legal balls bowled",
+          display(result.first.bowling?.legalBalls),
+          display(result.second.bowling?.legalBalls),
+        ],
+        [
+          "Runs conceded",
+          display(result.first.bowling?.runs),
+          display(result.second.bowling?.runs),
+        ],
+        [
+          "Economy / six balls",
+          display(result.first.bowling?.economy, 2),
+          display(result.second.bowling?.economy, 2),
+        ],
       ]
     : [];
 
@@ -240,25 +279,37 @@ function ComparisonRead({
       >
         {busy ? "Checking recorded matches…" : result ? "Refresh comparison" : "Compare matches"}
       </button>
-      {message && <p role="alert" className="text-sm text-muted-foreground">{message}</p>}
+      {message && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
       {result && (
         <>
           <p role="status" className="text-xs text-muted-foreground">
-            Independently checked recorded snapshots · {new Date(checkedAt).toLocaleString("en-GB")}
+            Score-record consistency checked · {new Date(checkedAt).toLocaleString("en-GB")}
           </p>
           <table className="w-full table-fixed text-left text-sm tabular-nums">
             <caption className="sr-only">Selected player batting and bowling comparison</caption>
             <thead>
               <tr className="border-b border-border">
-                <th scope="col" className="py-2 text-xs">Metric</th>
-                <th scope="col" className="break-words px-2 py-2 text-xs">{first.label}</th>
-                <th scope="col" className="break-words px-2 py-2 text-xs">{second.label}</th>
+                <th scope="col" className="py-2 text-xs">
+                  Metric
+                </th>
+                <th scope="col" className="break-words px-2 py-2 text-xs">
+                  {first.label}
+                </th>
+                <th scope="col" className="break-words px-2 py-2 text-xs">
+                  {second.label}
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map(([metric, left, right]) => (
                 <tr key={metric} className="border-b border-border last:border-0">
-                  <th scope="row" className="break-words py-3 text-xs font-medium">{metric}</th>
+                  <th scope="row" className="break-words py-3 text-xs font-medium">
+                    {metric}
+                  </th>
                   <td className="px-2 py-3 font-semibold">{left}</td>
                   <td className="px-2 py-3 font-semibold">{right}</td>
                 </tr>
@@ -267,8 +318,8 @@ function ComparisonRead({
           </table>
           <p className="text-xs text-muted-foreground">
             A dash means no recorded statistic or unavailable rate, not proof the player did not
-            participate. Figures are not adjusted for opposition, conditions or match length.
-            This is a private coaching comparison, not a ranking, AI assessment or formal score sign-off.
+            participate. Figures are not adjusted for opposition, conditions or match length. This
+            is a private coaching comparison, not a ranking, AI assessment or formal score sign-off.
           </p>
         </>
       )}

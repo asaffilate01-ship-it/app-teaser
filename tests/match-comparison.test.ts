@@ -85,7 +85,9 @@ test("comparison eligibility excludes incomplete, legacy and nonconventional mat
 test("comparison reads require the selected club and unchanged source revision", () => {
   assert.doesNotThrow(() => requireComparisonRevision(revision, "club", scope));
   assert.throws(() => requireComparisonRevision(revision, "other-club", scope));
-  assert.throws(() => requireComparisonRevision({ ...revision, updatedAt: "2026-12-14T08:01:00Z" }, "club", scope));
+  assert.throws(() =>
+    requireComparisonRevision({ ...revision, updatedAt: "2026-12-14T08:01:00Z" }, "club", scope),
+  );
   assert.throws(() => requireComparisonRevision({ ...revision, status: "live" }, "club", scope));
 });
 
@@ -99,12 +101,25 @@ test("recorded player comparison separates batting, bowling and denominators", (
   assert.equal(sample.bowling?.runs, 1);
   assert.equal(sample.bowling?.legalBalls, 3);
   assert.equal(sample.bowling?.economy, 2);
-  assert.deepEqual(recordedPlayerMatchSample(innings, "not-recorded"), { batting: null, bowling: null });
+  assert.deepEqual(recordedPlayerMatchSample(innings, "not-recorded"), {
+    batting: null,
+    bowling: null,
+  });
 });
 
 test("a partial, duplicate or inconsistent innings never passes as a comparison", () => {
   assert.throws(() => recordedPlayerMatchSample(innings.slice(0, 1), "player"));
   assert.throws(() => recordedPlayerMatchSample([innings[0]!, innings[0]!], "player"));
-  assert.throws(() => recordedPlayerMatchSample([{ ...innings[0]!, progressVerification: "unavailable" }, innings[1]!], "player"));
-  assert.throws(() => recordedPlayerMatchSample([{ ...innings[0]!, balls: [ball({ wicketPenalty: 5 })] }, innings[1]!], "player"));
+  assert.throws(() =>
+    recordedPlayerMatchSample(
+      [{ ...innings[0]!, progressVerification: "unavailable" }, innings[1]!],
+      "player",
+    ),
+  );
+  assert.throws(() =>
+    recordedPlayerMatchSample(
+      [{ ...innings[0]!, balls: [ball({ wicketPenalty: 5 })] }, innings[1]!],
+      "player",
+    ),
+  );
 });
