@@ -776,7 +776,8 @@ function MatchAnalysis({
                       className="text-emerald-300 underline"
                       onClick={() => void showClip(d.id)}
                     >
-                      Review clip · {data.clips.filter((c) => c.delivery_id === d.id).length} view(s)
+                      Review clip · {data.clips.filter((c) => c.delivery_id === d.id).length}{" "}
+                      view(s)
                     </button>
                   ) : (
                     "No linked clip"
