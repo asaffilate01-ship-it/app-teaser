@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Film, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import {
   privateReplayDeadline,
   privateReplaySelectionCurrent,
@@ -132,18 +131,6 @@ export function HighlightReel({
     setOpening(false);
   }, []);
 
-  useEffect(() => {
-    if (!isCloudConfigured()) return;
-    const subscription = getCloudClient().auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
-        closeReel();
-        setSelectedKeys([]);
-        setNames({});
-      }
-    });
-    return () => subscription.data.subscription.unsubscribe();
-  }, [closeReel]);
-
   // A new selection or refreshed library invalidates playback and pending URL requests.
   useEffect(() => {
     closeReel();
@@ -199,16 +186,9 @@ export function HighlightReel({
       setOpening(true);
       setError("");
       try {
-        // Authorise each moment against its current clip and account. Never reuse private URLs.
-        const client = getCloudClient();
-        const auth = await client.auth.getUser();
-        if (request !== requestRef.current) return;
-        if (auth.error || !auth.data.user) throw new Error("Sign in to review this moment.");
+        // The shared signer rechecks the current recording and account on every moment.
         const url = await signedRoomClipUrl(clip);
-        const after = await client.auth.getUser();
         if (request !== requestRef.current) return;
-        if (after.error || after.data.user?.id !== auth.data.user.id)
-          throw new Error("Account changed. Refresh the recording library.");
         if (deadline <= Date.now()) throw new Error("Preview expired. Open the moment again.");
         setIndex(next);
         setPreview({ url, clip, deadline, momentKey: reelMomentKey(item, clip) });

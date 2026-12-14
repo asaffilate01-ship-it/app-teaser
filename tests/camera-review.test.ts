@@ -20,6 +20,8 @@ import {
   storageVideoMimeType,
   type CameraClip,
   type CameraDelivery,
+  sameReviewAccount,
+  reviewAccountChanged,
 } from "../src/lib/camera-review.ts";
 
 const clip: CameraClip = {
@@ -281,4 +283,17 @@ test("delivery cue filters use recorded wickets and total runs, not inferred bou
     ["ball-1", "extras"],
   );
   assert.deepEqual(filterReplayCues(cues, [], "all"), []);
+});
+
+test("private review scope rejects absent or changed accounts", () => {
+  assert.equal(sameReviewAccount("user-a", "user-a"), true);
+  assert.equal(sameReviewAccount("user-a", "user-b"), false);
+  assert.equal(sameReviewAccount("", ""), false);
+  assert.equal(sameReviewAccount(null, null), false);
+  assert.equal(reviewAccountChanged(undefined, "INITIAL_SESSION", "user-a"), false);
+  assert.equal(reviewAccountChanged("user-a", "SIGNED_IN", "user-a"), false);
+  assert.equal(reviewAccountChanged("user-a", "TOKEN_REFRESHED", "user-a"), false);
+  assert.equal(reviewAccountChanged("user-a", "SIGNED_IN", "user-b"), true);
+  assert.equal(reviewAccountChanged("user-a", "SIGNED_OUT", null), true);
+  assert.equal(reviewAccountChanged("user-a", "USER_UPDATED", "user-a"), true);
 });

@@ -4,6 +4,7 @@ import {
   currentReplaySource,
   isReviewableClip,
   requestedReplayUrlSeconds,
+  sameReviewAccount,
   type CameraClip,
 } from "@/lib/camera-review";
 import type { ReelDelivery } from "@/lib/highlight-reel";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/replay-window";
 
 export interface RoomReviewData {
+  accountId: string;
   clips: CameraClip[];
   deliveries: ReelDelivery[];
   truncatedClips: boolean;
@@ -30,6 +32,9 @@ export async function loadCameraRoomReview(
 ): Promise<RoomReviewData> {
   if (window && !validReviewWindow(window)) throw new Error("Invalid review time window.");
   const client = getCloudClient();
+  const auth = await client.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in to review recordings.");
+  const accountId = auth.data.user.id;
   const room = await client
     .from("camera_rooms")
     .select("id,match_id")
@@ -72,9 +77,13 @@ export async function loadCameraRoomReview(
   ]);
   if (assets.error) throw assets.error;
   if (balls.error) throw balls.error;
+  const after = await client.auth.getUser();
+  if (after.error || !sameReviewAccount(accountId, after.data.user?.id))
+    throw new Error("Recording account changed. Refresh the library.");
   const clips = boundedReviewRows((assets.data ?? []) as CameraClip[], reviewClipLimit);
   const deliveries = boundedReviewRows((balls.data ?? []) as ReelDelivery[], reviewDeliveryLimit);
   return {
+    accountId,
     clips: clips.rows.filter((clip) => isReviewableClip(clip, Date.now())),
     deliveries: deliveries.rows,
     truncatedClips: clips.truncated,
@@ -87,6 +96,9 @@ export async function signedRoomClipUrl(clip: CameraClip): Promise<string> {
     throw new Error("This recording is no longer available for review.");
   }
   const client = getCloudClient();
+  const auth = await client.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in to review recordings.");
+  const accountId = auth.data.user.id;
   const loadCurrent = async () => {
     const { data, error } = await client
       .from("video_assets")
@@ -126,6 +138,9 @@ export async function signedRoomClipUrl(clip: CameraClip): Promise<string> {
   }
   const signed = await client.storage.from("match-video").createSignedUrl(path, seconds);
   if (signed.error) throw signed.error;
+  const after = await client.auth.getUser();
+  if (after.error || !sameReviewAccount(accountId, after.data.user?.id))
+    throw new Error("Recording account changed. Refresh the library.");
   if (!signed.data.signedUrl) throw new Error("Private recording access was denied.");
   return signed.data.signedUrl;
 }

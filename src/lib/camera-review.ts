@@ -273,3 +273,21 @@ export function filterReplayCues(
     return true;
   });
 }
+
+/** Account identifiers are local scope evidence, not a substitute for server authorization. */
+export function sameReviewAccount(before: unknown, after: unknown): boolean {
+  return typeof before === "string" && before.length > 0 && before === after;
+}
+
+/** Same-account token refresh or focus sign-in does not reset a valid review. */
+export function reviewAccountChanged(
+  previous: string | null | undefined,
+  event: string,
+  current: string | null,
+): boolean {
+  return (
+    event === "SIGNED_OUT" ||
+    event === "USER_UPDATED" ||
+    (previous !== undefined && previous !== current)
+  );
+}
