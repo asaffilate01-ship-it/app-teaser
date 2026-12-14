@@ -42,7 +42,10 @@ test("wallet separates upcoming and pending orders from used, rejected and past 
     ],
     now,
   );
-  assert.deepEqual(result.active.map((row) => row.id), ["one", "pending"]);
+  assert.deepEqual(
+    result.active.map((row) => row.id),
+    ["one", "pending"],
+  );
   assert.equal(result.history.length, 4);
 });
 
