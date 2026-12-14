@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChartNoAxesCombined } from "lucide-react";
 import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import { loadMatchInsights } from "@/lib/match-insights-cloud";
+import { comparisonOversLabel, uniqueComparisonOptions } from "@/lib/comparison-options";
 import {
   comparableCompletedMatch,
   recordedPlayerMatchSample,
@@ -18,9 +19,9 @@ function labelFor(match: MatchRecord, index: number, teams: readonly TeamName[])
   const instant = match.scheduledAt ?? match.startedAt;
   const date =
     instant && Number.isFinite(Date.parse(instant))
-      ? new Date(instant).toLocaleDateString("en-GB", { timeZone: "UTC" }) + " UTC"
+      ? new Date(instant).toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "Date unavailable";
-  return `${home && away ? `${home} v ${away}` : `Match ${index + 1}`} · ${date}`;
+  return `${home && away ? `${home} v ${away}` : `Match ${index + 1}`} · ${date} · ${comparisonOversLabel(match.liveState)}`;
 }
 
 export function PlayerMatchComparison({
@@ -37,13 +38,17 @@ export function PlayerMatchComparison({
   const [playerId, setPlayerId] = useState("");
   const [firstId, setFirstId] = useState("");
   const [secondId, setSecondId] = useState("");
-  const eligible = matches
-    .map((match, index) => ({ match, label: labelFor(match, index, teams) }))
+  const matchOptions = uniqueComparisonOptions(matches);
+  const playerOptions = uniqueComparisonOptions(players);
+  const teamOptions = uniqueComparisonOptions(teams);
+  const ambiguous = !matchOptions || !playerOptions || !teamOptions;
+  const eligible = (matchOptions ?? [])
+    .map((match, index) => ({ match, label: labelFor(match, index, teamOptions ?? []) }))
     .filter(({ match }) => comparableCompletedMatch(match.status, match.liveState));
   const first = eligible.find(({ match }) => match.id === firstId);
   const second = eligible.find(({ match }) => match.id === secondId);
-  const player = players.find((item) => item.id === playerId);
-  const ready = Boolean(player && first && second && firstId !== secondId);
+  const player = playerOptions?.find((item) => item.id === playerId);
+  const ready = Boolean(!ambiguous && player && first && second && firstId !== secondId);
   const selectors = [
     ["First match", firstId, setFirstId],
     ["Second match", secondId, setSecondId],
@@ -62,7 +67,11 @@ export function PlayerMatchComparison({
         external service is requested. Only conventional two-innings, six-ball-over matches with
         stored score evidence are eligible.
       </p>
-      {eligible.length < 2 || players.length === 0 ? (
+      {ambiguous ? (
+        <p role="alert" className="mt-4 rounded-xl border border-border p-3 text-sm">
+          Comparison choices could not be verified. Refresh the club workspace before comparing.
+        </p>
+      ) : eligible.length < 2 || players.length === 0 ? (
         <p role="status" className="mt-4 rounded-xl border border-border p-3 text-sm">
           Two eligible completed matches and an available club player are needed.
         </p>
@@ -77,7 +86,7 @@ export function PlayerMatchComparison({
                 onChange={(event) => setPlayerId(event.target.value)}
               >
                 <option value="">Choose a player</option>
-                {[...players]
+                {[...(playerOptions ?? [])]
                   .sort((a, b) => a.name.localeCompare(b.name))
                   .map((item) => (
                     <option key={item.id} value={item.id}>
@@ -99,7 +108,11 @@ export function PlayerMatchComparison({
                 >
                   <option value="">Choose a match</option>
                   {eligible.map(({ match, label: name }) => (
-                    <option key={match.id} value={match.id}>
+                    <option
+                      key={match.id}
+                      value={match.id}
+                      disabled={match.id === (label === "First match" ? secondId : firstId)}
+                    >
                       {name}
                     </option>
                   ))}
@@ -318,8 +331,9 @@ function ComparisonRead({
           </table>
           <p className="text-xs text-muted-foreground">
             A dash means no recorded statistic or unavailable rate, not proof the player did not
-            participate. Figures are not adjusted for opposition, conditions or match length. This
-            is a private coaching comparison, not a ranking, AI assessment or formal score sign-off.
+            participate. Scheduled overs describe match settings, not actual overs played. Figures
+            are not adjusted for opposition, conditions or match length. This is a private coaching
+            comparison, not a ranking, AI assessment or formal score sign-off.
           </p>
         </>
       )}
