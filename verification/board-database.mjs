@@ -109,7 +109,10 @@ try {
     columnPrivileges.rows.filter((row) => row.writable).map((row) => row.attname),
     ["status"],
   );
-  assert.equal(columnPrivileges.rows.some((row) => row.public_read), false);
+  assert.equal(
+    columnPrivileges.rows.some((row) => row.public_read),
+    false,
+  );
   assert.deepEqual(
     (await rows(a)).rows.map((r) => r.id),
     [clubId],
