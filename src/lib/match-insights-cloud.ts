@@ -2,6 +2,7 @@ import { getCloudClient } from "@/lib/cloud";
 import { appendDashboardGroup, collectVerifiedDashboardPages } from "./dashboard-load.ts";
 import type { InsightBall, InsightInningsData } from "@/lib/match-insights";
 import { InsightProgressError, verifyInsightProgress } from "./insight-progress.ts";
+import { requireComparisonRevision, type CompletedComparisonScope } from "./match-comparison.ts";
 import {
   readInsightDelivery,
   readInsightInnings,
@@ -14,9 +15,24 @@ export type InsightInnings = InsightInningsData & {
 };
 
 /** Loads recorded delivery evidence using the existing member-scoped read policies. */
-export async function loadMatchInsights(matchId: string): Promise<InsightInnings[]> {
+export async function loadMatchInsights(
+  matchId: string,
+  comparison?: CompletedComparisonScope,
+): Promise<InsightInnings[]> {
   const client = getCloudClient();
   const revision = async () => {
+    if (comparison) {
+      const { data, error } = await client
+        .from("matches")
+        .select("id,updated_at,home_team_id,away_team_id,status,live_state,owner_organisation_id")
+        .eq("id", matchId)
+        .eq("owner_organisation_id", comparison.organisationId)
+        .single();
+      if (error) throw error;
+      const record = readInsightMatchRevision(data, matchId);
+      requireComparisonRevision(record, data.owner_organisation_id, comparison);
+      return record;
+    }
     const { data, error } = await client
       .from("matches")
       .select("id,updated_at,home_team_id,away_team_id,status,live_state")
@@ -76,5 +92,7 @@ export async function loadMatchInsights(matchId: string): Promise<InsightInnings
   const after = await revision();
   verifyInsightRevision(before, after);
   const progressVerification = verifyInsightProgress(innings, after.state["progress"]);
+  if (comparison && progressVerification !== "consistent")
+    throw new InsightProgressError("Complete score evidence is required for comparison.");
   return innings.map((item) => ({ ...item, progressVerification }));
 }

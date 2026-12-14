@@ -8,6 +8,7 @@ import { buildCoachReviewQueue } from "@/lib/coaching-review-queue";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { reviewReportHtml } from "@/lib/review-report";
 import { EvidenceLibrary } from "@/components/EvidenceLibrary";
+import { PlayerMatchComparison } from "@/components/PlayerMatchComparison";
 import {
   coachingKeys,
   coachingOptions,
@@ -46,11 +47,13 @@ export function CricketAnalysisWorkspace({
   role,
   matches,
   players,
+  teams = [],
 }: {
   organisationId: string;
   role: string;
   matches: MatchRecord[];
   players: PlayerRecord[];
+  teams?: readonly { id: string; name: string }[];
 }) {
   const [match, setMatch] = useState(matches[0]?.id ?? "");
   return (
@@ -78,6 +81,13 @@ export function CricketAnalysisWorkspace({
               </p>
             </div>
           )}
+          <PlayerMatchComparison
+            key={`${organisationId}:${role}`}
+            organisationId={organisationId}
+            matches={matches}
+            players={players}
+            teams={teams}
+          />
           <label className="flex flex-col gap-2 text-sm">
             Match
             <select className={field} value={match} onChange={(e) => setMatch(e.target.value)}>
