@@ -344,13 +344,21 @@ export function SelectionWorkspace(
               </p>
             </div>
           )}
-          {readiness.conflicting.length > 0 && (
-            <div role="alert" className="space-y-1">
-              <Pill tone="warn">Possible overlapping team selections</Pill>
-              <p className="office-meta">
-                {readiness.conflicting.map((id) => nameOfPlayer(club, id)).join(", ")}
-              </p>
-            </div>
+          {(
+            [
+              ["Published overlapping selections", readiness.publishedClashes],
+              ["Draft overlapping selections", readiness.draftClashes],
+              ["Overlaps with unverified publication", readiness.unverifiedPublicationClashes],
+            ] as const
+          ).map(([label, ids]) =>
+            ids.length > 0 ? (
+              <div key={label} role="status" className="space-y-1">
+                <Pill tone="warn">{label}</Pill>
+                <p className="office-meta">
+                  {ids.map((id) => nameOfPlayer(club, id)).join(", ")}
+                </p>
+              </div>
+            ) : null,
           )}
         </section>
         {event.selection_published_at ? (

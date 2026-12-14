@@ -115,3 +115,29 @@ test("readiness distinguishes known clashes from missing fixture timing", () => 
   assert.deepEqual(result.conflicting, []);
   assert.deepEqual(result.timingUnverified, ["a"]);
 });
+
+test("readiness separates publication states without claiming attendance confirmation", () => {
+  const published = {
+    ...event,
+    id: "published",
+    selection_published_at: "2027-01-09T12:00:00Z",
+  };
+  const draft = { ...event, id: "draft", selection_published_at: null };
+  const unknown = { ...event, id: "unknown", selection_published_at: "invalid" };
+  const selections = [
+    ...base.selections,
+    { ...base.selections[0]!, event_id: published.id },
+    { ...base.selections[1]!, event_id: draft.id },
+    { ...base.selections[1]!, event_id: unknown.id },
+  ];
+  const result = clubMatchReadiness(
+    event,
+    ["a", "b"],
+    { ...base, events: [event, published, draft, unknown], selections },
+    "2027-01-09",
+  );
+  assert.deepEqual(result.conflicting, ["a", "b"]);
+  assert.deepEqual(result.publishedClashes, ["a"]);
+  assert.deepEqual(result.draftClashes, ["b"]);
+  assert.deepEqual(result.unverifiedPublicationClashes, ["b"]);
+});

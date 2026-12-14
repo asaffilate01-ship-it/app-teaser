@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { ArrowDown, ClipboardList } from "lucide-react";
-import { buildSquadCover, type CoverState } from "@/lib/squad-cover";
-import { Empty, Pill, nameOfPlayer, type OfficeProps } from "./ui";
+import {
+  buildSquadCover,
+  selectionCommitmentLabel,
+  type CoverState,
+  type SelectionCommitment,
+} from "@/lib/squad-cover";
+import { Empty, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
 
 const groups = [
   ["available", "Available"],
   ["review", "Needs review"],
-  ["unavailable", "Unavailable / clash"],
+  ["unavailable", "Unavailable / published clash"],
 ] as const;
 
 const roles = {
@@ -44,7 +49,8 @@ export function SquadCoverDesk({
       </div>
       <p className="office-meta">
         Advisory candidates from the loaded eligible squad and verified replies. Availability is not
-        acceptance. No player is automatically selected.
+        acceptance. Draft overlaps need review; published overlaps remain flagged separately. No
+        player is automatically selected.
       </p>
       {recordsBusy && (
         <p className="office-meta" role="status">
@@ -68,6 +74,12 @@ export function SquadCoverDesk({
               </button>
             ))}
           </div>
+          {review.playingCommitments.map(({ playerId, details }) => (
+            <div key={playerId} className="mt-3 border-t border-border pt-2">
+              <p className="text-sm font-semibold">{nameOfPlayer(club, playerId)}</p>
+              <CommitmentDetails details={details} />
+            </div>
+          ))}
         </div>
       )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -107,10 +119,11 @@ export function SquadCoverDesk({
                 {item.reply ?? "No verified reply"}
               </Pill>
               {item.duplicateReply && <Pill tone="warn">Duplicate reply records</Pill>}
-              {item.commitments.clashes.length > 0 && <Pill tone="bad">Fixture overlap</Pill>}
+              {item.commitments.clashes.length > 0 && <Pill tone="warn">Fixture overlap</Pill>}
               {item.commitments.uncertain.length > 0 && <Pill tone="warn">Timing unverified</Pill>}
               {item.state === "available" && <Pill>No recorded clash</Pill>}
             </div>
+            <CommitmentDetails details={item.commitments.details} />
             <button
               type="button"
               className="action-secondary min-h-11 w-full justify-between"
@@ -136,5 +149,23 @@ export function SquadCoverDesk({
         times are not assumed to be conflict-free.
       </p>
     </section>
+  );
+}
+
+function CommitmentDetails({ details }: { details: readonly SelectionCommitment[] }) {
+  if (!details.length) return null;
+  return (
+    <div className="space-y-2" aria-label="Other recorded selections">
+      {details.slice(0, 3).map((item) => (
+        <div key={item.eventId} className="rounded-lg border border-border p-2 text-sm">
+          <p className="break-words font-semibold">{item.title}</p>
+          {item.startsAt && <p className="office-meta">{when(item.startsAt)}</p>}
+          <p className="office-meta">{selectionCommitmentLabel(item)}</p>
+        </div>
+      ))}
+      {details.length > 3 && (
+        <p className="office-meta">{details.length - 3} more commitments in loaded records.</p>
+      )}
+    </div>
   );
 }

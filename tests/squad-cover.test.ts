@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildSquadCover,
   fixtureTimingRelation,
+  selectionCommitmentLabel,
   selectionCommitments,
 } from "../src/lib/squad-cover.ts";
 
@@ -19,6 +20,8 @@ const other = {
   id: "other",
   starts_at: "2027-01-10T14:00:00Z",
   ends_at: null,
+  selection_published_at: "2027-01-09T12:00:00Z",
+  title: "Other XI match",
 };
 const reply = (id: string, status = "available") => ({
   organisation_id: "club",
@@ -93,4 +96,45 @@ test("cancelled and out-of-club commitments cannot create confirmed clashes", ()
     [pick("a", "playing", other.id), { ...pick("b", "playing", other.id), organisation_id: "x" }],
   );
   assert.equal(result.size, 0);
+});
+
+test("draft and unverified overlap remain review tasks, not cleared or accepted selections", () => {
+  const draft = { ...other, id: "draft", selection_published_at: null };
+  const unknown = { ...other, id: "unknown", selection_published_at: "invalid" };
+  const result = buildSquadCover({
+    event,
+    events: [event, other, draft, unknown],
+    picks: [
+      pick("published", "playing", other.id),
+      pick("draft-player", "playing", draft.id),
+      pick("unknown-player", "reserve", unknown.id),
+      pick("starter"),
+      pick("starter", "playing", draft.id),
+    ],
+    replies: ["published", "draft-player", "unknown-player", "starter"].map((id) => reply(id)),
+    squad: ["published", "draft-player", "unknown-player", "starter"],
+    sideSize: 11,
+  });
+  assert.equal(result.candidates.find((row) => row.playerId === "published")?.state, "unavailable");
+  assert.equal(result.candidates.find((row) => row.playerId === "draft-player")?.state, "review");
+  assert.equal(result.candidates.find((row) => row.playerId === "unknown-player")?.state, "review");
+  assert.deepEqual(result.playingForReview, ["starter"]);
+  assert.equal(result.playingCommitments[0]?.details[0]?.publication, "draft");
+  assert.equal(
+    selectionCommitmentLabel(result.playingCommitments[0]!.details[0]!),
+    "Draft selection · fixture overlap",
+  );
+});
+
+test("duplicate fixture identities fail closed and cannot select a preferred publication", () => {
+  const result = selectionCommitments(
+    event,
+    [other, { ...other, selection_published_at: null }],
+    [pick("a", "playing", other.id), pick("a", "reserve", other.id)],
+  );
+  const detail = result.get("a");
+  assert.deepEqual(detail?.clashes, []);
+  assert.deepEqual(detail?.uncertain, [other.id]);
+  assert.equal(detail?.details.length, 1);
+  assert.equal(detail?.details[0]?.publication, "unknown");
 });

@@ -8,6 +8,8 @@ type Fixture = {
   starts_at: string;
   ends_at: string | null;
   cancelled_at?: string | null;
+  selection_published_at?: string | null;
+  title?: string;
 };
 
 type Pick = {
@@ -40,18 +42,58 @@ export function fixtureTimingRelation(a: Fixture, b: Fixture): FixtureTiming {
   return earlierEnd > laterStart ? "overlap" : "separate";
 }
 
-type Commitments = { clashes: string[]; uncertain: string[] };
+export type SelectionPublication = "draft" | "published" | "unknown";
+
+export type SelectionCommitment = {
+  eventId: string;
+  title: string;
+  startsAt: string | null;
+  timing: Exclude<FixtureTiming, "separate">;
+  publication: SelectionPublication;
+};
+
+type Commitments = {
+  clashes: string[];
+  uncertain: string[];
+  details: SelectionCommitment[];
+};
+
+function emptyCommitments(): Commitments {
+  return { clashes: [], uncertain: [], details: [] };
+}
+
+function publicationOf(event: Fixture | undefined): SelectionPublication {
+  if (event?.selection_published_at === null) return "draft";
+  if (
+    typeof event?.selection_published_at === "string" &&
+    Number.isFinite(Date.parse(event.selection_published_at))
+  )
+    return "published";
+  return "unknown";
+}
+
+export function selectionCommitmentLabel(item: SelectionCommitment): string {
+  const publication =
+    item.publication === "published"
+      ? "Published selection"
+      : item.publication === "draft"
+        ? "Draft selection"
+        : "Publication unverified";
+  return publication + (item.timing === "overlap" ? " · fixture overlap" : " · timing unverified");
+}
 
 export function selectionCommitments(
   event: Fixture,
   events: readonly Fixture[],
   picks: readonly Pick[],
 ): Map<string, Commitments> {
-  const otherEvents = new Map(
-    events
-      .filter((item) => item.organisation_id === event.organisation_id && item.id !== event.id)
-      .map((item) => [item.id, item]),
-  );
+  const otherEvents = new Map<string, Fixture[]>();
+  for (const item of events) {
+    if (item.organisation_id !== event.organisation_id || item.id === event.id) continue;
+    const rows = otherEvents.get(item.id) ?? [];
+    rows.push(item);
+    otherEvents.set(item.id, rows);
+  }
   const result = new Map<string, Commitments>();
   for (const pick of picks) {
     if (
@@ -60,13 +102,22 @@ export function selectionCommitments(
       !["playing", "twelfth", "reserve"].includes(pick.slot)
     )
       continue;
-    const other = otherEvents.get(pick.event_id);
+    const matching = otherEvents.get(pick.event_id);
+    const other = matching?.length === 1 ? matching[0] : undefined;
     if (other && (other.cancelled_at || !["match", "tournament"].includes(other.kind))) continue;
     const timing = other ? fixtureTimingRelation(event, other) : "unknown";
     if (timing === "separate") continue;
-    const row = result.get(pick.player_id) ?? { clashes: [], uncertain: [] };
+    const row = result.get(pick.player_id) ?? emptyCommitments();
+    if (row.details.some((item) => item.eventId === pick.event_id)) continue;
     const target = timing === "overlap" ? row.clashes : row.uncertain;
-    if (!target.includes(pick.event_id)) target.push(pick.event_id);
+    target.push(pick.event_id);
+    row.details.push({
+      eventId: pick.event_id,
+      title: other?.title?.trim() || "Other fixture",
+      startsAt: other && Number.isFinite(Date.parse(other.starts_at)) ? other.starts_at : null,
+      timing,
+      publication: publicationOf(other),
+    });
     result.set(pick.player_id, row);
   }
   return result;
@@ -125,13 +176,16 @@ export function buildSquadCover(input: {
           : "ambiguous";
     const reply = verified?.get(playerId) ?? null;
     const duplicateReply = (replyCounts.get(playerId) ?? 0) > 1;
-    const other = commitments.get(playerId) ?? { clashes: [], uncertain: [] };
+    const other = commitments.get(playerId) ?? emptyCommitments();
+    const publishedOverlap = other.details.some(
+      (item) => item.publication === "published" && item.timing === "overlap",
+    );
     const state: CoverState =
-      reply === "unavailable" || other.clashes.length > 0
+      reply === "unavailable" || publishedOverlap
         ? "unavailable"
         : reply === "available" &&
             !duplicateReply &&
-            !other.uncertain.length &&
+            !other.details.length &&
             role !== "ambiguous"
           ? "available"
           : "review";
@@ -158,5 +212,9 @@ export function buildSquadCover(input: {
       (current.get(id)?.length ?? 0) !== 1 ||
       commitments.has(id),
   );
-  return { openPlaces, playingForReview, candidates };
+  const playingCommitments = playing.flatMap((playerId) => {
+    const details = commitments.get(playerId)?.details ?? [];
+    return details.length ? [{ playerId, details }] : [];
+  });
+  return { openPlaces, playingForReview, playingCommitments, candidates };
 }

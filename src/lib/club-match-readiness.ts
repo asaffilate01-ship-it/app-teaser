@@ -53,6 +53,21 @@ export function clubMatchReadiness(
   const commitments = selectionCommitments(event, data.events, data.selections);
   const conflicting = [...playing].filter((id) => commitments.get(id)?.clashes.length);
   const timingUnverified = [...playing].filter((id) => commitments.get(id)?.uncertain.length);
+  const publishedClashes = [...playing].filter((id) =>
+    commitments.get(id)?.details.some(
+      (item) => item.timing === "overlap" && item.publication === "published",
+    ),
+  );
+  const draftClashes = [...playing].filter((id) =>
+    commitments.get(id)?.details.some(
+      (item) => item.timing === "overlap" && item.publication === "draft",
+    ),
+  );
+  const unverifiedPublicationClashes = [...playing].filter((id) =>
+    commitments.get(id)?.details.some(
+      (item) => item.timing === "overlap" && item.publication === "unknown",
+    ),
+  );
   const overdueLoans = data.loans.filter(
     (loan) =>
       sameClub(loan) &&
@@ -68,6 +83,9 @@ export function clubMatchReadiness(
     selectedWithoutYes: [...playing].filter((id) => answers.get(id) !== "available"),
     conflicting,
     timingUnverified,
+    publishedClashes,
+    draftClashes,
+    unverifiedPublicationClashes,
     outbound: outbound.size,
     inbound: inbound.size,
     overdueLoans: overdueLoans.length,
