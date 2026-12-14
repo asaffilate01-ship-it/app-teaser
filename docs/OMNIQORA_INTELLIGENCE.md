@@ -201,3 +201,7 @@ account, model tariff or provider was inserted by the code migration.
 Use actual trusted worker/model receipts for final accounting, not the
 estimated maximum `reservedMinor`. If the upstream outcome is ambiguous,
 reconcile by the stable source request UUID before taking any further action.
+
+## Scoped read-only evidence receipts (P4/P7)
+
+The MCP endpoint now returns additive receipt fields with both existing tools: receiptVersion, organisationId, matchId, sourceRevision and observedAt. They identify the already-requested authenticated scope; no player data, signed URL, raw video, provider or additional tool is disclosed. Media inventory rechecks membership and match revision after reading counts. The browser requires both receipts to match the selected club, match and exact score revision and expire after two minutes. Older deployed functions without these fields are intentionally not verified by the new UI. Counts are bounded samples, not a transactionally consistent media snapshot, and the receipt is not a cryptographic signature or paid-worker certificate. Existing server credential and approval switches remain unchanged. The required Edge workflow now checks the MCP endpoint. No live provider invocation was made.

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
-import { verifyMcpEvidence, type McpEvidence } from "@/lib/mcp-evidence";
+import { mcpEvidenceCurrent, verifyMcpEvidence, type McpEvidence } from "@/lib/mcp-evidence";
+import { useMatchdayClock } from "@/hooks/use-matchday-clock";
 
 export function McpEvidencePanel({
   organisationId,
@@ -17,6 +18,11 @@ export function McpEvidencePanel({
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const mounted = useRef(false);
+  const now = useMatchdayClock();
+  const current =
+    result !== null &&
+    now !== null &&
+    mcpEvidenceCurrent(result, { organisationId, matchId, sourceRevision }, now);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -32,7 +38,7 @@ export function McpEvidencePanel({
     setMessage("");
     try {
       const evidence = await verifyMcpEvidence(
-        { organisationId, matchId },
+        { organisationId, matchId, sourceRevision },
         async (body) => {
           if (!mounted.current) throw new Error("Match selection changed.");
           const { data, error } = await getCloudClient().functions.invoke("criclume-mcp", { body });
@@ -81,9 +87,18 @@ export function McpEvidencePanel({
           {message}
         </p>
       )}
-      {result && (
+      {result && !current && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          This evidence has expired or the match revision changed. Check the selected match again.
+        </p>
+      )}
+      {result && current && (
         <div className="mt-3 space-y-3" role="status">
-          <p className="text-sm font-semibold">Two read-only tool responses verified</p>
+          <p className="text-sm font-semibold">Two scoped read-only tool responses verified</p>
+          <p className="text-xs text-muted-foreground">
+            Same score revision · checked {new Date(result.inventory.observedAt).toLocaleTimeString()}
+            . Evidence expires after two minutes; this is not a model or release certificate.
+          </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               ["Runs", result.summary.evidence.runs ?? "Not recorded"],
