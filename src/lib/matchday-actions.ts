@@ -43,24 +43,37 @@ export function buildMatchdayActions(input: {
   const add = (action: MatchdayAction) => actions.set(action.id, action);
   const horizon = now + 14 * 86_400_000;
   const replies = verifiedClubAvailability(organisationId, data.availability);
+  const replyCounts = new Map<string, Map<string, number>>();
+  for (const reply of data.availability) {
+    if (reply.organisation_id !== organisationId || !own.has(reply.player_id)) continue;
+    const players = replyCounts.get(reply.event_id) ?? new Map<string, number>();
+    players.set(reply.player_id, (players.get(reply.player_id) ?? 0) + 1);
+    replyCounts.set(reply.event_id, players);
+  }
   for (const { event, playerIds } of schedule) {
     const start = Date.parse(event.starts_at);
     if (start >= horizon) continue;
     const deadline = event.reply_by ? Date.parse(event.reply_by) : start;
+    const due = Number.isFinite(deadline) ? Math.min(deadline, start) : start;
     for (const playerId of playerIds) {
       const status = replies.get(event.id)?.get(playerId);
       const pick = personalPublishedPick(event, playerId, data.selections);
-      if (personalReplyOpen(event, now) && (!status || status === "maybe")) {
+      const ambiguous = (replyCounts.get(event.id)?.get(playerId) ?? 0) > 1;
+      if (ambiguous || (personalReplyOpen(event, now) && (!status || status === "maybe"))) {
         add({
           id: `reply:${event.id}:${playerId}`,
           playerId,
+          eventId: event.id,
           destination: "events",
           kind: "reply",
           title: event.title,
-          detail:
-            status === "maybe" ? "Review your tentative reply." : "Send an availability reply.",
-          due: Math.min(deadline, start),
-          urgent: Math.min(deadline, start) - now <= 86_400_000,
+          detail: ambiguous
+            ? "Multiple availability records need review. Refresh and ask club staff before replying."
+            : status === "maybe"
+              ? "Review your tentative reply."
+              : "Send an availability reply.",
+          due,
+          urgent: due - now <= 86_400_000,
         });
       } else if (pick?.slot === "playing" && status !== "available") {
         add({
@@ -94,6 +107,7 @@ export function buildMatchdayActions(input: {
         add({
           id: `lift:${ride.id}:${playerId}`,
           playerId,
+          eventId: event.id,
           destination: "travel",
           kind: "lift-request",
           title: event.title,

@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
-import { clubUpcomingEvents, filterClubEvents } from "@/lib/club-calendar-navigation";
+import {
+  clubUpcomingEvents,
+  filterClubEvents,
+  focusedClubEvents,
+} from "@/lib/club-calendar-navigation";
 import { BellRing, CalendarCheck, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { can } from "@/lib/platform";
@@ -99,7 +103,9 @@ export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] 
   );
 }
 
-export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
+export function EventsPanel(
+  props: OfficeProps & { writesDisabled: boolean; initialEventId?: string | undefined },
+) {
   const { data, club, role, organisationId, act, writesDisabled } = props;
   const manager = can(role, "events.manage");
   const now = useMatchdayClock();
@@ -107,9 +113,11 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
   const [kind, setKind] = useState("");
   const [teamId, setTeamId] = useState("");
   const [limit, setLimit] = useState(12);
+  const [focus, setFocus] = useState(props.initialEventId ?? "");
   const events = now === null ? [] : clubUpcomingEvents(data.events, organisationId, now);
+  const focused = focusedClubEvents(events, focus);
   const shown = filterClubEvents(
-    events,
+    focused,
     { query: search, kind, teamId },
     (id) => club.teams.find((team) => team.id === id)?.name ?? "Team",
   );
@@ -124,6 +132,30 @@ export function EventsPanel(props: OfficeProps & { writesDisabled: boolean }) {
         title="Find club events"
         description="Browse the loaded upcoming calendar by team, event type or venue."
       >
+        {focus && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+            <p role="status" className="min-w-0 text-sm">
+              {now === null
+                ? "Checking selected event…"
+                : focused.length === 1
+                  ? `Selected event: ${focused[0]!.title}`
+                  : "Selected event is no longer available."}
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => {
+                setFocus("");
+                setSearch("");
+                setKind("");
+                setTeamId("");
+                setLimit(12);
+              }}
+            >
+              Show all events
+            </button>
+          </div>
+        )}
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           <OfficeField label="Search events">
             <input

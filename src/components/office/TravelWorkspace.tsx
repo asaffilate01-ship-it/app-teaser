@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
-import { clubUpcomingEvents, filterClubEvents } from "@/lib/club-calendar-navigation";
+import {
+  clubUpcomingEvents,
+  filterClubEvents,
+  focusedClubEvents,
+} from "@/lib/club-calendar-navigation";
 import { Car, ShieldCheck } from "lucide-react";
 import { can } from "@/lib/platform";
 import { eventSquad, rideBlocker, seatsLeft, type BookingStatus } from "@/lib/club-office";
@@ -37,6 +41,7 @@ export type TravelOperations = Pick<
 >;
 export type TravelProps = OfficeProps & {
   writesDisabled: boolean;
+  initialEventId?: string | undefined;
   operations: TravelOperations;
   practice?: boolean;
   seatCounts?: Record<string, number>;
@@ -47,9 +52,11 @@ export function TravelWorkspace(props: TravelProps) {
   const now = useMatchdayClock();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(12);
+  const [focus, setFocus] = useState(props.initialEventId ?? "");
   const events = now === null ? [] : clubUpcomingEvents(data.events, organisationId, now);
+  const focused = focusedClubEvents(events, focus);
   const shown = filterClubEvents(
-    events,
+    focused,
     { query: search, kind: "", teamId: "" },
     (id) => props.club.teams.find((team) => team.id === id)?.name ?? "Team",
   );
@@ -70,6 +77,28 @@ export function TravelWorkspace(props: TravelProps) {
         </span>
       </OfficeCard>
       <OfficeCard title="Find travel plans">
+        {focus && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+            <p role="status" className="min-w-0 text-sm">
+              {now === null
+                ? "Checking selected event…"
+                : focused.length === 1
+                  ? `Selected event: ${focused[0]!.title}`
+                  : "Selected event is no longer available."}
+            </p>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              onClick={() => {
+                setFocus("");
+                setSearch("");
+                setLimit(12);
+              }}
+            >
+              Show all travel plans
+            </button>
+          </div>
+        )}
         <OfficeField label="Search event, team or venue">
           <input
             type="search"

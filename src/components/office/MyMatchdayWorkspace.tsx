@@ -151,7 +151,7 @@ export function MyMatchdayWorkspace({
       </OfficeCard>
       {players.length > 0 && (
         <PersonalActionBrief
-          actions={brief}
+          actions={brief.filter((item) => allows(item.destination))}
           club={club}
           recordsBusy={writesDisabled}
           onNavigate={onNavigate}
@@ -362,7 +362,7 @@ export function MyMatchdayWorkspace({
                 <button
                   type="button"
                   className="app-chip-button"
-                  onClick={() => onNavigate("travel")}
+                  onClick={() => onNavigate("travel", event.id)}
                 >
                   Travel arrangements
                 </button>

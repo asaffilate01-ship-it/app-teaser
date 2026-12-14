@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clubUpcomingEvents, filterClubEvents } from "../src/lib/club-calendar-navigation.ts";
+import {
+  clubUpcomingEvents,
+  filterClubEvents,
+  focusedClubEvents,
+} from "../src/lib/club-calendar-navigation.ts";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
 const event = {
@@ -40,4 +44,17 @@ test("calendar search uses visible labels and combines event kind and team filte
     whole,
   ]);
   assert.deepEqual(filterClubEvents(rows, { query: "team-a", kind: "", teamId: "" }, teams), []);
+});
+
+test("an exact selected event never widens to missing, foreign or duplicate records", () => {
+  const scoped = clubUpcomingEvents(
+    [event, whole, { ...event, id: "foreign", organisation_id: "club-b" }],
+    "club-a",
+    now,
+  );
+  assert.deepEqual(focusedClubEvents(scoped, event.id), [event]);
+  assert.deepEqual(focusedClubEvents(scoped, "foreign"), []);
+  assert.deepEqual(focusedClubEvents(scoped, "missing"), []);
+  assert.deepEqual(focusedClubEvents([event, event, whole], event.id), []);
+  assert.deepEqual(focusedClubEvents(scoped, ""), scoped);
 });
