@@ -43,6 +43,7 @@ test("action briefing identifies only linked eligible players with outstanding r
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.playerId, "player");
   assert.equal(rows[0]?.kind, "reply");
+  assert.equal(rows[0]?.eventId, event.id);
   assert.equal(rows[0]?.urgent, true);
   assert.deepEqual(plan({ myPlayerIds: ["unrelated"] }), []);
 });
@@ -99,5 +100,24 @@ test("pending lifts and overdue equipment are scoped and returned equipment is e
   assert.deepEqual(
     rows.map((row) => row.kind),
     ["overdue-kit", "reply", "lift-request"],
+  );
+  assert.equal(rows.find((row) => row.kind === "lift-request")?.eventId, event.id);
+});
+
+test("duplicate availability rows require reconciliation instead of inviting a blocked write", () => {
+  const answer = {
+    organisation_id: "club",
+    event_id: "event",
+    player_id: "player",
+    status: "available",
+  } as Data["availability"][number];
+  assert.deepEqual(plan({ availability: [answer] }), []);
+  const rows = plan({ availability: [answer, answer] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.eventId, event.id);
+  assert.match(rows[0]?.detail ?? "", /Multiple availability records need review/);
+  assert.equal(
+    plan({ availability: [answer, { ...answer, organisation_id: "other" }] }).length,
+    0,
   );
 });

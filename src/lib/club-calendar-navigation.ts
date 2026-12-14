@@ -47,3 +47,15 @@ export function filterClubEvents<T extends CalendarEvent>(
     return words.every((word) => labels.includes(word));
   });
 }
+
+/** Focus an already scoped calendar on one exact record. Missing or duplicate
+ * targets never widen automatically to unrelated events.
+ */
+export function focusedClubEvents<T extends CalendarEvent>(
+  events: readonly T[],
+  eventId: string,
+): T[] {
+  if (!eventId) return [...events];
+  const matches = events.filter((event) => event.id === eventId);
+  return matches.length === 1 ? matches : [];
+}

@@ -94,6 +94,14 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
   const personalHome = role === "player" || role === "viewer";
   const [tab, setTab] = useState<Tab>(personalHome ? "myday" : "events");
   const [selectionEventId, setSelectionEventId] = useState<string | undefined>();
+  const [eventsFocus, setEventsFocus] = useState<string | undefined>();
+  const [travelFocus, setTravelFocus] = useState<string | undefined>();
+  const navigateOffice = (destination: Tab, eventId?: string) => {
+    setSelectionEventId(destination === "selection" ? eventId : undefined);
+    setEventsFocus(destination === "events" ? eventId : undefined);
+    setTravelFocus(destination === "travel" ? eventId : undefined);
+    setTab(destination);
+  };
   const [data, setData] = useState<ClubOfficeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -234,7 +242,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
         <div className="flex items-center justify-between gap-2">
           <p className="office-label">Quick access</p>
           <div className="w-fit">
-            <WorkspaceLauncher sections={sections} current={activeTab} onChange={setTab} />
+            <WorkspaceLauncher sections={sections} current={activeTab} onChange={navigateOffice} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -244,7 +252,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
               type="button"
               aria-current={activeTab === value ? "page" : undefined}
               className="office-tab min-h-12 w-full justify-center whitespace-normal text-center"
-              onClick={() => setTab(value)}
+              onClick={() => navigateOffice(value)}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" /> {label}
             </button>
@@ -258,7 +266,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
               value={navigation.primary.some(([value]) => value === activeTab) ? "" : activeTab}
               onChange={(event) => {
                 const selected = visibleTabs.find(([value]) => value === event.target.value);
-                if (selected) setTab(selected[0]);
+                if (selected) navigateOffice(selected[0]);
               }}
             >
               <option value="">Choose another section</option>
@@ -296,10 +304,7 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
           {activeTab === "myday" && (
             <MyMatchdayPanel
               {...props}
-              onNavigate={(destination, eventId) => {
-                if (destination === "selection") setSelectionEventId(eventId);
-                setTab(destination);
-              }}
+              onNavigate={navigateOffice}
               writesDisabled={saving || refreshing || Boolean(error)}
             />
           )}
@@ -307,17 +312,20 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
             <AvailabilityPlanner
               {...props}
               recordsBusy={saving || refreshing || Boolean(error)}
-              onSelectEvent={(eventId) => {
-                setSelectionEventId(eventId);
-                setTab("selection");
-              }}
+              onSelectEvent={(eventId) => navigateOffice("selection", eventId)}
             />
           )}
           {activeTab === "events" && (
-            <EventsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+            <EventsPanel
+              key={eventsFocus ?? "all-events"}
+              {...props}
+              initialEventId={eventsFocus}
+              writesDisabled={saving || refreshing || Boolean(error)}
+            />
           )}
           {activeTab === "selection" && (
             <SelectionPanel
+              key={selectionEventId ?? "all-selections"}
               {...props}
               initialEventId={selectionEventId}
               writesDisabled={saving || refreshing || Boolean(error)}
@@ -328,7 +336,12 @@ function ScopedClubOffice({ organisationId, role, club }: ClubOfficeProps) {
             <BookingsPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
           )}
           {activeTab === "travel" && (
-            <TravelPanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
+            <TravelPanel
+              key={travelFocus ?? "all-travel"}
+              {...props}
+              initialEventId={travelFocus}
+              writesDisabled={saving || refreshing || Boolean(error)}
+            />
           )}
           {activeTab === "store" && (
             <StorePanel {...props} writesDisabled={saving || refreshing || Boolean(error)} />
