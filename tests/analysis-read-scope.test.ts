@@ -13,7 +13,10 @@ const scope = {
 
 test("analysis scope requires the selected match, owner and unchanged revision", () => {
   assert.equal(requireAnalysisReadScope(scope, "match", "club"), scope.updated_at);
-  assert.equal(requireAnalysisReadScope(scope, "match", "club", scope.updated_at), scope.updated_at);
+  assert.equal(
+    requireAnalysisReadScope(scope, "match", "club", scope.updated_at),
+    scope.updated_at,
+  );
   assert.throws(() => requireAnalysisReadScope(scope, "other", "club"));
   assert.throws(() => requireAnalysisReadScope(scope, "match", "other"));
   assert.throws(() => requireAnalysisReadScope(null, "match", "club"));
@@ -29,9 +32,7 @@ test("delivery order permits gaps but rejects foreign, duplicate and invalid row
   assert.doesNotThrow(() => requireAnalysisDeliveryOrder(rows, "match"));
   assert.doesNotThrow(() => requireAnalysisDeliveryOrder([], "match"));
   assert.throws(() => requireAnalysisDeliveryOrder([...rows].reverse(), "match"));
-  assert.throws(() =>
-    requireAnalysisDeliveryOrder([rows[0]!, { ...rows[1]!, id: "a" }], "match"),
-  );
+  assert.throws(() => requireAnalysisDeliveryOrder([rows[0]!, { ...rows[1]!, id: "a" }], "match"));
   assert.throws(() => requireAnalysisDeliveryOrder([{ ...rows[0]!, match_id: "other" }], "match"));
   assert.throws(() => requireAnalysisDeliveryOrder([{ ...rows[0]!, sequence: 0 }], "match"));
   assert.throws(() => requireAnalysisDeliveryOrder([{ ...rows[0]!, sequence: 1.5 }], "match"));
