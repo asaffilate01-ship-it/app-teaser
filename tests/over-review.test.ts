@@ -86,7 +86,10 @@ test("invalid delivery identities or labels cannot produce a verified comparison
   const innings = currentInnings(match);
   const bad = { ...innings, deliveries: [...innings.deliveries, innings.deliveries[0]!] };
   assert.equal(latestCompletedOverReview({ ...match, innings: [bad] }), null);
-  assert.equal(latestCompletedOverReview({ ...match, settings: { ...match.settings, ballsPerOver: 0 } }), null);
+  assert.equal(
+    latestCompletedOverReview({ ...match, settings: { ...match.settings, ballsPerOver: 0 } }),
+    null,
+  );
 });
 
 test("independent tally comparisons never treat missing or malformed totals as confirmation", () => {

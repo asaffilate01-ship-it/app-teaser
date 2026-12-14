@@ -159,7 +159,9 @@ test("a loaded scorer continues offline and restores a separate private backup",
   await expect(main.locator("article.match-card")).toHaveCount(2);
 });
 
-test("completed-over review compares a local scorebook without mutating the match", async ({ page }) => {
+test("completed-over review compares a local scorebook without mutating the match", async ({
+  page,
+}) => {
   await page.goto("/app");
   const main = page.locator("main");
   await main.getByRole("button", { name: "New match", exact: true }).click();

@@ -30,8 +30,10 @@ function ReviewCard({ review }: { review: CompletedOverReview }) {
         </p>
       </div>
       <p className="text-xs text-muted-foreground">
-        {review.atBoundary ? "Over completed. Compare with the other scorer." : "Last completed over; current play may have moved on."}
-        {" "}Check the recorded figures without stopping scoring.
+        {review.atBoundary
+          ? "Over completed. Compare with the other scorer."
+          : "Last completed over; current play may have moved on."}{" "}
+        Check the recorded figures without stopping scoring.
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
@@ -57,7 +59,10 @@ function ReviewCard({ review }: { review: CompletedOverReview }) {
         </summary>
         <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Completed over deliveries">
           {review.balls.map((ball) => (
-            <span key={ball.id} className="rounded-lg border border-border px-2 py-1 text-xs tabular-nums">
+            <span
+              key={ball.id}
+              className="rounded-lg border border-border px-2 py-1 text-xs tabular-nums"
+            >
               {ball.over}.{ball.ball} · {deliveryLabel(ball)}
             </span>
           ))}

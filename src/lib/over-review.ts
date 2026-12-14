@@ -74,7 +74,24 @@ export function latestCompletedOverReview(match: CricketMatch): CompletedOverRev
     return null;
   return {
     // Any score revision invalidates an earlier manual comparison, including corrections.
-    key: JSON.stringify([match.id, innings.id, match.updatedAt, completedEnd, boundary.runs, boundary.wickets, overSummary.runs, overSummary.extras.total, balls.map((ball) => [ball.id, ball.bowlerId, ball.batterRuns, ball.extras, ball.dismissal?.type, ball.wicketPenalty ?? 0])]),
+    key: JSON.stringify([
+      match.id,
+      innings.id,
+      match.updatedAt,
+      completedEnd,
+      boundary.runs,
+      boundary.wickets,
+      overSummary.runs,
+      overSummary.extras.total,
+      balls.map((ball) => [
+        ball.id,
+        ball.bowlerId,
+        ball.batterRuns,
+        ball.extras,
+        ball.dismissal?.type,
+        ball.wicketPenalty ?? 0,
+      ]),
+    ]),
     over: Math.floor(legal / bpo),
     legalBalls: bpo,
     deliveryCount: balls.length,
@@ -94,8 +111,7 @@ export function compareOverTally(
   wickets: string,
 ): "incomplete" | "invalid" | "matches" | "different" {
   if (!runs.trim() || !wickets.trim()) return "incomplete";
-  if (!/^-?\d{1,9}$/.test(runs.trim()) || !/^\d{1,5}$/.test(wickets.trim()))
-    return "invalid";
+  if (!/^-?\d{1,9}$/.test(runs.trim()) || !/^\d{1,5}$/.test(wickets.trim())) return "invalid";
   return Number(runs) === expected.runs && Number(wickets) === expected.wickets
     ? "matches"
     : "different";
