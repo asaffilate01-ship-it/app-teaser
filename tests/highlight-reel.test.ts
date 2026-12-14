@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CameraClip } from "../src/lib/camera-review.ts";
-import { buildHighlightReel, reelLength, type ReelDelivery } from "../src/lib/highlight-reel.ts";
+import {
+  buildHighlightReel,
+  curatedReel,
+  reelMomentKey,
+  reelLength,
+  type ReelDelivery,
+} from "../src/lib/highlight-reel.ts";
 
 const now = Date.parse("2027-05-01T12:00:00Z");
 const clip = (id: string, device: string, start: string, end: string): CameraClip => ({
@@ -113,4 +119,61 @@ test("recordings without consent are never used", () => {
     buildHighlightReel({ clips: blocked, deliveries, kind: "boundaries", nowMs: now }).length,
     0,
   );
+});
+
+test("coach selection includes ordinary balls and only plays explicitly chosen moments", () => {
+  const candidates = buildHighlightReel({ clips, deliveries, kind: "review", nowMs: now });
+  assert.deepEqual(
+    candidates.map((item) => item.deliveryId),
+    ["d1", "d2", "d3", "d4"],
+  );
+  assert.equal(candidates[1]?.tone, "review");
+  assert.deepEqual(curatedReel(candidates, clips, []).items, []);
+  const selected = [
+    reelMomentKey(candidates[3]!, clips[0]!),
+    reelMomentKey(candidates[1]!, clips[0]!),
+  ];
+  const result = curatedReel(candidates, clips, selected);
+  assert.equal(result.missing, 0);
+  assert.deepEqual(
+    result.items.map((item) => item.deliveryId),
+    ["d2", "d4"],
+  );
+});
+
+test("changed source, cut or permission invalidates the complete curated selection", () => {
+  const candidates = buildHighlightReel({ clips, deliveries, kind: "review", nowMs: now });
+  const selected = candidates.map((item) => reelMomentKey(item, clips[0]!));
+  for (const patch of [
+    { storage_path: "other.webm" },
+    { blur_mode: "people" as const },
+    { retention_expires_at: "2027-05-02T00:00:00Z" },
+  ]) {
+    const changed = [{ ...clips[0]!, ...patch }, clips[1]!];
+    const result = curatedReel(candidates, changed, selected);
+    assert.equal(result.items.length, 0);
+    assert.equal(result.missing, selected.length);
+  }
+  const shifted = buildHighlightReel({
+    clips,
+    deliveries,
+    kind: "review",
+    offsets: { c1: 2000 },
+    nowMs: now,
+  });
+  assert.equal(curatedReel(shifted, clips, selected).items.length, 0);
+  const withdrawn = clips.map((item) => ({ ...item, recording_consent: "withdrawn" }));
+  const blocked = buildHighlightReel({ clips: withdrawn, deliveries, kind: "review", nowMs: now });
+  assert.equal(curatedReel(blocked, withdrawn, selected).items.length, 0);
+});
+
+test("ambiguous duplicate recording and delivery identities never create review candidates", () => {
+  const reel = buildHighlightReel({
+    clips: [...clips, clips[0]!],
+    deliveries: [...deliveries, deliveries[0]!],
+    kind: "review",
+    nowMs: now,
+  });
+  assert.ok(reel.every((item) => item.clipId === "c2" && item.deliveryId !== "d1"));
+  assert.equal(reel.length, 3);
 });

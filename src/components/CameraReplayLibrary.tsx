@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMatchdayClock } from "@/hooks/use-matchday-clock";
+import { getCloudClient, isCloudConfigured } from "@/lib/cloud";
 import { CirclePlay, Clock3, RefreshCw, ShieldCheck, Video } from "lucide-react";
 import { CameraReplayWorkbench } from "@/components/CameraReplayWorkbench";
 import { HighlightReel } from "@/components/HighlightReel";
@@ -12,6 +13,7 @@ import {
   type ReplayCueFilter,
   privateReplayDeadline,
   replaySeekPosition,
+  reviewAccountChanged,
   type CameraClip,
 } from "@/lib/camera-review";
 import { loadCameraRoomReview, signedRoomClipUrl } from "@/lib/camera-review-cloud";
@@ -135,6 +137,8 @@ function ScopedReplayLibrary({
 }: ReplayLibraryProps & { reviewWindow: ReviewWindow | null }) {
   const player = useRef<HTMLVideoElement>(null);
   const [clips, setClips] = useState<CameraClip[]>([]);
+  const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
+  const accountRef = useRef<string | null | undefined>(undefined);
   const [deliveries, setDeliveries] = useState<
     Awaited<ReturnType<typeof loadCameraRoomReview>>["deliveries"]
   >([]);
@@ -174,6 +178,10 @@ function ScopedReplayLibrary({
     try {
       const result = await loadCameraRoomReview(roomId, matchId, reviewWindow);
       if (!mounted.current || request !== loadRequest.current) return;
+      if (accountRef.current !== undefined && accountRef.current !== result.accountId)
+        throw new Error("Recording account changed. Refresh the library.");
+      accountRef.current = result.accountId;
+      setVerifiedAccount(result.accountId);
       const previous = sourceClip.current;
       if (previous) {
         const current = result.clips.find((clip) => clip.id === previous.id);
@@ -195,6 +203,7 @@ function ScopedReplayLibrary({
     } catch (reason) {
       if (!mounted.current || request !== loadRequest.current) return;
       closePlayback();
+      setVerifiedAccount(null);
       setClips([]);
       setDeliveries([]);
       setError(
@@ -207,13 +216,30 @@ function ScopedReplayLibrary({
 
   useEffect(() => {
     mounted.current = true;
+    const subscription = isCloudConfigured()
+      ? getCloudClient().auth.onAuthStateChange((event, session) => {
+          const next = session?.user.id ?? null;
+          const changed = reviewAccountChanged(accountRef.current, event, next);
+          accountRef.current = next;
+          if (!changed) return;
+          loadRequest.current += 1;
+          closePlayback();
+          setVerifiedAccount(null);
+          setClips([]);
+          setDeliveries([]);
+          setLoading(false);
+          setMessage("");
+          setError("Account or permissions changed. Refresh private recordings before reviewing.");
+        })
+      : null;
     void refresh();
     return () => {
       mounted.current = false;
       loadRequest.current += 1;
       playRequest.current += 1;
+      subscription?.data.subscription.unsubscribe();
     };
-  }, [refresh]);
+  }, [refresh, closePlayback]);
 
   useEffect(() => {
     if (deadline === null) return;
@@ -267,6 +293,7 @@ function ScopedReplayLibrary({
   );
 
   const play = async (clip: CameraClip, seconds = 0) => {
+    if (!verifiedAccount || accountRef.current !== verifiedAccount) return;
     const request = ++playRequest.current;
     const expires = privateReplayDeadline(clip, Date.now());
     if (expires === null) {
@@ -543,13 +570,17 @@ function ScopedReplayLibrary({
           </div>
         </div>
       </div>
-      <HighlightReel roomId={roomId} clips={clips} deliveries={deliveries} devices={devices} />
-      <CameraReplayWorkbench
-        roomId={roomId}
-        clips={clips}
-        deliveries={deliveries}
-        devices={devices}
-      />
+      {verifiedAccount && (
+        <div key={verifiedAccount}>
+          <HighlightReel roomId={roomId} clips={clips} deliveries={deliveries} devices={devices} />
+          <CameraReplayWorkbench
+            roomId={roomId}
+            clips={clips}
+            deliveries={deliveries}
+            devices={devices}
+          />
+        </div>
+      )}
     </section>
   );
 }

@@ -9,6 +9,8 @@ import {
 import { loadClipOffsets, loadReelPlayerNames, signedRoomClipUrl } from "@/lib/camera-review-cloud";
 import {
   buildHighlightReel,
+  curatedReel,
+  reelMomentKey,
   reelLength,
   type ReelDelivery,
   type ReelKind,
@@ -25,6 +27,7 @@ const kinds: Array<{ id: ReelKind; label: string }> = [
   { id: "sixes", label: "Sixes" },
   { id: "wickets", label: "Wickets" },
   { id: "player", label: "Player reel" },
+  { id: "review", label: "Coach selection" },
 ];
 
 /** Plays an automatic reel of fours, sixes, wickets or one player's moments, cut from the room's recordings. */
@@ -45,6 +48,7 @@ export function HighlightReel({
   const [kind, setKind] = useState<ReelKind>("boundaries");
   const [playerId, setPlayerId] = useState("");
   const [angle, setAngle] = useState("");
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [offsets, setOffsets] = useState<Record<string, number>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   const [index, setIndex] = useState(-1);
@@ -52,6 +56,7 @@ export function HighlightReel({
     url: string;
     clip: CameraClip;
     deadline: number;
+    momentKey: string;
   } | null>(null);
   const [opening, setOpening] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -97,7 +102,7 @@ export function HighlightReel({
     };
   }, [playerIds]);
 
-  const reel = useMemo(
+  const candidates = useMemo(
     () =>
       buildHighlightReel({
         clips,
@@ -110,6 +115,11 @@ export function HighlightReel({
       }),
     [clips, deliveries, kind, playerId, offsets, angle],
   );
+  const curated = useMemo(
+    () => curatedReel(candidates, clips, selectedKeys),
+    [candidates, clips, selectedKeys],
+  );
+  const reel = kind === "review" ? curated.items : candidates;
 
   const closeReel = useCallback(() => {
     requestRef.current += 1;
@@ -133,7 +143,9 @@ export function HighlightReel({
   const currentClip = clips.find((clip) => clip.id === current?.clipId);
   const source =
     preview &&
+    current &&
     currentClip &&
+    preview.momentKey === reelMomentKey(current, currentClip) &&
     privateReplaySelectionCurrent([preview.clip], [currentClip], preview.deadline, Date.now())
       ? preview.url
       : "";
@@ -174,12 +186,12 @@ export function HighlightReel({
       setOpening(true);
       setError("");
       try {
-        // Authorise each moment against its current clip; never reuse cached private URLs.
+        // The shared signer rechecks the current recording and account on every moment.
         const url = await signedRoomClipUrl(clip);
         if (request !== requestRef.current) return;
         if (deadline <= Date.now()) throw new Error("Preview expired. Open the moment again.");
         setIndex(next);
-        setPreview({ url, clip, deadline });
+        setPreview({ url, clip, deadline, momentKey: reelMomentKey(item, clip) });
       } catch (reason) {
         if (request !== requestRef.current) return;
         setError(reason instanceof Error ? reason.message : "This clip could not be played.");
@@ -275,6 +287,7 @@ export function HighlightReel({
               className={kind === item.id ? "is-active" : ""}
               onClick={() => {
                 closeReel();
+                setSelectedKeys([]);
                 setKind(item.id);
               }}
             >
@@ -310,6 +323,7 @@ export function HighlightReel({
             value={angle}
             onChange={(event) => {
               closeReel();
+              setSelectedKeys([]);
               setAngle(event.target.value);
             }}
           >
@@ -323,10 +337,77 @@ export function HighlightReel({
         </label>
       </div>
 
+      {kind === "review" && (
+        <section className="mb-4 space-y-3 rounded-xl border border-border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">Choose moments for private coaching</h4>
+            <button
+              type="button"
+              className="action-secondary min-h-11"
+              disabled={selectedKeys.length === 0}
+              onClick={() => {
+                closeReel();
+                setSelectedKeys([]);
+              }}
+            >
+              Clear selection
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Up to 40 recorded moments in the loaded window, including ordinary balls. Choose an
+            earlier or narrower recording window to see other deliveries. Nothing is saved or
+            published.
+          </p>
+          <p role="status" className="text-sm font-semibold">
+            {curated.selected} selected
+            {curated.missing > 0
+              ? " · Some moments changed or are unavailable. Clear and choose again."
+              : ""}
+          </p>
+          <div className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
+            {candidates.map((item) => {
+              const clip = clips.find((entry) => entry.id === item.clipId);
+              if (!clip) return null;
+              const key = reelMomentKey(item, clip);
+              return (
+                <label
+                  key={item.deliveryId}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border p-3 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0 accent-primary"
+                    checked={selectedKeys.includes(key)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      closeReel();
+                      setSelectedKeys((previous) =>
+                        checked
+                          ? [...new Set([...previous, key])]
+                          : previous.filter((id) => id !== key),
+                      );
+                    }}
+                  />
+                  <span className="min-w-0 break-words">
+                    {item.label} · {deviceName(item.deviceId)}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {candidates.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No reviewable delivery moments in this window.
+            </p>
+          )}
+        </section>
+      )}
+
       <div className="reel-body">
         <div className="reel-stage">
           {source ? (
             <video
+              key={preview?.momentKey}
               ref={video}
               src={source}
               playsInline
@@ -346,7 +427,9 @@ export function HighlightReel({
               {reel.length === 0
                 ? kind === "player" && !playerId
                   ? "Choose a player to build their reel."
-                  : "No recorded moments match yet. Record with a camera while scoring to fill this reel."
+                  : kind === "review"
+                    ? "Select current moments above to prepare a private reel."
+                    : "No recorded moments match yet. Record with a camera while scoring to fill this reel."
                 : "Press play to watch the reel."}
             </div>
           )}
@@ -415,7 +498,8 @@ export function HighlightReel({
       )}
       <p className="reel-note">
         Cuts use each camera’s clock plus any timing correction saved below, so check a clip if it
-        starts early or late. Reels stay private to your club staff.
+        starts early or late. Player reels show recorded wicket events, not verified individual
+        wicket attribution. Reels stay private to your club staff.
       </p>
     </section>
   );
