@@ -10,7 +10,13 @@ import {
   type CoachingAnnotation,
 } from "@/lib/coaching";
 import { getCloudClient } from "@/lib/cloud";
-import { collectVerifiedDashboardPages } from "./dashboard-load.ts";
+import { collectVerifiedDashboardPages, dashboardIdBatchSize } from "./dashboard-load.ts";
+import {
+  keyedAnalysisMediaLink,
+  requireAnalysisMediaScope,
+  requireSameAnalysisMediaLink,
+  type AnalysisMediaLink,
+} from "./analysis-media-link.ts";
 import { requireAnalysisDeliveryOrder, requireAnalysisReadScope } from "./analysis-read-scope.ts";
 import { verifyEvidencePage } from "./evidence-page-verification.ts";
 import { signedRoomClipUrl } from "@/lib/camera-review-cloud";
@@ -66,29 +72,27 @@ export async function loadAnalysis(organisationId: string, matchId: string, sele
   );
   requireAnalysisDeliveryOrder(deliveryRecords, matchId);
   const deliveries = deliveryRecords as DeliveryEvidence[];
-  const clips: Array<{
-    delivery_id: string;
-    asset_id: string;
-    offset_start_ms: number;
-    offset_end_ms: number;
-  }> = [];
-  for (let start = 0; start < deliveries.length; start += 100) {
-    for (let offset = 0; ; offset += 500) {
-      const r = await db
+  const clips: AnalysisMediaLink[] = [];
+  for (let start = 0; start < deliveries.length; start += dashboardIdBatchSize) {
+    const ids = deliveries.slice(start, start + dashboardIdBatchSize).map((d) => d.id);
+    const allowed = new Set(ids);
+    const batch = await collectVerifiedDashboardPages(async (from, to) => {
+      const result = await db
         .from("delivery_media_links")
-        .select("delivery_id,asset_id,offset_start_ms,offset_end_ms")
-        .in(
-          "delivery_id",
-          deliveries.slice(start, start + 100).map((d) => d.id),
-        )
+        .select("delivery_id,asset_id,offset_start_ms,offset_end_ms", { count: "exact" })
+        .in("delivery_id", ids)
         .order("delivery_id")
         .order("asset_id")
-        .range(offset, offset + 499);
-      if (r.error) throw r.error;
-      clips.push(...r.data);
-      if (r.data.length < 500) break;
-      if (offset >= 9500) throw new Error("Too many linked clips.");
-    }
+        .range(from, to);
+      return {
+        error: result.error,
+        count: result.count,
+        data: result.data?.map((link) => keyedAnalysisMediaLink(link, allowed)) ?? null,
+      };
+    });
+    if (clips.length + batch.length > 10000)
+      throw new Error("Too many linked clips. Request a scoped review.");
+    clips.push(...batch);
   }
   const files = await db
     .from("criclume_analysis_files")
@@ -214,6 +218,69 @@ export async function clipUrl(id: string) {
   }
   return signedRoomClipUrl(result.data as CameraClip);
 }
+/** Recheck the selected delivery, link and recording scope before returning a private URL. */
+export async function linkedClipUrl(org: string, match: string, selected: AnalysisMediaLink) {
+  const db = getCloudClient();
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Sign in to review recordings.");
+  const actor = auth.data.user.id;
+  keyedAnalysisMediaLink(selected, new Set([selected.delivery_id]));
+  const readCurrent = async (revision?: string) => {
+    const [scope, delivery, link, asset] = await Promise.all([
+      db
+        .from("matches")
+        .select("id,owner_organisation_id,updated_at")
+        .eq("id", match)
+        .eq("owner_organisation_id", org)
+        .maybeSingle(),
+      db
+        .from("deliveries")
+        .select("id,match_id")
+        .eq("id", selected.delivery_id)
+        .eq("match_id", match)
+        .is("superseded_by", null)
+        .is("voided_by_event_id", null)
+        .maybeSingle(),
+      db
+        .from("delivery_media_links")
+        .select("delivery_id,asset_id,offset_start_ms,offset_end_ms")
+        .eq("delivery_id", selected.delivery_id)
+        .eq("asset_id", selected.asset_id)
+        .maybeSingle(),
+      db
+        .from("video_assets")
+        .select(
+          "id,organisation_id,room_id,device_id,started_at,ended_at,storage_path,status,recording_consent,retention_expires_at,blur_mode",
+        )
+        .eq("id", selected.asset_id)
+        .eq("organisation_id", org)
+        .maybeSingle(),
+    ]);
+    if (scope.error || delivery.error || link.error || asset.error || !asset.data)
+      throw new Error("Linked recording could not be verified. Refresh the analysis.");
+    const currentRevision = requireAnalysisReadScope(scope.data, match, org, revision);
+    if (delivery.data?.id !== selected.delivery_id || delivery.data.match_id !== match)
+      throw new Error("The selected delivery changed. Refresh the analysis.");
+    requireSameAnalysisMediaLink(selected, link.data);
+    const room = await db
+      .from("camera_rooms")
+      .select("id,match_id")
+      .eq("id", asset.data.room_id)
+      .eq("match_id", match)
+      .maybeSingle();
+    if (room.error) throw new Error("Recording room unavailable.");
+    requireAnalysisMediaScope(asset.data, room.data, selected.asset_id, org, match);
+    const current = await db.auth.getUser();
+    if (current.error || current.data.user?.id !== actor)
+      throw new Error("Recording account changed. Refresh the analysis.");
+    return { clip: asset.data as CameraClip, revision: currentRevision };
+  };
+  const before = await readCurrent();
+  const url = await signedRoomClipUrl(before.clip);
+  await readCurrent(before.revision);
+  return url;
+}
+
 export async function saveNote(
   org: string,
   match: string,
