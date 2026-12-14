@@ -120,6 +120,12 @@ export function GroundReplay({
             })
           : [];
         const item = reel[0];
+        // Private coach-selected deliveries are never eligible for the ground display.
+        if (item?.tone === "review") {
+          queue.current.shift();
+          onStatus?.("Private coaching reviews cannot be replayed publicly.");
+          return;
+        }
         if (!item) {
           if (Date.now() > next.deadline || !ball) queue.current.shift();
           onStatus?.(
