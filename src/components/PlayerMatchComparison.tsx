@@ -331,9 +331,9 @@ function ComparisonRead({
           </table>
           <p className="text-xs text-muted-foreground">
             A dash means no recorded statistic or unavailable rate, not proof the player did not
-            participate. Scheduled overs describe match settings, not actual overs played. Figures are not adjusted
-            for opposition, conditions or match length. This
-            is a private coaching comparison, not a ranking, AI assessment or formal score sign-off.
+            participate. Scheduled overs describe match settings, not actual overs played. Figures
+            are not adjusted for opposition, conditions or match length. This is a private coaching
+            comparison, not a ranking, AI assessment or formal score sign-off.
           </p>
         </>
       )}
