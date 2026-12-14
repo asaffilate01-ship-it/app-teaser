@@ -1,14 +1,6 @@
-/** Whether this page may use the app's service worker (offline page + match alerts).
- *  Never in development, inside the editor preview frame, or on preview hosts. */
-export function serviceWorkerAllowed(input: {
-  prod: boolean;
-  hostname: string;
-  inIframe: boolean;
-  search: string;
-}): boolean {
-  if (!input.prod || input.inIframe) return false;
-  if (new URLSearchParams(input.search).get("sw") === "off") return false;
-  const host = input.hostname.toLowerCase();
+/** Match editor hosts, not ordinary published Lovable or club domains. */
+export function lovablePreviewHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
   const label = host.split(".")[0] ?? "";
   const previewSuffix = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"].some((suffix) =>
     host.endsWith(suffix),
@@ -17,11 +9,26 @@ export function serviceWorkerAllowed(input: {
     previewSuffix &&
     (/^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(label) || /^project--.+-dev$/.test(label))
   )
-    return false;
-  for (const domain of ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"]) {
-    if (host === domain || host.endsWith(`.${domain}`)) return false;
-  }
-  return true;
+    return true;
+  return ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"].some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
+
+/** Whether this page may use the app's service worker (offline page + match alerts).
+ * Never in development, inside the editor preview frame, or on preview hosts. */
+export function serviceWorkerAllowed(input: {
+  prod: boolean;
+  hostname: string;
+  inIframe: boolean;
+  search: string;
+}): boolean {
+  return (
+    input.prod &&
+    !input.inIframe &&
+    new URLSearchParams(input.search).get("sw") !== "off" &&
+    !lovablePreviewHost(input.hostname)
+  );
 }
 
 export function browserServiceWorkerAllowed(): boolean {

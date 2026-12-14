@@ -1,6 +1,4 @@
-import "./lib/error-capture";
-
-import { consumeLastCapturedError } from "./lib/error-capture";
+import { describeError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { handleStripeWebhook } from "./lib/stripe-webhook.server";
 import { clubDomainRedirect, isPlatformHost } from "./lib/club-domains";
@@ -44,6 +42,7 @@ const securityHeaders: Record<string, string> = {
 function applySecurityHeaders(response: Response, pathname = "/", env?: unknown): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value);
+  if (response.status >= 500) headers.set("cache-control", "no-store");
   const frame = frameHeaders(pathname);
   headers.set(
     "content-security-policy",
@@ -88,7 +87,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  // Do not attribute a previous request's exception to this request.
+  console.error("CricLume SSR returned an unhandled HTTP error.");
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -137,7 +137,7 @@ export default {
         env,
       );
     } catch (error) {
-      console.error(error);
+      console.error(describeError(error));
       return applySecurityHeaders(
         new Response(renderErrorPage(), {
           status: 500,

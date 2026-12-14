@@ -148,3 +148,7 @@ identification is disabled even when general coaching analysis is permitted.
 ### Privacy-minimised monitoring
 
 The optional `VITE_MONITORING_ENDPOINT` now receives only a bounded event category, broad route group, release SHA and timestamp. Raw exceptions, match/club identifiers, URL parameters, user agents and custom context are not transmitted by this reporter. Configure an approved HTTPS endpoint and its exact web-runtime `CRICLUME_MONITORING_ORIGIN`; leave both blank until the processor and retention policy are approved. The endpoint must support credential-free CORS POSTs. Test receipt, alert routing and recovery without real match data. No monitoring service is enabled by this source change.
+
+### Redacted runtime error recovery
+
+Published React error boundaries never forward original exceptions to Lovable editor hooks. Editor previews receive only a synthetic category and broad route group. The application server no longer patches global console.error or retains a last exception that could be reused across tenant requests. Its SSR fallback emits a bounded category, and 5xx responses use no-store. Third-party framework and hosting logs remain a separate processor/retention review; this is not a claim that all platform logging has been redacted. The optional configured monitoring endpoint remains independent and disabled until approved. No real monitoring provider or telemetry was invoked by the regression tests.
