@@ -21,26 +21,25 @@ export async function loadMatchInsights(
 ): Promise<InsightInnings[]> {
   const client = getCloudClient();
   const revision = async () => {
-    let query = client
-      .from("matches")
-      .select(
-        comparison
-          ? "id,updated_at,home_team_id,away_team_id,status,live_state,owner_organisation_id"
-          : "id,updated_at,home_team_id,away_team_id,status,live_state",
-      )
-      .eq("id", matchId);
-    if (comparison) query = query.eq("owner_organisation_id", comparison.organisationId);
-    const { data, error } = await query.single();
-    if (error) throw error;
-    const record = readInsightMatchRevision(data, matchId);
     if (comparison) {
-      requireComparisonRevision(
-        record,
-        (data as Record<string, unknown>)["owner_organisation_id"],
-        comparison,
-      );
+      const { data, error } = await client
+        .from("matches")
+        .select("id,updated_at,home_team_id,away_team_id,status,live_state,owner_organisation_id")
+        .eq("id", matchId)
+        .eq("owner_organisation_id", comparison.organisationId)
+        .single();
+      if (error) throw error;
+      const record = readInsightMatchRevision(data, matchId);
+      requireComparisonRevision(record, data.owner_organisation_id, comparison);
+      return record;
     }
-    return record;
+    const { data, error } = await client
+      .from("matches")
+      .select("id,updated_at,home_team_id,away_team_id,status,live_state")
+      .eq("id", matchId)
+      .single();
+    if (error) throw error;
+    return readInsightMatchRevision(data, matchId);
   };
   const before = await revision();
   const [inningsRows, deliveryRows] = await Promise.all([
