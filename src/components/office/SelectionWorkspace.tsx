@@ -354,9 +354,7 @@ export function SelectionWorkspace(
             ids.length > 0 ? (
               <div key={label} role="status" className="space-y-1">
                 <Pill tone="warn">{label}</Pill>
-                <p className="office-meta">
-                  {ids.map((id) => nameOfPlayer(club, id)).join(", ")}
-                </p>
+                <p className="office-meta">{ids.map((id) => nameOfPlayer(club, id)).join(", ")}</p>
               </div>
             ) : null,
           )}
