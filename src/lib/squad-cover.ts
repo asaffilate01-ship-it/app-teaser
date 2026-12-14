@@ -183,10 +183,7 @@ export function buildSquadCover(input: {
     const state: CoverState =
       reply === "unavailable" || publishedOverlap
         ? "unavailable"
-        : reply === "available" &&
-            !duplicateReply &&
-            !other.details.length &&
-            role !== "ambiguous"
+        : reply === "available" && !duplicateReply && !other.details.length && role !== "ambiguous"
           ? "available"
           : "review";
     candidates.push({ playerId, role, reply, state, commitments: other, duplicateReply });
