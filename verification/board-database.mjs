@@ -43,6 +43,35 @@ try {
   const end = original.indexOf("DROP TRIGGER IF EXISTS audit_point_adjustments", start);
   assert.ok(start >= 0 && end > start);
   await db.exec(original.slice(start, end));
+  // Verify the existing, validated kind/organisation invariant independently of RLS.
+  const invalidKindScope = (error) => error.code === "23514";
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into public.board_posts(organisation_id,kind,title,poster_name,created_by) values($1,'player_available','Invalid personal scope','Fixture',$2)",
+        [org, c],
+      ),
+    invalidKindScope,
+  );
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into public.board_posts(kind,title,poster_name,created_by) values('match_wanted','Missing club scope','Fixture',$1)",
+        [a],
+      ),
+    invalidKindScope,
+  );
+  const scopeConstraints = await db.query(
+    "select convalidated,pg_get_constraintdef(oid) as definition from pg_constraint where conrelid='public.board_posts'::regclass and contype='c'",
+  );
+  assert.ok(
+    scopeConstraints.rows.some(
+      (row) =>
+        row.convalidated &&
+        row.definition.includes("player_available") &&
+        row.definition.includes("organisation_id IS NULL"),
+    ),
+  );
   // Mirror the broad default hosted grants confirmed by read-only inspection.
   await db.exec("grant all on public.board_posts to anon, authenticated");
   await db.query(
@@ -73,6 +102,17 @@ try {
   }
   const rows = (user) =>
     asUser(user, () => db.query("select id from public.board_posts order by id"));
+  const columnPrivileges = await db.query(
+    "select attname,has_column_privilege('authenticated',attrelid,attnum,'UPDATE') as writable,has_column_privilege('anon',attrelid,attnum,'SELECT') as public_read from pg_attribute where attrelid='public.board_posts'::regclass and attnum>0 and not attisdropped",
+  );
+  assert.deepEqual(
+    columnPrivileges.rows.filter((row) => row.writable).map((row) => row.attname),
+    ["status"],
+  );
+  assert.equal(
+    columnPrivileges.rows.some((row) => row.public_read),
+    false,
+  );
   assert.deepEqual(
     (await rows(a)).rows.map((r) => r.id),
     [clubId],
