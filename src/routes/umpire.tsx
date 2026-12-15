@@ -12,11 +12,12 @@ import {
   type UmpireSelfOperations,
 } from "@/components/umpire/UmpireSelfWorkspace";
 import {
-  friendlyUmpire,
   loadMyUmpireWork,
+  requireSameUmpireAccount,
   umpireSelf,
   type MyUmpireData,
 } from "@/lib/umpires-cloud";
+import { possiblePersonalClashes } from "@/lib/official-workspace";
 
 export const Route = createFileRoute("/umpire")({
   head: () => ({
@@ -79,7 +80,11 @@ function UmpireDashboard() {
         ) : !session ? (
           <SignIn requestLink={requestLink} />
         ) : (
-          <Work key={session.user.id} email={session.user.email ?? ""} />
+          <Work
+            key={session.user.id}
+            accountId={session.user.id}
+            email={session.user.email ?? ""}
+          />
         )}
       </main>
     </div>
@@ -143,64 +148,86 @@ function SignIn({
   );
 }
 
-function Work({ email }: { email: string }) {
-  const [data, setData] = useState<MyUmpireData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef(0);
-  const reload = useCallback(async () => {
-    const id = ++request.current;
-    try {
-      const next = await loadMyUmpireWork();
-      if (id === request.current) {
-        setData(next);
-        setError(null);
-      }
-    } catch (reason) {
-      if (id === request.current)
-        setError(
-          reason instanceof Error
-            ? friendlyUmpire(reason.message)
-            : "Your umpiring could not load.",
-        );
-    }
-  }, []);
+function Work({ accountId, email }: { accountId: string; email: string }) {
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  return <WorkRead key={revision} accountId={accountId} email={email} refresh={refresh} />;
+}
+
+function WorkRead({
+  accountId,
+  email,
+  refresh,
+}: {
+  accountId: string;
+  email: string;
+  refresh: () => void;
+}) {
+  const [result, setResult] = useState<{ data: MyUmpireData; checkedAt: number } | null>(null);
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  const locked = useRef(false);
+
   useEffect(() => {
-    void reload();
+    let current = true;
+    active.current = true;
+    void loadMyUmpireWork(accountId)
+      .then((data) => {
+        if (current) setResult({ data, checkedAt: Date.now() });
+      })
+      .catch(() => {
+        if (current) setError(true);
+      });
     return () => {
-      request.current += 1;
+      current = false;
+      active.current = false;
     };
-  }, [reload]);
+  }, [accountId]);
+
   const act = useCallback<Act>(
     async (action, done) => {
+      if (!result || !active.current || locked.current) return false;
+      locked.current = true;
+      setBusy(true);
       try {
+        await requireSameUmpireAccount(accountId);
+        if (!active.current) return false;
         await action();
-        if (done) toast.success(done);
-        await reload();
+        await requireSameUmpireAccount(accountId);
+        if (!active.current) return false;
+        if (done) toast.success("Request returned. Check the refreshed record.");
         return true;
-      } catch (reason) {
-        toast.error(reason instanceof Error ? friendlyUmpire(reason.message) : "That didn't work.");
-        await reload();
+      } catch {
+        if (active.current)
+          toast.error(
+            "Request could not be confirmed. Check the refreshed records before retrying.",
+          );
         return false;
+      } finally {
+        if (active.current) refresh();
       }
     },
-    [reload],
+    [accountId, refresh, result],
   );
 
-  if (error && !data)
+  if (error)
     return (
-      <div className="office-card">
-        <p className="office-meta">{error}</p>
-        <button type="button" className="action-secondary mt-3" onClick={() => void reload()}>
+      <div className="office-card" role="alert">
+        <p className="office-meta">Your umpiring records could not be verified.</p>
+        <button type="button" className="action-secondary mt-3" onClick={refresh}>
           Try again
         </button>
       </div>
     );
-  if (!data)
+  if (!result)
     return (
-      <p className="office-meta flex items-center gap-2">
-        <LoaderCircle className="size-4 animate-spin" /> Loading your umpiring…
+      <p className="office-meta flex items-center gap-2" role="status">
+        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading your umpiring…
       </p>
     );
+
+  const { data, checkedAt } = result;
   if (data.panels.length === 0)
     return (
       <section className="workspace-empty">
@@ -209,19 +236,60 @@ function Work({ email }: { email: string }) {
           Ask your club or league's appointments officer to add you with{" "}
           <strong>{email || "your email"}</strong>. Your matches appear here as soon as they do.
         </p>
-        <button type="button" className="action-secondary" onClick={() => void reload()}>
+        <button type="button" className="action-secondary" onClick={refresh}>
           Check again
         </button>
       </section>
     );
+
+  const clashes = possiblePersonalClashes(data.appointments, checkedAt);
   return (
-    <UmpireSelfWorkspace
-      data={data}
-      act={act}
-      now={Date.now()}
-      operations={operations}
-      reports={<MyMatchRecords appointments={data.appointments} act={act} />}
-    />
+    <div className="space-y-5" aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="office-meta" role="status">
+          {busy
+            ? "Updating your records…"
+            : `Last checked: ${new Date(checkedAt).toLocaleString()}`}
+        </p>
+        <button
+          type="button"
+          className="action-secondary min-h-11"
+          onClick={refresh}
+          disabled={busy}
+        >
+          Refresh appointments
+        </button>
+      </div>
+      {clashes.length > 0 && (
+        <section className="office-card space-y-2" aria-label="Possible appointment clashes">
+          <h2 className="font-bold">Review possible appointment clashes</h2>
+          <p className="office-meta">
+            {clashes.length} accepted or offered appointments start less than eight hours apart
+            across your panels. This is a scheduling warning, not a confirmed overlap.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {clashes.slice(0, 10).map((row) => (
+              <li key={row.id} className="break-words">
+                {row.title} · {new Date(row.starts_at).toLocaleString()} ·{" "}
+                {data.panels.find((panel) => panel.umpire.id === row.umpire_id)?.organisation.name}
+              </li>
+            ))}
+          </ul>
+          {clashes.length > 10 && (
+            <p className="office-meta">More flagged records are in your appointments below.</p>
+          )}
+        </section>
+      )}
+      <fieldset disabled={busy} className="min-w-0 space-y-5 border-0 p-0">
+        <UmpireSelfWorkspace
+          data={data}
+          act={act}
+          now={checkedAt}
+          operations={operations}
+          reports={<MyMatchRecords appointments={data.appointments} act={act} />}
+        />
+      </fieldset>
+    </div>
   );
 }
 

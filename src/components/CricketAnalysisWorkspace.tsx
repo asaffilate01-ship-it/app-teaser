@@ -35,7 +35,7 @@ import {
   uploadEvidence,
   evidenceUrl,
   removeEvidence,
-  clipUrl,
+  linkedClipUrl,
   saveNote,
   type EvidenceFile,
 } from "@/lib/analysis-cloud";
@@ -352,13 +352,15 @@ function MatchAnalysis({
       const request = requestGuard.beginPreview();
       const c = data?.clips.filter((c) => c.delivery_id === id)[index];
       if (!c) throw new Error("Camera view is unavailable. Refresh match evidence.");
-      const url = await clipUrl(c.asset_id);
+      setPreview(null);
+      setClipSelection(null);
+      const url = await linkedClipUrl(org, match, c);
       if (!requestGuard.isPreviewCurrent(request)) return;
       setClipSelection({ deliveryId: id, index });
       setPreview({
         url: `${url}#t=${c.offset_start_ms / 1000},${c.offset_end_ms / 1000}`,
         kind: "video",
-        label: `Delivery clip · Camera view ${index + 1}`,
+        label: `Delivery clip · Camera view ${index + 1} (estimated timing)`,
       });
     });
   const exportCsv = (notes = false) => {
@@ -774,7 +776,8 @@ function MatchAnalysis({
                       className="text-emerald-300 underline"
                       onClick={() => void showClip(d.id)}
                     >
-                      Play clip · {data.clips.filter((c) => c.delivery_id === d.id).length} view(s)
+                      Review clip · {data.clips.filter((c) => c.delivery_id === d.id).length}{" "}
+                      view(s)
                     </button>
                   ) : (
                     "No linked clip"
