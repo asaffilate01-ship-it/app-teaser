@@ -80,7 +80,11 @@ function UmpireDashboard() {
         ) : !session ? (
           <SignIn requestLink={requestLink} />
         ) : (
-          <Work key={session.user.id} accountId={session.user.id} email={session.user.email ?? ""} />
+          <Work
+            key={session.user.id}
+            accountId={session.user.id}
+            email={session.user.email ?? ""}
+          />
         )}
       </main>
     </div>
@@ -196,7 +200,9 @@ function WorkRead({
         return true;
       } catch {
         if (active.current)
-          toast.error("Request could not be confirmed. Check the refreshed records before retrying.");
+          toast.error(
+            "Request could not be confirmed. Check the refreshed records before retrying.",
+          );
         return false;
       } finally {
         if (active.current) refresh();
@@ -241,7 +247,9 @@ function WorkRead({
     <div className="space-y-5" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="office-meta" role="status">
-          {busy ? "Updating your records…" : `Last checked: ${new Date(checkedAt).toLocaleString()}`}
+          {busy
+            ? "Updating your records…"
+            : `Last checked: ${new Date(checkedAt).toLocaleString()}`}
         </p>
         <button
           type="button"
