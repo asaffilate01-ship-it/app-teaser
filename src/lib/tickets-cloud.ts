@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { friendly } from "./club-office-cloud";
 import { collectVerifiedDashboardPages } from "./dashboard-load";
 import { readTicketGateResult, type CheckInResult } from "./tickets";
+import { requireTicketAccount, verifyTicketWallet } from "./ticket-wallet";
 export type { CheckInResult } from "./tickets";
 
 type Tables = Database["public"]["Tables"];
@@ -119,10 +120,18 @@ export const ticketDesk = {
   },
 };
 
-export async function loadMyTickets(): Promise<MyTicket[]> {
+export async function loadMyTickets(expectedAccountId?: string): Promise<MyTicket[]> {
+  const before = await supabase.auth.getUser();
+  if (before.error || !before.data.user) throw new Error("Sign in to view your tickets.");
+  const accountId = expectedAccountId ?? before.data.user.id;
+  requireTicketAccount(before.data.user.id, accountId);
   const { data, error } = await supabase.rpc("my_tickets");
   fail(error);
-  return (data as unknown as MyTicket[] | null) ?? [];
+  const after = await supabase.auth.getUser();
+  if (after.error) throw new Error("Ticket account could not be verified. Please refresh.");
+  requireTicketAccount(after.data.user?.id, accountId);
+  verifyTicketWallet(data);
+  return data as unknown as MyTicket[];
 }
 
 export async function loadTicketPaymentOptions(listingId: string): Promise<TicketPaymentOption[]> {
