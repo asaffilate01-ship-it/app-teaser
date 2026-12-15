@@ -5,7 +5,8 @@ import { assessCricketAIRequest, assessIntelligenceHistory } from "@/lib/ai-read
 import { advisoryCurrent } from "@/lib/intelligence-evidence";
 import { McpEvidencePanel } from "@/components/McpEvidencePanel";
 import { coachBriefingMarkdown } from "@/lib/coach-briefing";
-import type { MatchRecord } from "@/lib/platform-cloud";
+import type { MatchRecord, TeamRecord } from "@/lib/platform-cloud";
+import { intelligenceFixtureLabels } from "@/lib/intelligence-fixture-labels";
 import {
   intelligenceTaskOptions,
   listIntelligence,
@@ -29,10 +30,12 @@ export function OmniqoraIntelligencePanel({
   organisationId,
   role,
   matches,
+  teams,
 }: {
   organisationId: string;
   role: string;
   matches: MatchRecord[];
+  teams: TeamRecord[];
 }) {
   const [selection, setSelection] = useState(matches[0]?.id ?? "");
   const matchId = matches.some((match) => match.id === selection)
@@ -44,6 +47,7 @@ export function OmniqoraIntelligencePanel({
       organisationId={organisationId}
       role={role}
       matches={matches}
+      teams={teams}
       matchId={matchId}
       setMatchId={setSelection}
     />
@@ -54,12 +58,14 @@ function ScopedIntelligencePanel({
   organisationId,
   role,
   matches,
+  teams,
   matchId,
   setMatchId,
 }: {
   organisationId: string;
   role: string;
   matches: MatchRecord[];
+  teams: TeamRecord[];
   matchId: string;
   setMatchId: (id: string) => void;
 }) {
@@ -81,6 +87,7 @@ function ScopedIntelligencePanel({
   const verifyLock = useRef(false);
   const requestLock = useRef(false);
   const [report, setReport] = useState<IntelligenceRequest | null>(null);
+  const [reportVerified, setReportVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -88,6 +95,7 @@ function ScopedIntelligencePanel({
   const [checking, setChecking] = useState(false);
   const mayRequest = allowedRoles.has(role);
   const selectedMatch = matches.find((item) => item.id === matchId);
+  const fixtureLabels = intelligenceFixtureLabels(matches, teams);
   const preview = selectedMatch ? buildCricketPreview(selectedMatch, task) : null;
   const readiness = assessCricketAIRequest({
     role,
@@ -101,7 +109,8 @@ function ScopedIntelligencePanel({
     requests: history,
     task,
   });
-  const reportCurrent = report !== null && advisoryCurrent(report, selectedMatch?.updatedAt);
+  const reportCurrent =
+    reportVerified && report !== null && advisoryCurrent(report, selectedMatch?.updatedAt);
   const canStartPaid = readiness.ready && historyReadiness.ready && !checking;
   const downloadBriefing = () => {
     if (!preview) return;
@@ -134,6 +143,8 @@ function ScopedIntelligencePanel({
       if (current()) {
         setHistory([]);
         setHistoryRevision(undefined);
+        setReportVerified(false);
+        setConnection(null);
         setHistoryWarning(
           "Cloud advisory history could not be verified. Free match previews still work. Refresh before starting another run.",
         );
@@ -189,6 +200,7 @@ function ScopedIntelligencePanel({
     setBusy(true);
     setMessage("");
     setReport(null);
+    setReportVerified(false);
     try {
       const receipt = await requestBudgetedIntelligence({
         organisationId,
@@ -198,6 +210,7 @@ function ScopedIntelligencePanel({
       });
       if (!mounted.current) return;
       setReport(receipt);
+      setReportVerified(true);
       await reloadHistory();
     } catch (error) {
       if (!mounted.current) return;
@@ -219,14 +232,20 @@ function ScopedIntelligencePanel({
     requestLock.current = true;
     setBusy(true);
     setMessage("");
+    setReportVerified(false);
+    setReport((previous) => (previous?.requestId === requestId ? previous : null));
     try {
       const result = await readIntelligence({ organisationId, matchId, requestId });
       if (!mounted.current) return;
       setReport(result);
+      setReportVerified(true);
       await reloadHistory();
     } catch (error) {
       if (!mounted.current) return;
       setMessage(error instanceof Error ? error.message : "Could not refresh this advisory.");
+      setHistoryLoaded(false);
+      setConnection(null);
+      setHistoryWarning("The advisory could not be verified. Refresh history before retrying.");
     } finally {
       requestLock.current = false;
       if (mounted.current) setBusy(false);
@@ -258,6 +277,48 @@ function ScopedIntelligencePanel({
         </div>
       ) : (
         <>
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <h3 className="font-semibold">Choose a match and coaching task</h3>
+            <label className="block text-xs font-medium text-foreground" htmlFor="omniqora-match">
+              Match
+            </label>
+            <select
+              id="omniqora-match"
+              value={matchId}
+              onChange={(event) => setMatchId(event.target.value)}
+              className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-3 text-sm"
+              aria-describedby={selectedMatch ? "omniqora-match-context" : undefined}
+              disabled={busy || checking || !matches.length}
+            >
+              {matches.length === 0 && <option value="">No club matches yet</option>}
+              {matches.map((match) => (
+                <option key={match.id} value={match.id}>
+                  {fixtureLabels.get(match.id)}
+                </option>
+              ))}
+            </select>
+            {selectedMatch && (
+              <p id="omniqora-match-context" className="break-words text-xs text-muted-foreground">
+                {fixtureLabels.get(selectedMatch.id)}
+              </p>
+            )}
+            <label className="block text-xs font-medium text-foreground" htmlFor="omniqora-task">
+              Intelligence task
+            </label>
+            <select
+              id="omniqora-task"
+              value={task}
+              onChange={(event) => setTask(event.target.value as IntelligenceTask)}
+              className="min-h-11 w-full rounded-xl border border-input bg-background px-3 py-3 text-sm"
+              disabled={busy}
+            >
+              {intelligenceTaskOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
           {preview && (
             <div className="mb-5 space-y-3 rounded-2xl border border-emerald-400/20 bg-white/[0.04] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -307,39 +368,6 @@ function ScopedIntelligencePanel({
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
               <h3 className="text-base font-bold">Start a reviewed AI task</h3>
-              <label className="block text-xs font-medium text-slate-300" htmlFor="omniqora-match">
-                Match
-              </label>
-              <select
-                id="omniqora-match"
-                value={matchId}
-                onChange={(event) => setMatchId(event.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-card px-3 py-3 text-sm"
-                disabled={busy || !matches.length}
-              >
-                {matches.length === 0 && <option value="">No club matches yet</option>}
-                {matches.map((match) => (
-                  <option key={match.id} value={match.id}>
-                    {match.id.slice(0, 8)} · {match.status.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
-              <label className="block text-xs font-medium text-slate-300" htmlFor="omniqora-task">
-                Intelligence task
-              </label>
-              <select
-                id="omniqora-task"
-                value={task}
-                onChange={(event) => setTask(event.target.value as IntelligenceTask)}
-                className="w-full rounded-xl border border-white/15 bg-card px-3 py-3 text-sm"
-                disabled={busy}
-              >
-                {intelligenceTaskOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
               <ul className="space-y-1 text-xs text-slate-300" aria-label="AI readiness checks">
                 {readiness.checks.map((check) => (
                   <li key={check.label} className="flex items-center gap-2">
@@ -440,36 +468,38 @@ function ScopedIntelligencePanel({
                   New paid requests remain blocked by this preflight.
                 </p>
               )}
-              {history.length === 0 && historyLoaded && !loading && Boolean(matchId) && (
+              {history.length === 0 && historyCurrent && historyComplete && !loading && (
                 <p className="text-sm text-slate-400">No previous advisory runs for this match.</p>
               )}
-              {history.map((item) => (
-                <button
-                  type="button"
-                  key={item.requestId}
-                  disabled={busy || loading}
-                  onClick={() => void refresh(item.requestId)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-left text-xs hover:border-fuchsia-300/40 disabled:opacity-50"
-                >
-                  <span>
-                    <strong className="block text-slate-100">
-                      {intelligenceTaskOptions.find((option) => option.value === item.task)
-                        ?.label ?? item.task}
-                    </strong>
-                    <span className="mt-1 block text-slate-400">
-                      {item.requestedAt
-                        ? new Date(item.requestedAt).toLocaleString()
-                        : "Recent request"}
+              {historyLoaded &&
+                history.map((item) => (
+                  <button
+                    type="button"
+                    key={item.requestId}
+                    disabled={busy || loading}
+                    onClick={() => void refresh(item.requestId)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-left text-xs hover:border-fuchsia-300/40 disabled:opacity-50"
+                  >
+                    <span>
+                      <strong className="block text-slate-100">
+                        {intelligenceTaskOptions.find((option) => option.value === item.task)
+                          ?.label ?? item.task}
+                      </strong>
+                      <span className="mt-1 block text-slate-400">
+                        {item.requestedAt
+                          ? new Date(item.requestedAt).toLocaleString()
+                          : "Recent request"}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex items-center gap-1 text-fuchsia-200">
-                    {item.sourceRevision && item.sourceRevision !== selectedMatch?.updatedAt
-                      ? "Prior revision"
-                      : item.status.replaceAll("_", " ")}{" "}
-                    <RefreshCw className="size-3" />
-                  </span>
-                </button>
-              ))}
+                    <span className="flex items-center gap-1 text-fuchsia-200">
+                      {item.status.replaceAll("_", " ")}
+                      {item.sourceRevision && item.sourceRevision !== selectedMatch?.updatedAt
+                        ? " · Prior revision"
+                        : ""}{" "}
+                      <RefreshCw className="size-3" />
+                    </span>
+                  </button>
+                ))}
               {report && (
                 <div className="space-y-3 border-t border-white/10 pt-4 text-sm">
                   <p className="break-all text-xs text-slate-400">
@@ -483,49 +513,58 @@ function ScopedIntelligencePanel({
                   >
                     Refresh this run
                   </button>
-                  <p className="text-xs font-semibold uppercase text-fuchsia-300">
-                    {report.status.replaceAll("_", " ")} · Human review required
-                  </p>
-                  {report.status === "completed" && !reportCurrent ? (
-                    <p className="text-amber-200" role="status">
-                      This advisory is outdated or its score revision could not be verified. Its
-                      advice is withheld. Refresh the match and this run to review current evidence.
-                    </p>
-                  ) : reportCurrent && report.summary ? (
-                    <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
-                      {report.summary}
+                  {!reportVerified ? (
+                    <p role="status" className="text-amber-200">
+                      This run could not be freshly verified. Refresh before relying on advice or
+                      reservation details.
                     </p>
                   ) : (
-                    <p className="text-slate-400">
-                      {report.status === "stale"
-                        ? "The match score has changed since this analysis was requested. The previous result is outdated."
-                        : report.status === "completed"
-                          ? "No structured summary was returned by the AI worker."
-                          : "Omniqora has not returned a completed summary. Select this run again to refresh."}
-                    </p>
-                  )}
-                  {reportCurrent && report.recommendations?.length ? (
-                    <ul className="list-inside list-disc space-y-2 text-slate-200">
-                      {report.recommendations.map((suggestion, index) => (
-                        <li key={index}>{suggestion}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {typeof report.reservedMinor === "number" && report.currency && (
-                    <p className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">
-                      Reserved maximum for this run:{" "}
-                      {new Intl.NumberFormat("en-GB", {
-                        style: "currency",
-                        currency: report.currency,
-                      }).format(report.reservedMinor / 100)}
-                      . This is a reservation, not an actual model invoice; final usage requires a
-                      verified receipt.
-                    </p>
-                  )}
-                  {reportCurrent && report.model && (
-                    <p className="text-xs text-slate-400">
-                      Model: {report.provider ? `${report.provider} /` : ""} {report.model}
-                    </p>
+                    <>
+                      <p className="text-xs font-semibold uppercase text-fuchsia-300">
+                        {report.status.replaceAll("_", " ")} · Human review required
+                      </p>
+                      {report.status === "completed" && !reportCurrent ? (
+                        <p className="text-amber-200" role="status">
+                          This advisory is outdated or its score revision could not be verified.
+                          Advice is withheld. Refresh the match and this run before reviewing.
+                        </p>
+                      ) : reportCurrent && report.summary ? (
+                        <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
+                          {report.summary}
+                        </p>
+                      ) : (
+                        <p className="text-slate-400">
+                          {report.status === "stale"
+                            ? "The match score has changed since this analysis was requested. The previous result is outdated."
+                            : report.status === "completed"
+                              ? "No structured summary was returned by the AI worker."
+                              : "Omniqora has not returned a completed summary. Select this run again to refresh."}
+                        </p>
+                      )}
+                      {reportCurrent && report.recommendations?.length ? (
+                        <ul className="list-inside list-disc space-y-2 text-slate-200">
+                          {report.recommendations.map((suggestion, index) => (
+                            <li key={index}>{suggestion}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {typeof report.reservedMinor === "number" && report.currency && (
+                        <p className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">
+                          Reserved maximum for this run:{" "}
+                          {new Intl.NumberFormat("en-GB", {
+                            style: "currency",
+                            currency: report.currency,
+                          }).format(report.reservedMinor / 100)}
+                          . This is a reservation, not an actual model invoice; final usage requires
+                          a verified receipt.
+                        </p>
+                      )}
+                      {reportCurrent && report.model && (
+                        <p className="text-xs text-slate-400">
+                          Model: {report.provider ? `${report.provider} /` : ""} {report.model}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )}

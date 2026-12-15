@@ -1034,6 +1034,7 @@ function OperationalPlatform({
                         organisationId={membership.organisationId}
                         role={membership.role}
                         matches={dashboard.data.matches}
+                        teams={dashboard.data.teams}
                       />
                     </DeferredWorkspaceSection>
                   </PlanGate>
