@@ -18,7 +18,10 @@ import {
 } from "@/lib/promo-targeting";
 import { housePromos } from "@/lib/house-promos";
 import {
+  createPromoPlayQueue,
   currentScopedValue,
+  drainPromoPlayQueue,
+  queuePromoPlay,
   promoScopeKey,
   promoViewerIdentityMatches,
 } from "@/lib/promo-attribution";
@@ -73,7 +76,7 @@ export function usePromos(options: {
   const reportMember = useServerFn(reportMemberPromoPlays);
   const reportViewer = useServerFn(reportViewerBoardPlays);
   // Discard unsent plays when the account, organisation or board changes.
-  const queue = useMemo(() => ({ ids: [] as string[] }), [scope]);
+  const queue = useMemo(() => createPromoPlayQueue(scope), [scope]);
 
   useEffect(() => {
     if (!active) return;
@@ -102,8 +105,7 @@ export function usePromos(options: {
     if (!active) return;
     let mounted = true;
     const flush = async () => {
-      const batch = [...new Set(queue.ids)].slice(0, 20);
-      queue.ids = [];
+      const batch = drainPromoPlayQueue(queue, scope);
       if (batch.length === 0) return;
       try {
         if (observesViewer) {
@@ -143,6 +145,7 @@ export function usePromos(options: {
     reportViewer,
     active,
     queue,
+    scope,
   ]);
 
   const onPlay = useCallback(
@@ -151,9 +154,9 @@ export function usePromos(options: {
       const item = [...promos.top, ...promos.side].find((entry) => entry.creativeId === creativeId);
       if (!item || !countsTowardShare(item)) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      queue.ids.push(creativeId);
+      queuePromoPlay(queue, scope, creativeId);
     },
-    [active, promos, queue],
+    [active, promos, queue, scope],
   );
 
   return { promos, onPlay };

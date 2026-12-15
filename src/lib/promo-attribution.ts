@@ -42,3 +42,21 @@ export function promoViewerIdentityMatches(
 ): boolean {
   return expected === actual;
 }
+
+/** Keep only the first twenty distinct plays from one exact browser scope. */
+export function createPromoPlayQueue(scope: string) {
+  return { scope, ids: new Set<string>() };
+}
+
+type PromoPlayQueue = ReturnType<typeof createPromoPlayQueue>;
+
+export function queuePromoPlay(queue: PromoPlayQueue, scope: string, creativeId: string): void {
+  if (queue.scope === scope && creativeId && queue.ids.size < 20) queue.ids.add(creativeId);
+}
+
+/** Discard an obsolete or failed batch; it is never replayed for another account. */
+export function drainPromoPlayQueue(queue: PromoPlayQueue, scope: string): string[] {
+  const batch = queue.scope === scope ? [...queue.ids] : [];
+  queue.ids.clear();
+  return batch;
+}
