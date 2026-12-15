@@ -7,6 +7,7 @@ import {
   umpireAvailabilityId,
 } from "@/lib/umpire-evidence";
 import { defaultPanelRules, type AvailabilityStatus, type PanelRules } from "@/lib/umpires";
+import { verifyOfficialWorkspace } from "@/lib/official-workspace";
 
 type Tables = Database["public"]["Tables"];
 export type UmpireRow = Tables["umpires"]["Row"];
@@ -32,7 +33,7 @@ async function signedInUmpireAccount(): Promise<string> {
   return auth.data.user.id;
 }
 
-async function requireSameUmpireAccount(userId: string) {
+export async function requireSameUmpireAccount(userId: string) {
   if ((await signedInUmpireAccount()) !== userId)
     throw new Error("Account changed. Refresh the umpire workspace.");
 }
@@ -209,13 +210,17 @@ export interface MyUmpireData {
 }
 
 /** The signed-in umpire's own panels, appointments and availability (links new panels by email first). */
-export async function loadMyUmpireWork(): Promise<MyUmpireData> {
+export async function loadMyUmpireWork(expectedAccountId?: string): Promise<MyUmpireData> {
   const userId = await signedInUmpireAccount();
+  if (expectedAccountId !== undefined && userId !== expectedAccountId)
+    throw new Error("Account changed. Refresh the umpire workspace.");
   check(await supabase.rpc("link_my_umpire_profiles"));
+  await requireSameUmpireAccount(userId);
   const panels = await supabase.rpc("my_umpire_panels");
   check(panels);
+  if (!Array.isArray(panels.data)) throw new Error("Umpire panels could not be verified.");
   const list = (
-    (panels.data ?? []) as unknown as {
+    panels.data as unknown as {
       umpire: UmpireRow;
       organisation: MyPanel["organisation"];
       rules: PanelRulesRow | null;
@@ -226,7 +231,8 @@ export async function loadMyUmpireWork(): Promise<MyUmpireData> {
     rules: rulesFrom(row.rules),
     guidance: row.rules?.guidance ?? null,
   }));
-  const umpireIds = [...new Set(list.map((row) => row.umpire.id))];
+  verifyOfficialWorkspace(userId, list, [], []);
+  const umpireIds = list.map((row) => row.umpire.id);
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString();
   const today = new Date().toISOString().slice(0, 10);
   const appointments: AppointmentRow[] = [];
@@ -258,6 +264,7 @@ export async function loadMyUmpireWork(): Promise<MyUmpireData> {
     };
   });
   await requireSameUmpireAccount(userId);
+  verifyOfficialWorkspace(userId, list, appointments, availability);
   return {
     userId,
     panels: list,
