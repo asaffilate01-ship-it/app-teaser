@@ -65,7 +65,7 @@ function oversPerInnings(match: MatchRecord): number | null {
 }
 
 /** Picks the match to feature: a live one first, otherwise the most recently updated started match. */
-export function pickFeaturedMatch(matches: MatchRecord[]): MatchRecord | null {
+function pickFeaturedMatch(matches: MatchRecord[]): MatchRecord | null {
   const started = matches
     .filter((match) => STARTED.has(match.status))
     .sort(

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, CircleHelp, X } from "lucide-react";
-import { Pill, when } from "@/components/office/ui";
+import { Pill } from "@/components/office/ui";
+import { when } from "@/lib/office-format";
 import { flagStatusLabels, type CheckFlag } from "@/lib/check-scoring";
 import { answerCheckFlag, friendlyCheck } from "@/lib/check-scoring-cloud";
 

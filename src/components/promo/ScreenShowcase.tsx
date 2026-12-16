@@ -122,11 +122,7 @@ const displayOrder = [0, 1, 2, 5, 6, 3, 4, 7, 8, 9, 10];
  * On phones and tablets phone shots sit two to a row; the last one of an odd run would leave a gap,
  * so it gets the full row (shot beside its caption). Desktop keeps three to a row.
  */
-export function isLonePhone(
-  order: readonly number[],
-  shots: readonly ScreenShot[],
-  at: number,
-): boolean {
+function isLonePhone(order: readonly number[], shots: readonly ScreenShot[], at: number): boolean {
   let start = at;
   while (start > 0 && shots[order[start - 1]!]!.kind === "phone") start--;
   let end = at;

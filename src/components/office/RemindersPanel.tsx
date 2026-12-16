@@ -3,45 +3,14 @@ import { BellRing, LoaderCircle, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { can } from "@/lib/platform";
-import { channelLabels, type ReminderChannel } from "@/lib/reminders";
 import {
   defaultClubSettings,
   loadClubReminderSettings,
   saveClubReminderSettings,
 } from "@/lib/reminders-cloud";
-import { reminderSetup, sendRemindersNow } from "@/lib/reminders.functions";
+import { reminderSetup } from "@/lib/reminders.functions";
+import { remindNow, type Kind } from "@/lib/office-reminder-actions";
 import { OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
-
-type Kind = "availability" | "fees" | "umpires";
-
-/** Says how many reminders went out, and on which channels. */
-export function sentSummary(
-  queued: number,
-  sent: Partial<Record<ReminderChannel, number>>,
-): string {
-  if (!queued)
-    return "Nobody to remind right now — anyone already reminded in the last hour is skipped.";
-  const extra = (Object.entries(sent) as [ReminderChannel, number][])
-    .filter(([, count]) => count > 0)
-    .map(
-      ([channel, count]) =>
-        `${count} ${channelLabels[channel].toLowerCase()}${count === 1 ? "" : "s"}`,
-    );
-  return `${queued} reminder${queued === 1 ? "" : "s"} sent in the app${extra.length ? `, plus ${extra.join(", ")}` : ""}.`;
-}
-
-export async function remindNow(
-  organisationId: string,
-  kind: Kind,
-  target?: string,
-): Promise<void> {
-  const result = await sendRemindersNow({
-    data: { organisationId, kind, ...(target ? { target } : {}) },
-  });
-  if (!result.ok) throw new Error(result.error ?? "Reminders could not be sent.");
-  toast.success(sentSummary(result.queued, result.sent));
-  window.dispatchEvent(new Event("criclume:reminders"));
-}
 
 export function RemindersPanel({ organisationId, role }: OfficeProps) {
   const admin = role === "owner" || role === "club_admin" || role === "league_admin";

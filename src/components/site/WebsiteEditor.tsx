@@ -41,7 +41,8 @@ import {
   type SitePostRow,
 } from "@/lib/club-site-cloud";
 import { friendly } from "@/lib/club-office-cloud";
-import { Empty, OfficeCard, OfficeField, Pill, day } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day } from "@/lib/office-format";
 import { DomainPanel } from "@/components/site/DomainPanel";
 
 const tabs = [

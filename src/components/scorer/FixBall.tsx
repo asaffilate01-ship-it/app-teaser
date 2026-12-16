@@ -27,7 +27,7 @@ const outs: { value: DismissalType; label: string }[] = [
 ];
 
 /** Later balls whose over.ball number moved after the change, so the server's copy matches. */
-export function renumbered(before: readonly Delivery[], after: readonly Delivery[]) {
+function renumbered(before: readonly Delivery[], after: readonly Delivery[]) {
   const old = new Map(before.map((d) => [d.id, `${d.over}.${d.ball}`]));
   return after
     .filter((d) => old.get(d.id) !== `${d.over}.${d.ball}`)

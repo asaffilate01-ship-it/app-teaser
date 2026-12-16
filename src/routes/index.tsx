@@ -14,7 +14,8 @@ import {
   type Region,
 } from "@/lib/pricing";
 import { getVisitorCountry } from "@/lib/visitor-country.functions";
-import { I18nProvider, useI18n, LanguageSelect } from "@/lib/i18n";
+import { I18nProvider, LanguageSelect } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n-state";
 import type { Content } from "@/lib/content";
 import {
   Activity,

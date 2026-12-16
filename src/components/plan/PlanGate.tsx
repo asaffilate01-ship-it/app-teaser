@@ -16,7 +16,7 @@ import {
 } from "@/lib/plans";
 
 /** The club's plan, readable by every member (billing details stay admin-only). */
-export function useClubPlan(organisationId: string): PlanAccess | null {
+function useClubPlan(organisationId: string): PlanAccess | null {
   const [snapshot, setSnapshot] = useState<PlanAccessEvidence | null>(null);
   const online = useBrowserOnline();
   const now = useMatchdayClock();

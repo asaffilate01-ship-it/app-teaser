@@ -6,7 +6,8 @@ import {
   type CoverState,
   type SelectionCommitment,
 } from "@/lib/squad-cover";
-import { Empty, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
+import { Empty, Pill, type OfficeProps } from "./ui";
+import { nameOfPlayer, when } from "@/lib/office-format";
 
 const groups = [
   ["available", "Available"],

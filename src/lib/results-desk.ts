@@ -1,5 +1,47 @@
 /** Result confirmation: both teams report, the league signs off. Pure rules so they can be tested. */
 
+/** Parse the exact entered score rather than silently discarding malformed characters. */
+export function parseResultRuns(value: string): number | undefined {
+  if (!/^\d+$/.test(value)) return undefined;
+  const runs = Number(value);
+  return Number.isSafeInteger(runs) ? runs : undefined;
+}
+
+/** "19.4" means 19 overs and four balls, not a decimal fraction. */
+export function parseResultOvers(value: string): number | undefined {
+  if (!/^\d+(?:\.[0-5])?$/.test(value)) return undefined;
+  const [whole, partial = "0"] = value.split(".");
+  const balls = Number(whole) * 6 + Number(partial);
+  return Number.isSafeInteger(balls) ? balls : undefined;
+}
+
+export function parseResultBonus(value: string): number {
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : Number.NaN;
+}
+
+export interface ResultEntryNumbers {
+  homeRuns: string;
+  awayRuns: string;
+  homeOvers: string;
+  awayOvers: string;
+  homeBonus: string;
+  awayBonus: string;
+}
+
+export function resultEntryProblem(nums: ResultEntryNumbers, countScores: boolean): string | null {
+  if (countScores) {
+    if ([nums.homeRuns, nums.awayRuns].some((v) => v !== "" && parseResultRuns(v) === undefined))
+      return "Enter runs as whole, non-negative numbers.";
+    if ([nums.homeOvers, nums.awayOvers].some((v) => v !== "" && parseResultOvers(v) === undefined))
+      return "Enter overs as whole overs and 0–5 balls, for example 19.4.";
+  }
+  if (
+    [nums.homeBonus, nums.awayBonus].some((v) => v !== "" && !Number.isFinite(parseResultBonus(v)))
+  )
+    return "Enter bonus points as a number between 0 and 100.";
+  return null;
+}
+
 export interface FixtureResult {
   winnerTeamId?: string;
   /** The loser conceded (forfeit / walkover): winner gets the win points, no runs count for net run rate. */
@@ -119,7 +161,7 @@ export function resultProblem(
     return result.winnerTeamId ? null : "A walkover needs the team that was awarded the match.";
   for (const key of ["homeRuns", "awayRuns", "homeLegalBalls", "awayLegalBalls"] as const) {
     const value = result[key];
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
       return "Enter whole numbers for runs and balls for both sides.";
   }
   if (!result.homeLegalBalls || !result.awayLegalBalls)

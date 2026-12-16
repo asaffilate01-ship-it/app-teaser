@@ -12,7 +12,8 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { Empty, OfficeCard, OfficeField, Pill, day, when } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day, when } from "@/lib/office-format";
 import {
   addDays,
   appointmentStatusLabels,

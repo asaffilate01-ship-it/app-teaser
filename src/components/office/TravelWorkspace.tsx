@@ -10,18 +10,8 @@ import { can } from "@/lib/platform";
 import { eventSquad, rideBlocker, seatsLeft, type BookingStatus } from "@/lib/club-office";
 import type { office, ClubEvent } from "@/lib/club-office-cloud";
 import { linkedTravelGuardian, seatRequestAllowed } from "@/lib/club-travel";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  day,
-  fromLocal,
-  nameOfMember,
-  nameOfPlayer,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { day, fromLocal, nameOfMember, nameOfPlayer, when } from "@/lib/office-format";
 
 const directions = [
   ["both", "There and back"],

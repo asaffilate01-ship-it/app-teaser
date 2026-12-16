@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { ClipboardCheck, LoaderCircle, UserPlus } from "lucide-react";
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { CheckSignIn } from "@/components/check/CheckSignIn";
-import { Empty, OfficeCard, Pill, when } from "@/components/office/ui";
+import { Empty, OfficeCard, Pill } from "@/components/office/ui";
+import { when } from "@/lib/office-format";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import {
   addCheckScorer,

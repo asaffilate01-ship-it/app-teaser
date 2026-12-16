@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Gavel } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
 import { loadLeagueLinks, type LeagueLink } from "@/lib/club-network-cloud";
-import { Empty, OfficeCard, OfficeField, Pill, day } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day } from "@/lib/office-format";
 import { attempt, isLeagueAdmin, money, must, toMinor, type DeskProps } from "./shared";
 
 interface Case {

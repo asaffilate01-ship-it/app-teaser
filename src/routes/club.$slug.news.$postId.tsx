@@ -3,7 +3,7 @@ import { createFileRoute, getRouteApi, Link, notFound } from "@tanstack/react-ro
 import { ArrowLeft, FileText } from "lucide-react";
 import { getClubSite } from "@/lib/club-site.functions";
 import { postExcerpt, postKindLabels } from "@/lib/club-site";
-import { useDateLabel } from "@/components/site/SiteParts";
+import { useDateLabel } from "@/hooks/use-site-date-label";
 
 const layoutRoute = getRouteApi("/club/$slug");
 

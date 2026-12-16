@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, ClipboardCheck, LoaderCircle, ShieldAlert } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
 import { checkEligibility, type EligibilityData } from "@/lib/eligibility";
-import { Empty, OfficeCard, OfficeField, Pill, day, fromLocal } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day, fromLocal } from "@/lib/office-format";
 import {
   attempt,
   isClubAdmin,

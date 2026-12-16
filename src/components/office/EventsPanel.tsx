@@ -22,17 +22,9 @@ import { buildCricLumeEventDraft, draftEventTitle } from "@/lib/criclume-event-d
 import { personalReplyOpen } from "@/lib/personal-cricket";
 import { verifiedClubAvailability } from "@/lib/availability-planner";
 import { EditClubEvent } from "./EditClubEvent";
-import { remindNow } from "./RemindersPanel";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  fromLocal,
-  nameOfPlayer,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { remindNow } from "@/lib/office-reminder-actions";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { fromLocal, nameOfPlayer, when } from "@/lib/office-format";
 
 const kinds = [
   ["match", "Match"],
@@ -95,7 +87,7 @@ function downloadEventPlanrDraft(event: ClubEvent, organisationId: string, manag
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] {
+function squadFor(event: ClubEvent, club: OfficeProps["club"]): string[] {
   return eventSquad(
     event.team_id,
     club.teams,

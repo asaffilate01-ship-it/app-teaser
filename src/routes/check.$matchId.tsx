@@ -5,7 +5,8 @@ import { CheckCircle2, CircleHelp, LoaderCircle, ShieldCheck, Trash2 } from "luc
 import { AppHeader } from "@/components/app-shell/AppHeader";
 import { CheckSignIn } from "@/components/check/CheckSignIn";
 import { FlagList } from "@/components/check/CheckParts";
-import { Empty, OfficeCard, Pill, when } from "@/components/office/ui";
+import { Empty, OfficeCard, Pill } from "@/components/office/ui";
+import { when } from "@/lib/office-format";
 import { useCloudSession } from "@/hooks/use-cloud-session";
 import {
   ballLabel,

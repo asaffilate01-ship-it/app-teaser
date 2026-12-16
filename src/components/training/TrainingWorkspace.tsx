@@ -25,7 +25,8 @@ import {
   planMinutes,
   type Drill,
 } from "@/lib/training";
-import { Empty, OfficeCard, OfficeField, Pill, day, fromLocal, when } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day, fromLocal, when } from "@/lib/office-format";
 import type {
   Session,
   Attendance,
