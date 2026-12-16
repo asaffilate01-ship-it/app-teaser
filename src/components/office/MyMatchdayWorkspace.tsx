@@ -15,7 +15,8 @@ import { personalCareerRates, personalReplyOpen } from "@/lib/personal-cricket";
 import { localPaymentDay } from "@/lib/club-office";
 import { buildMatchdayActions } from "@/lib/matchday-actions";
 import { PersonalActionBrief } from "./PersonalActionBrief";
-import { Empty, OfficeCard, OfficeField, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { nameOfPlayer, when } from "@/lib/office-format";
 
 const replyLabels: Record<string, string> = {
   available: "Available",

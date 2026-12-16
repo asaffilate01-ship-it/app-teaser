@@ -13,16 +13,8 @@ import { clubMatchReadiness } from "@/lib/club-match-readiness";
 import { buildSquadCover } from "@/lib/squad-cover";
 import { SquadCoverDesk } from "./SquadCoverDesk";
 import { freeBattingPositions, orderTeamSheet, teamSheetPublicationIssues } from "@/lib/team-sheet";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  nameOfPlayer,
-  upcoming,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { nameOfPlayer, upcoming, when } from "@/lib/office-format";
 
 const slots = [
   ["playing", "Playing"],

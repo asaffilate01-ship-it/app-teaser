@@ -12,16 +12,8 @@ import {
 import { HandHeart, Plus, X } from "lucide-react";
 import { can } from "@/lib/platform";
 import { getCloudClient } from "@/lib/cloud";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  fromLocal,
-  nameOfMember,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { fromLocal, nameOfMember, when } from "@/lib/office-format";
 
 type Job = VolunteerJob;
 type Signup = VolunteerSignup;

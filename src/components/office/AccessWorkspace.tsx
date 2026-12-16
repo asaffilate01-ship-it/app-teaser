@@ -3,7 +3,8 @@ import { can, platformRoles, roleLabels } from "@/lib/platform";
 import { officeAccess, officeAreas, type AccessLevel } from "@/lib/club-office";
 import type { createGuardianLink, removeGuardianLink } from "@/lib/guardian-links-cloud";
 import { guardianLinkIssue } from "@/lib/guardian-links";
-import { Empty, OfficeCard, Pill, nameOfMember, nameOfPlayer, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, Pill, type OfficeProps } from "./ui";
+import { nameOfMember, nameOfPlayer } from "@/lib/office-format";
 
 const levelText: Record<AccessLevel, string> = {
   manage: "Runs it",

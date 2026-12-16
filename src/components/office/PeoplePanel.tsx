@@ -4,7 +4,8 @@ import { getCloudClient } from "@/lib/cloud";
 import { can, type PlatformRole } from "@/lib/platform";
 import { inviteMember } from "@/lib/platform-cloud";
 import { decideClaim, pendingClaims, type ClaimRow } from "@/lib/player-hub-cloud";
-import { Empty, OfficeCard, Pill, nameOfMember, when, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, Pill, type OfficeProps } from "./ui";
+import { nameOfMember, when } from "@/lib/office-format";
 
 interface JoinRequest {
   id: string;
@@ -19,7 +20,7 @@ interface JoinRequest {
 }
 
 /** Role a join request is invited with. Parents and helpers get view-only access; the child is added as a player separately. */
-export function roleForJoinRequest(interest: string, junior: boolean): PlatformRole {
+function roleForJoinRequest(interest: string, junior: boolean): PlatformRole {
   if (junior || interest === "parent") return "viewer";
   if (interest === "player") return "player";
   if (interest === "coach") return "coach";
@@ -214,7 +215,7 @@ const tableLabels: Record<string, string> = {
 };
 
 /** Which fields changed between two saved versions (ignoring timestamps). */
-export function changedFields(
+function changedFields(
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
 ): string[] {

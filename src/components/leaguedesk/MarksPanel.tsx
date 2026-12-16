@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
-import { Empty, OfficeCard, OfficeField, day } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField } from "@/components/office/ui";
+import { day } from "@/lib/office-format";
 import { attempt, isLeagueAdmin, isTeamManager, must, type DeskProps } from "./shared";
 
 interface Mark {

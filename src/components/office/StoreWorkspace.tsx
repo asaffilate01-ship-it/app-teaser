@@ -6,17 +6,8 @@ import { availableToLend, formatMoney, localPaymentDay, toMinor } from "@/lib/cl
 import type { office, ClubItem, ItemOrder } from "@/lib/club-office-cloud";
 import type { issueEquipment, returnEquipment } from "@/lib/equipment-cloud";
 import { equipmentIssue, loanStatus, returnCondition } from "@/lib/equipment-loans";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  currencies,
-  day,
-  nameOfMember,
-  nameOfPlayer,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { currencies, day, nameOfMember, nameOfPlayer } from "@/lib/office-format";
 
 const nextStatus: Partial<Record<ItemOrder["status"], ItemOrder["status"]>> = {
   requested: "approved",

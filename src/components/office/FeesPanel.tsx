@@ -17,16 +17,8 @@ import {
 } from "@/lib/club-office";
 import { office, type FeeCharge, type FeeSchedule } from "@/lib/club-office-cloud";
 import { findRegion, regionFromLocale } from "@/lib/pricing";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  currencies,
-  day,
-  nameOfPlayer,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { currencies, day, nameOfPlayer } from "@/lib/office-format";
 import { ClaimsQueue, HowToPay, MyClaims, PaymentAccounts, PayForm } from "./FeePayments";
 
 const methods = [

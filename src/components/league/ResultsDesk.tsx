@@ -16,6 +16,10 @@ import {
   deskStateLabels,
   describeResult,
   resultProblem,
+  resultEntryProblem,
+  parseResultRuns,
+  parseResultOvers,
+  parseResultBonus,
   filterResultFixtures,
   sortForAction,
   suggestedResult,
@@ -389,10 +393,10 @@ function ResultForm({ fixture, onDone }: { fixture: InboxFixture; onDone: () => 
     if (conceded) r.walkover = true;
     if (outcome !== "nr" && !conceded) {
       const values = {
-        homeRuns: toInt(nums.homeRuns),
-        awayRuns: toInt(nums.awayRuns),
-        homeLegalBalls: oversToBalls(nums.homeOvers),
-        awayLegalBalls: oversToBalls(nums.awayOvers),
+        homeRuns: parseResultRuns(nums.homeRuns),
+        awayRuns: parseResultRuns(nums.awayRuns),
+        homeLegalBalls: parseResultOvers(nums.homeOvers),
+        awayLegalBalls: parseResultOvers(nums.awayOvers),
       };
       for (const [key, value] of Object.entries(values) as [
         keyof typeof values,
@@ -401,8 +405,8 @@ function ResultForm({ fixture, onDone }: { fixture: InboxFixture; onDone: () => 
         if (value !== undefined) r[key] = value;
       }
     }
-    if (nums.homeBonus) r.homeBonusPoints = Number(nums.homeBonus);
-    if (nums.awayBonus) r.awayBonusPoints = Number(nums.awayBonus);
+    if (nums.homeBonus) r.homeBonusPoints = parseResultBonus(nums.homeBonus);
+    if (nums.awayBonus) r.awayBonusPoints = parseResultBonus(nums.awayBonus);
     return r;
   };
   const run = async (
@@ -411,7 +415,10 @@ function ResultForm({ fixture, onDone }: { fixture: InboxFixture; onDone: () => 
     needsValid = true,
   ) => {
     if (needsValid) {
-      const problem = resultProblem(build(), fixture.homeTeamId, fixture.awayTeamId);
+      const result = build();
+      const problem =
+        resultEntryProblem(nums, !result.noResult && !result.walkover) ??
+        resultProblem(result, fixture.homeTeamId, fixture.awayTeamId);
       if (problem) {
         toast.error(problem);
         return;
@@ -600,26 +607,13 @@ function NumField({
         className="scorer-input"
         inputMode={decimal ? "decimal" : "numeric"}
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(decimal ? /[^\d.]/g : /\D/g, ""))}
+        onChange={(e) => onChange(e.target.value)}
       />
     </label>
   );
 }
 
-function toInt(value: string): number | undefined {
-  return value === "" ? undefined : Number.parseInt(value, 10);
-}
 function ballsToOvers(balls: number | undefined): string {
   if (balls == null) return "";
   return `${Math.floor(balls / 6)}${balls % 6 ? `.${balls % 6}` : ""}`;
-}
-/** "19.4" → 118 balls (six-ball overs). Invalid ball counts (.6 or more) come back undefined. */
-export function oversToBalls(value: string): number | undefined {
-  if (!value) return undefined;
-  const [whole, part = "0"] = value.split(".");
-  const overs = Number.parseInt(whole ?? "", 10);
-  const balls = Number.parseInt(part, 10);
-  if (!Number.isFinite(overs) || !Number.isFinite(balls) || balls > 5 || part.length > 1)
-    return undefined;
-  return overs * 6 + balls;
 }

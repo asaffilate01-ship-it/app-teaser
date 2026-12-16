@@ -6,7 +6,8 @@ import {
   planClubAvailability,
   type AvailabilityPlanningFilter,
 } from "@/lib/availability-planner";
-import { Empty, OfficeCard, OfficeField, Pill, nameOfPlayer, when, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { nameOfPlayer, when } from "@/lib/office-format";
 
 const labels = {
   available: "Available",

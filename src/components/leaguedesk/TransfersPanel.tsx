@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
-import { Empty, OfficeCard, OfficeField, Pill, day } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day } from "@/lib/office-format";
 import { attempt, isClubAdmin, must, type DeskProps } from "./shared";
 
 interface Transfer {

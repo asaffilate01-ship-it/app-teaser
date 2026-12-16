@@ -20,16 +20,8 @@ import {
   type TicketListing,
   type TicketOrder,
 } from "@/lib/tickets-cloud";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  currencies,
-  fromLocal,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { currencies, fromLocal, when } from "@/lib/office-format";
 
 const methodName = (method: string | null) =>
   transferMethods.find(([value]) => value === method)?.[1] ?? method ?? "";

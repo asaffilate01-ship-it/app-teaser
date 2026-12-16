@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import type { ClubEvent } from "@/lib/club-office-cloud";
 import { reviseClubEvent } from "@/lib/club-event-cloud";
 import { eventLocalInput, eventPlanIssue, sameEventInstant } from "@/lib/club-event-plan";
-import { OfficeField, fromLocal, type OfficeProps } from "./ui";
+import { OfficeField, type OfficeProps } from "./ui";
+import { fromLocal } from "@/lib/office-format";
 
 export function EditClubEvent({
   event,

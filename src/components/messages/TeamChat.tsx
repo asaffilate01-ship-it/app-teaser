@@ -3,7 +3,8 @@ import { CheckCheck, Megaphone, Send, Trash2 } from "lucide-react";
 import { getCloudClient } from "@/lib/cloud";
 import { can, type PlatformRole } from "@/lib/platform";
 import type { PlatformDashboardData } from "@/lib/platform-cloud";
-import { Empty, when } from "@/components/office/ui";
+import { Empty } from "@/components/office/ui";
+import { when } from "@/lib/office-format";
 import { createLivePolling } from "@/lib/live-polling";
 import { collectDashboardPages } from "@/lib/dashboard-load";
 import {

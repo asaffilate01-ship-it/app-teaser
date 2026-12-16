@@ -4,7 +4,8 @@ import { MapPin } from "lucide-react";
 import { can } from "@/lib/platform";
 import { clashes, validBookingWindow } from "@/lib/club-office";
 import type { office, GroundBooking } from "@/lib/club-office-cloud";
-import { Empty, OfficeCard, OfficeField, Pill, fromLocal, when, type OfficeProps } from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { fromLocal, when } from "@/lib/office-format";
 
 const purposes = [
   ["match", "Match"],

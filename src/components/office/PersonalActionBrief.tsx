@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, CalendarCheck, Car, ClipboardList, Shirt } from "lucide-react";
 import type { MatchdayAction } from "@/lib/matchday-actions";
-import { OfficeCard, Pill, nameOfPlayer, type OfficeProps } from "./ui";
+import { OfficeCard, Pill, type OfficeProps } from "./ui";
+import { nameOfPlayer } from "@/lib/office-format";
 
 const actionUi = {
   reply: { icon: CalendarCheck, label: "Open availability" },

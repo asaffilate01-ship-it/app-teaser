@@ -23,7 +23,7 @@ import {
   type StaffDestination,
 } from "@/components/staff/StaffOperationsOverview";
 import { useCloudSession } from "@/hooks/use-cloud-session";
-import { currencies } from "@/components/office/ui";
+import { currencies } from "@/lib/office-format";
 import { adRevenueSharePercent } from "@/lib/plans";
 import { campaignPlayLabel } from "@/lib/campaign-play-report";
 import { creativeUploadProblem } from "@/lib/staff-campaign-writes";

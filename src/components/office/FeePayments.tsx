@@ -13,21 +13,13 @@ import {
   type ChargeLike,
 } from "@/lib/club-office";
 import { office, type FeeCharge } from "@/lib/club-office-cloud";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  day,
-  nameOfMember,
-  nameOfPlayer,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { day, nameOfMember, nameOfPlayer } from "@/lib/office-format";
 
 const methodName = (method: string) =>
   transferMethods.find(([value]) => value === method)?.[1] ?? method;
 
-export function asChargeLike(charge: FeeCharge): ChargeLike {
+function asChargeLike(charge: FeeCharge): ChargeLike {
   return {
     amountMinor: Number(charge.amount_minor),
     paidMinor: Number(charge.paid_minor),

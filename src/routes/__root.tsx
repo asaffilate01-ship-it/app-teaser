@@ -21,7 +21,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { runtimeDiagnostic } from "../lib/error-diagnostics";
 import { reportMonitoringEvent } from "../lib/monitoring";
 import { themeBootScript } from "../lib/theme";
-import { usePublicLanguage } from "../lib/i18n";
+import { usePublicLanguage } from "../lib/i18n-state";
 import { CLUB_SITE_META, clubSlugForHost } from "../lib/club-domains";
 
 function NotFoundComponent() {

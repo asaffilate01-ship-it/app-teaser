@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useHydrated } from "@tanstack/react-router";
+import { useDateLabel } from "@/hooks/use-site-date-label";
 import {
   CalendarDays,
   ChevronLeft,
@@ -42,24 +43,6 @@ export function SectionHead({ title, action }: { title: string; action?: ReactNo
       {action}
     </div>
   );
-}
-
-/** Dates show in UTC while the page is drawn on the server, then switch to the visitor's own time and language. */
-export function dateLabel(iso: string | null, withTime = true, local = true): string {
-  if (!iso) return "Date to be confirmed";
-  const date = new Date(iso);
-  return date.toLocaleString(local ? undefined : "en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : { year: "numeric" }),
-    ...(local ? {} : { timeZone: "UTC" }),
-  });
-}
-
-export function useDateLabel() {
-  const local = useHydrated();
-  return (iso: string | null, withTime = true) => dateLabel(iso, withTime, local);
 }
 
 export function LiveCard({ match }: { match: SiteMatch }) {

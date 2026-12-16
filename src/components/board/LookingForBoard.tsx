@@ -10,7 +10,8 @@ import {
   boardDraftReceiptMatches,
   boardReceiptMatches,
 } from "@/lib/board-safety";
-import { Empty, OfficeCard, OfficeField, Pill, day } from "@/components/office/ui";
+import { Empty, OfficeCard, OfficeField, Pill } from "@/components/office/ui";
+import { day } from "@/lib/office-format";
 
 interface Post {
   id: string;

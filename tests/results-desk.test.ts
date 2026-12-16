@@ -4,6 +4,10 @@ import {
   deskState,
   filterResultFixtures,
   resultProblem,
+  parseResultRuns,
+  parseResultOvers,
+  parseResultBonus,
+  resultEntryProblem,
   resultsAgree,
   sortForAction,
   suggestedResult,
@@ -131,4 +135,58 @@ test("results search preserves priority and does not index private IDs or team n
   assert.deepEqual(filterResultFixtures(items, "secret-id", "all", now), []);
   assert.deepEqual(filterResultFixtures(items, "winter", "signed-off", now), [items[1]]);
   assert.deepEqual(filterResultFixtures(items, "", "all", now), items);
+});
+
+test("result entry parses exact cricket overs without silently truncating input", () => {
+  assert.equal(parseResultOvers("19.4"), 118);
+  assert.equal(parseResultOvers("20"), 120);
+  assert.equal(parseResultOvers("0.1"), 1);
+  assert.equal(parseResultOvers("0"), 0);
+  for (const value of [
+    "",
+    "19.6",
+    "19.40",
+    "19.4.2",
+    "-1",
+    "1e3",
+    "19.",
+    ".4",
+    "999999999999999999",
+  ]) {
+    assert.equal(parseResultOvers(value), undefined, value);
+  }
+});
+
+test("runs and bonus inputs preserve zeros and reject malformed values", () => {
+  assert.equal(parseResultRuns("0"), 0);
+  assert.equal(parseResultRuns("150"), 150);
+  for (const value of ["", "1.2", "-12", "1e3", "150x", "9007199254740992"]) {
+    assert.equal(parseResultRuns(value), undefined, value);
+  }
+  assert.equal(parseResultBonus("0"), 0);
+  assert.equal(parseResultBonus(".5"), 0.5);
+  assert.equal(parseResultBonus("12.5"), 12.5);
+  for (const value of [" ", "2.3.4", "1e3", "-1"]) {
+    assert.ok(Number.isNaN(parseResultBonus(value)), value);
+  }
+});
+
+test("malformed score entry blocks sign-off but does not block no-result or walkover for hidden scores", () => {
+  const numbers = {
+    homeRuns: "100",
+    awayRuns: "90",
+    homeOvers: "19.4",
+    awayOvers: "18",
+    homeBonus: "",
+    awayBonus: "",
+  };
+  assert.equal(resultEntryProblem(numbers, true), null);
+  assert.match(resultEntryProblem({ ...numbers, homeRuns: "1e3" }, true) ?? "", /whole/);
+  assert.match(resultEntryProblem({ ...numbers, homeOvers: "1.2.3" }, true) ?? "", /0–5/);
+  assert.equal(resultEntryProblem({ ...numbers, homeOvers: "1.2.3" }, false), null);
+  assert.match(resultEntryProblem({ ...numbers, homeBonus: "1.2.3" }, false) ?? "", /bonus/i);
+  assert.match(
+    resultProblem({ ...win, homeRuns: Number.MAX_SAFE_INTEGER + 1 }, "home", "away") ?? "",
+    /whole numbers/,
+  );
 });

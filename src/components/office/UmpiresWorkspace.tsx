@@ -31,17 +31,8 @@ import {
   type UmpirePosition,
 } from "@/lib/umpires";
 import type { AppointmentRow, UmpirePanelData, UmpireRow, umpireOffice } from "@/lib/umpires-cloud";
-import {
-  Empty,
-  OfficeCard,
-  OfficeField,
-  Pill,
-  currencies,
-  day,
-  fromLocal,
-  when,
-  type OfficeProps,
-} from "./ui";
+import { Empty, OfficeCard, OfficeField, Pill, type OfficeProps } from "./ui";
+import { currencies, day, fromLocal, when } from "@/lib/office-format";
 
 type View = "appointments" | "panel" | "payments" | "rules" | "reports";
 type Act = (action: () => Promise<void>, done?: string) => Promise<boolean>;
