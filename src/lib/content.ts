@@ -293,7 +293,7 @@ export const en = {
         period: "per team / month",
         blurb: "Full scoring analytics and the club office, for clubs running several sides.",
         perks: [
-          "Everything in Starter, for unlimited teams and fixtures",
+          "Everything in Starter; add as many teams as needed, with pricing per team",
           "Split scoring between phones: batting & runs, bowling & fielding, lead scorer",
           "Wagon wheels, pitch maps, Manhattans, worms and 30+ fielding positions",
           "Win predictor and ball-by-ball commentary",
@@ -762,7 +762,7 @@ export const de: Content = {
         period: "pro Team / Monat",
         blurb: "Volle Scoring-Analysen und das Vereinsbüro für Vereine mit mehreren Teams.",
         perks: [
-          "Alles aus Starter, für unbegrenzt viele Teams und Spiele",
+          "Alles aus Starter; beliebig viele Teams, mit Preis pro Team",
           "Scoring auf mehrere Handys verteilt: Schlag & Runs, Bowling & Feldspiel, Haupt-Scorer",
           "Wagon Wheels, Pitch Maps, Manhattans, Worms und über 30 Feldpositionen",
           "Siegchancen-Prognose und Ball-für-Ball-Kommentar",
@@ -1226,7 +1226,7 @@ export const nl: Content = {
         period: "per team / maand",
         blurb: "Volledige scoreanalyses en het clubkantoor, voor clubs met meerdere teams.",
         perks: [
-          "Alles uit Starter, voor onbeperkt teams en wedstrijden",
+          "Alles uit Starter; zoveel teams als nodig, met een prijs per team",
           "Scoren verdeeld over telefoons: slag & runs, bowling & veldwerk, hoofdscorer",
           "Wagon wheels, pitch maps, Manhattans, worms en 30+ veldposities",
           "Winstvoorspeller en bal-voor-bal commentaar",
@@ -1693,7 +1693,7 @@ export const af: Content = {
         period: "per span / maand",
         blurb: "Volle telling-ontleding en die klubkantoor, vir klubs met verskeie spanne.",
         perks: [
-          "Alles in Starter, vir onbeperkte spanne en wedstryde",
+          "Alles in Starter; soveel spanne as nodig, met 'n prys per span",
           "Telling verdeel tussen fone: kolf en lopies, boul en veldwerk, hooftelling",
           "Wawielkaarte, kolfblad-kaarte, Manhattans, wurms en 30+ veldposisies",
           "Wenkansvoorspeller en bal-vir-bal kommentaar",
@@ -2161,7 +2161,7 @@ export const fr: Content = {
         period: "par équipe / mois",
         blurb: "Analyses complètes et bureau du club, pour les clubs à plusieurs équipes.",
         perks: [
-          "Tout Starter, pour un nombre illimité d'équipes et de matchs",
+          "Tout Starter ; autant d'équipes que nécessaire, avec un tarif par équipe",
           "Score réparti entre téléphones : batte & points, lancer & terrain, marqueur principal",
           "Wagon wheels, pitch maps, Manhattans, worms et plus de 30 positions de terrain",
           "Prédicteur de victoire et commentaire balle par balle",

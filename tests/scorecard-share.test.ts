@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { aggregateMatchUpdate } from "../src/lib/social-posts.ts";
 import {
   createMatch,
   currentInnings,
@@ -80,4 +81,23 @@ test("printable scorecard escapes team names", () => {
   const html = scorecardHtml(scorecardSheet(played()));
   assert.equal(html.includes("<U13>"), false);
   assert.match(html, /Tigers &lt;U13&gt;/);
+});
+
+test("aggregate sharing uses only scores and generic labels, with no participant or fixture identifiers", () => {
+  const match = played();
+  const draft = aggregateMatchUpdate(match);
+  assert.match(draft, /^Cricket score update/);
+  assert.match(draft, /Team A 4\/1/);
+  for (const privateValue of [
+    "Lions",
+    "Tigers",
+    "Ayaan Khan",
+    "Sam Lee",
+    "Park",
+    match.id,
+    match.settings.startTime,
+  ]) {
+    assert.ok(!draft.includes(privateValue));
+  }
+  assert.doesNotMatch(draft, /won|RESULT/);
 });

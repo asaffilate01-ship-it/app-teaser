@@ -183,3 +183,42 @@ test("completed-over review compares a local scorebook without mutating the matc
   await page.getByRole("button", { name: "Undo last ball", exact: true }).click();
   await expect(review).toHaveCount(0);
 });
+
+test("public discovery pages have stable canonical addresses and real role links", async ({
+  page,
+}) => {
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  expect(new URL(page.url()).search).toBe("");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://criclume.com/",
+  );
+  await expect(page.locator('a[href="/cricket-scoring-app"]')).toBeVisible();
+  await page.locator('a[href="/cricket-scoring-app"]').click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Score cricket, one ball at a time" }),
+  ).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://criclume.com/cricket-scoring-app",
+  );
+  await expect(page.getByRole("link", { name: "Start free scoring" })).toHaveAttribute(
+    "href",
+    "/app",
+  );
+  await page.goto("/pricing");
+  await expect(page.getByRole("heading", { level: 1, name: "CricLume pricing" })).toBeVisible();
+  await expect(page.getByLabel("Select your country")).toBeEnabled();
+  await page.getByLabel("Select your country").selectOption("PK");
+  await expect(page.getByText("₨25,000", { exact: false }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Select your country")).toHaveValue("PK");
+  await page.goto("/demo");
+  await expect(page.getByLabel("Demo code")).toHaveValue("CRICLUME");
+  await page.getByRole("button", { name: "Enter training centre" }).click();
+  await page.getByLabel("Practice as").selectOption("scorer");
+  await expect(page.getByRole("button", { name: "Start practice match" })).toBeVisible();
+  await page.getByRole("button", { name: "Start practice match" }).click();
+  await expect(page.getByText("0/0", { exact: true }).first()).toBeVisible();
+});

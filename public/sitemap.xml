@@ -20,4 +20,37 @@
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
+  <url>
+    <loc>https://criclume.com/features</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/screens</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/pricing</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/faq</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-scoring-app</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-club-management</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-league-management</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-academy-management</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-video-analysis</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/cricket-scoreboard-overlay</loc>
+  </url>
+  <url>
+    <loc>https://criclume.com/training-centre</loc>
+  </url>
 </urlset>

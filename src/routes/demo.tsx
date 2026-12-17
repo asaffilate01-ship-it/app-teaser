@@ -110,7 +110,7 @@ function DemoRoute() {
   const [state, setState] = useState<DemoState | null>(null);
   const currentState = useRef<DemoState | null>(null);
   const [ready, setReady] = useState(false);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(demoCode);
   const [message, setMessage] = useState("");
   const [storageFailed, setStorageFailed] = useState(false);
   const now = useMatchdayClock();
@@ -186,14 +186,14 @@ function DemoRoute() {
       ) : (
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-4 py-10">
           <p className="panel-kicker">CricLume practice ground</p>
-          <h1 className="font-display text-4xl font-bold">One code. Twelve practice roles.</h1>
+          <h1 className="font-display text-4xl font-bold">Choose your cricket practice</h1>
           <p className="text-muted-foreground">
             Explore five fictional cricket organisations, try ten club roles plus supplier and match
             official personas, and practise connected workflows without touching a real account.
           </p>
           <form className={panel} onSubmit={enter}>
             <p className="text-sm">
-              Public demo access code: <strong>{demoCode}</strong>
+              The public practice code is already filled in: <strong>{demoCode}</strong>
             </p>
             <label className="block">
               <span className="office-label">Demo code</span>
@@ -216,8 +216,9 @@ function DemoRoute() {
             )}
           </form>
           <p className="text-sm text-muted-foreground">
-            This is a public practice code, not a password or real account login. Use invented
-            information only. Changes remain in this browser tab; no payments or messages are sent.
+            Choose your role and fictional organisation after entering. This is a public practice
+            code, not a password or real account login. Use invented information only. Changes
+            remain in this browser tab; no payments or messages are sent.
           </p>
           <Link to="/" className={button}>
             Return to CricLume
@@ -461,7 +462,7 @@ function DemoWorkspaceView({
       ) : role === "supplier" ? (
         <>
           <DemoCommerceDesk
-            key={workspace.id + role}
+            key={"DemoCommerceDesk-" + workspace.id + role}
             workspace={workspace}
             role={role}
             supplierId={activeSupplier}
@@ -536,7 +537,7 @@ function DemoWorkspaceView({
                       className="action-primary min-h-11"
                       onClick={() =>
                         setTab(
-                          role === "scorer" || role === "league_admin" ? "matches" : "training",
+                          assessments.find((item) => !item.complete)?.destination ?? "training",
                         )
                       }
                     >
@@ -634,7 +635,7 @@ function DemoWorkspaceView({
             )}
             {tab === "teams" && (
               <TeamsDesk
-                key={workspace.id + role}
+                key={"TeamsDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -643,7 +644,7 @@ function DemoWorkspaceView({
             {tab === "suppliers" && (
               <>
                 <DemoCommerceDesk
-                  key={workspace.id + role}
+                  key={"DemoCommerceDesk-" + workspace.id + role}
                   workspace={workspace}
                   role={role}
                   supplierId={activeSupplier}
@@ -674,7 +675,7 @@ function DemoWorkspaceView({
             {tab === "matchday" && demoMatchdayEnabled(role) && (
               <DemoMatchdayDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoMatchdayDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -685,7 +686,7 @@ function DemoWorkspaceView({
             )}
             {tab === "officials" && canViewDemoOfficials(role) && (
               <DemoOfficialsDesk
-                key={workspace.id + role}
+                key={"DemoOfficialsDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -694,7 +695,7 @@ function DemoWorkspaceView({
             {tab === "access" && (
               <DemoFamilyDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoFamilyDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -713,7 +714,7 @@ function DemoWorkspaceView({
             {tab === "coaching" && canViewDemoCoaching(role) && (
               <DemoCoachingDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoCoachingDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -722,7 +723,7 @@ function DemoWorkspaceView({
             )}
             {tab === "safety" && academyClub && canViewDemoSafety(role) && (
               <SafeguardingWorkspace
-                key={workspace.id + role}
+                key={"SafeguardingWorkspace-" + workspace.id + role}
                 data={academyClub}
                 role={role}
                 practice
@@ -747,7 +748,7 @@ function DemoWorkspaceView({
             {tab === "bookings" && canViewDemoBookings(role) && (
               <DemoBookingsDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoBookingsDesk-" + workspace.id + role}
                 workspaces={state.workspaces}
                 workspace={workspace}
                 role={role}
@@ -757,7 +758,7 @@ function DemoWorkspaceView({
             {tab === "travel" && (
               <DemoTravelDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoTravelDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -766,7 +767,7 @@ function DemoWorkspaceView({
             {tab === "store" && (
               <DemoStoreDesk
                 practiceNow={practiceNow}
-                key={workspace.id + role}
+                key={"DemoStoreDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -774,7 +775,7 @@ function DemoWorkspaceView({
             )}
             {tab === "fees" && canViewDemoFinance(role) && (
               <DemoFinanceDesk
-                key={workspace.id + role}
+                key={"DemoFinanceDesk-" + workspace.id + role}
                 workspace={workspace}
                 role={role}
                 dispatch={dispatch}
@@ -801,7 +802,7 @@ function DemoWorkspaceView({
             {tab === "training" && (
               <>
                 <DemoTrainingEvidence
-                  key={workspace.id + role}
+                  key={"DemoTrainingEvidence-" + workspace.id + role}
                   tasks={assessments}
                   onNavigate={setTab}
                 />
@@ -1193,38 +1194,6 @@ function MatchesDesk({
           onCreate={createFixtures}
         />
       )}
-      <section className={panel}>
-        <h2 className="font-semibold">Fixture schedule</h2>
-        <div className="grid gap-2 xl:grid-cols-2">
-          {workspace.fixtures.map((item) => (
-            <article
-              id={"fixture-" + item.id}
-              key={item.id}
-              className="scroll-mt-24 space-y-1 rounded-lg border border-border p-3"
-            >
-              <p className="office-label">{item.roundName ?? "Practice fixture"}</p>
-              <h3 className="break-words font-semibold">
-                {name(item.home)} v {name(item.away)}
-              </h3>
-              <p className="office-meta">
-                {item.startsAt ? new Date(item.startsAt).toLocaleString() : "Undated draft"}
-              </p>
-              <p className="office-meta">
-                {workspace.grounds.find((ground) => ground.id === item.groundId)?.name ??
-                  "Ground not assigned"}
-              </p>
-              <button
-                type="button"
-                className={button}
-                aria-pressed={fixtureId === item.id}
-                onClick={() => setFixtureId(item.id)}
-              >
-                Open fixture
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
       {fixture && !match && (
         <section className={panel}>
           <h2 className="font-semibold">Two-over scoring exercise</h2>
@@ -1290,23 +1259,60 @@ function MatchesDesk({
           <ScorecardView key={match.id} match={match} shareable={false} />
         </div>
       )}
-      <DemoCupDesk
-        key={workspace.id + role}
-        workspace={workspace}
-        role={role}
-        dispatch={dispatch}
-        onOpenFixture={(id) => {
-          setFixtureId(id);
-          document.getElementById("practice-fixture-select")?.focus();
-        }}
-      />
-      <DemoResultsDesk
-        key={workspace.id + role}
-        workspace={workspace}
-        role={role}
-        dispatch={dispatch}
-        journal={journal}
-      />
+      <details className={panel} open={role !== "scorer"}>
+        <summary className="min-h-10 cursor-pointer font-semibold">Fixture schedule</summary>
+        <div className="grid gap-2 xl:grid-cols-2">
+          {workspace.fixtures.map((item) => (
+            <article
+              id={"fixture-" + item.id}
+              key={item.id}
+              className="scroll-mt-24 space-y-1 rounded-lg border border-border p-3"
+            >
+              <p className="office-label">{item.roundName ?? "Practice fixture"}</p>
+              <h3 className="break-words font-semibold">
+                {name(item.home)} v {name(item.away)}
+              </h3>
+              <p className="office-meta">
+                {item.startsAt ? new Date(item.startsAt).toLocaleString() : "Undated draft"}
+              </p>
+              <p className="office-meta">
+                {workspace.grounds.find((ground) => ground.id === item.groundId)?.name ??
+                  "Ground not assigned"}
+              </p>
+              <button
+                type="button"
+                className={button}
+                aria-pressed={fixtureId === item.id}
+                onClick={() => setFixtureId(item.id)}
+              >
+                Open fixture
+              </button>
+            </article>
+          ))}
+        </div>
+      </details>
+      <details className={panel} open={role !== "scorer"}>
+        <summary className="min-h-10 cursor-pointer font-semibold">
+          Competition and result review
+        </summary>
+        <DemoCupDesk
+          key={"DemoCupDesk-" + workspace.id + role}
+          workspace={workspace}
+          role={role}
+          dispatch={dispatch}
+          onOpenFixture={(id) => {
+            setFixtureId(id);
+            document.getElementById("practice-fixture-select")?.focus();
+          }}
+        />
+        <DemoResultsDesk
+          key={"DemoResultsDesk-" + workspace.id + role}
+          workspace={workspace}
+          role={role}
+          dispatch={dispatch}
+          journal={journal}
+        />
+      </details>
     </>
   );
 }

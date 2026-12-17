@@ -11,6 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as CricketAcademyManagementRouteImport } from './routes/cricket-academy-management'
+import { Route as CricketClubManagementRouteImport } from './routes/cricket-club-management'
+import { Route as CricketLeagueManagementRouteImport } from './routes/cricket-league-management'
+import { Route as CricketScoreboardOverlayRouteImport } from './routes/cricket-scoreboard-overlay'
+import { Route as CricketScoringAppRouteImport } from './routes/cricket-scoring-app'
+import { Route as CricketVideoAnalysisRouteImport } from './routes/cricket-video-analysis'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FeaturesRouteImport } from './routes/features'
@@ -24,6 +30,7 @@ import { Route as ScreensRouteImport } from './routes/screens'
 import { Route as SponsorDeskRouteImport } from './routes/sponsor-desk'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TicketsRouteImport } from './routes/tickets'
+import { Route as TrainingCentreRouteImport } from './routes/training-centre'
 import { Route as UmpireRouteImport } from './routes/umpire'
 import { Route as CameraRoomIdRouteImport } from './routes/camera.$roomId'
 import { Route as CheckIndexRouteImport } from './routes/check.index'
@@ -53,6 +60,38 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CricketAcademyManagementRoute =
+  CricketAcademyManagementRouteImport.update({
+    id: '/cricket-academy-management',
+    path: '/cricket-academy-management',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CricketClubManagementRoute = CricketClubManagementRouteImport.update({
+  id: '/cricket-club-management',
+  path: '/cricket-club-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CricketLeagueManagementRoute = CricketLeagueManagementRouteImport.update({
+  id: '/cricket-league-management',
+  path: '/cricket-league-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CricketScoreboardOverlayRoute =
+  CricketScoreboardOverlayRouteImport.update({
+    id: '/cricket-scoreboard-overlay',
+    path: '/cricket-scoreboard-overlay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CricketScoringAppRoute = CricketScoringAppRouteImport.update({
+  id: '/cricket-scoring-app',
+  path: '/cricket-scoring-app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CricketVideoAnalysisRoute = CricketVideoAnalysisRouteImport.update({
+  id: '/cricket-video-analysis',
+  path: '/cricket-video-analysis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoRoute = DemoRouteImport.update({
@@ -118,6 +157,11 @@ const TermsRoute = TermsRouteImport.update({
 const TicketsRoute = TicketsRouteImport.update({
   id: '/tickets',
   path: '/tickets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrainingCentreRoute = TrainingCentreRouteImport.update({
+  id: '/training-centre',
+  path: '/training-centre',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UmpireRoute = UmpireRouteImport.update({
@@ -224,6 +268,12 @@ const ClubSlugNewsPostIdRoute = ClubSlugNewsPostIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/cricket-academy-management': typeof CricketAcademyManagementRoute
+  '/cricket-club-management': typeof CricketClubManagementRoute
+  '/cricket-league-management': typeof CricketLeagueManagementRoute
+  '/cricket-scoreboard-overlay': typeof CricketScoreboardOverlayRoute
+  '/cricket-scoring-app': typeof CricketScoringAppRoute
+  '/cricket-video-analysis': typeof CricketVideoAnalysisRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
@@ -237,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/sponsor-desk': typeof SponsorDeskRoute
   '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
+  '/training-centre': typeof TrainingCentreRoute
   '/umpire': typeof UmpireRoute
   '/camera/$roomId': typeof CameraRoomIdRoute
   '/check/$matchId': typeof CheckMatchIdRoute
@@ -261,6 +312,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/cricket-academy-management': typeof CricketAcademyManagementRoute
+  '/cricket-club-management': typeof CricketClubManagementRoute
+  '/cricket-league-management': typeof CricketLeagueManagementRoute
+  '/cricket-scoreboard-overlay': typeof CricketScoreboardOverlayRoute
+  '/cricket-scoring-app': typeof CricketScoringAppRoute
+  '/cricket-video-analysis': typeof CricketVideoAnalysisRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
@@ -274,6 +331,7 @@ export interface FileRoutesByTo {
   '/sponsor-desk': typeof SponsorDeskRoute
   '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
+  '/training-centre': typeof TrainingCentreRoute
   '/umpire': typeof UmpireRoute
   '/camera/$roomId': typeof CameraRoomIdRoute
   '/check/$matchId': typeof CheckMatchIdRoute
@@ -298,6 +356,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/cricket-academy-management': typeof CricketAcademyManagementRoute
+  '/cricket-club-management': typeof CricketClubManagementRoute
+  '/cricket-league-management': typeof CricketLeagueManagementRoute
+  '/cricket-scoreboard-overlay': typeof CricketScoreboardOverlayRoute
+  '/cricket-scoring-app': typeof CricketScoringAppRoute
+  '/cricket-video-analysis': typeof CricketVideoAnalysisRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
@@ -311,6 +375,7 @@ export interface FileRoutesById {
   '/sponsor-desk': typeof SponsorDeskRoute
   '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
+  '/training-centre': typeof TrainingCentreRoute
   '/umpire': typeof UmpireRoute
   '/camera/$roomId': typeof CameraRoomIdRoute
   '/check/$matchId': typeof CheckMatchIdRoute
@@ -337,6 +402,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/cricket-academy-management'
+    | '/cricket-club-management'
+    | '/cricket-league-management'
+    | '/cricket-scoreboard-overlay'
+    | '/cricket-scoring-app'
+    | '/cricket-video-analysis'
     | '/demo'
     | '/faq'
     | '/features'
@@ -350,6 +421,7 @@ export interface FileRouteTypes {
     | '/sponsor-desk'
     | '/terms'
     | '/tickets'
+    | '/training-centre'
     | '/umpire'
     | '/camera/$roomId'
     | '/check/$matchId'
@@ -374,6 +446,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/app'
+    | '/cricket-academy-management'
+    | '/cricket-club-management'
+    | '/cricket-league-management'
+    | '/cricket-scoreboard-overlay'
+    | '/cricket-scoring-app'
+    | '/cricket-video-analysis'
     | '/demo'
     | '/faq'
     | '/features'
@@ -387,6 +465,7 @@ export interface FileRouteTypes {
     | '/sponsor-desk'
     | '/terms'
     | '/tickets'
+    | '/training-centre'
     | '/umpire'
     | '/camera/$roomId'
     | '/check/$matchId'
@@ -410,6 +489,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/cricket-academy-management'
+    | '/cricket-club-management'
+    | '/cricket-league-management'
+    | '/cricket-scoreboard-overlay'
+    | '/cricket-scoring-app'
+    | '/cricket-video-analysis'
     | '/demo'
     | '/faq'
     | '/features'
@@ -423,6 +508,7 @@ export interface FileRouteTypes {
     | '/sponsor-desk'
     | '/terms'
     | '/tickets'
+    | '/training-centre'
     | '/umpire'
     | '/camera/$roomId'
     | '/check/$matchId'
@@ -448,6 +534,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRoute
+  CricketAcademyManagementRoute: typeof CricketAcademyManagementRoute
+  CricketClubManagementRoute: typeof CricketClubManagementRoute
+  CricketLeagueManagementRoute: typeof CricketLeagueManagementRoute
+  CricketScoreboardOverlayRoute: typeof CricketScoreboardOverlayRoute
+  CricketScoringAppRoute: typeof CricketScoringAppRoute
+  CricketVideoAnalysisRoute: typeof CricketVideoAnalysisRoute
   DemoRoute: typeof DemoRoute
   FaqRoute: typeof FaqRoute
   FeaturesRoute: typeof FeaturesRoute
@@ -461,6 +553,7 @@ export interface RootRouteChildren {
   SponsorDeskRoute: typeof SponsorDeskRoute
   TermsRoute: typeof TermsRoute
   TicketsRoute: typeof TicketsRoute
+  TrainingCentreRoute: typeof TrainingCentreRoute
   UmpireRoute: typeof UmpireRoute
   CameraRoomIdRoute: typeof CameraRoomIdRoute
   CheckMatchIdRoute: typeof CheckMatchIdRoute
@@ -491,6 +584,48 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-academy-management': {
+      id: '/cricket-academy-management'
+      path: '/cricket-academy-management'
+      fullPath: '/cricket-academy-management'
+      preLoaderRoute: typeof CricketAcademyManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-club-management': {
+      id: '/cricket-club-management'
+      path: '/cricket-club-management'
+      fullPath: '/cricket-club-management'
+      preLoaderRoute: typeof CricketClubManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-league-management': {
+      id: '/cricket-league-management'
+      path: '/cricket-league-management'
+      fullPath: '/cricket-league-management'
+      preLoaderRoute: typeof CricketLeagueManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-scoreboard-overlay': {
+      id: '/cricket-scoreboard-overlay'
+      path: '/cricket-scoreboard-overlay'
+      fullPath: '/cricket-scoreboard-overlay'
+      preLoaderRoute: typeof CricketScoreboardOverlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-scoring-app': {
+      id: '/cricket-scoring-app'
+      path: '/cricket-scoring-app'
+      fullPath: '/cricket-scoring-app'
+      preLoaderRoute: typeof CricketScoringAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cricket-video-analysis': {
+      id: '/cricket-video-analysis'
+      path: '/cricket-video-analysis'
+      fullPath: '/cricket-video-analysis'
+      preLoaderRoute: typeof CricketVideoAnalysisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo': {
@@ -582,6 +717,13 @@ declare module '@tanstack/react-router' {
       path: '/tickets'
       fullPath: '/tickets'
       preLoaderRoute: typeof TicketsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/training-centre': {
+      id: '/training-centre'
+      path: '/training-centre'
+      fullPath: '/training-centre'
+      preLoaderRoute: typeof TrainingCentreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/umpire': {
@@ -762,6 +904,12 @@ const ClubSlugRouteWithChildren = ClubSlugRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  CricketAcademyManagementRoute: CricketAcademyManagementRoute,
+  CricketClubManagementRoute: CricketClubManagementRoute,
+  CricketLeagueManagementRoute: CricketLeagueManagementRoute,
+  CricketScoreboardOverlayRoute: CricketScoreboardOverlayRoute,
+  CricketScoringAppRoute: CricketScoringAppRoute,
+  CricketVideoAnalysisRoute: CricketVideoAnalysisRoute,
   DemoRoute: DemoRoute,
   FaqRoute: FaqRoute,
   FeaturesRoute: FeaturesRoute,
@@ -775,6 +923,7 @@ const rootRouteChildren: RootRouteChildren = {
   SponsorDeskRoute: SponsorDeskRoute,
   TermsRoute: TermsRoute,
   TicketsRoute: TicketsRoute,
+  TrainingCentreRoute: TrainingCentreRoute,
   UmpireRoute: UmpireRoute,
   CameraRoomIdRoute: CameraRoomIdRoute,
   CheckMatchIdRoute: CheckMatchIdRoute,

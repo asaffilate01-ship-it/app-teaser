@@ -1,5 +1,6 @@
 /** Ready-to-paste social posts for results and match days. Uses the shared scorecard sheet, so the
  *  "initials only" option for junior matches applies here too. */
+import { isSuperOver, matchResult, summarizeInnings, type CricketMatch } from "./cricket.ts";
 import type { ScorecardSheet } from "./scorecard-share.ts";
 
 const tag = (text: string) =>
@@ -90,5 +91,34 @@ export function fixturePost(input: FixturePostInput): string {
   if (input.ground) lines.push(`📍 ${input.ground}`);
   lines.push(input.link ? `🔴 Follow live: ${input.link}` : "Come along and support!");
   lines.push("", hashtags(input.home, input.away));
+  return lines.join("\n");
+}
+
+/** A minimal, local draft. Never copy team/player names, IDs, venue, notes or links.
+ * Aggregate scores may still be identifiable when combined with other information. */
+export function aggregateMatchUpdate(match: CricketMatch): string {
+  const result = matchResult(match);
+  const teamLabel = (id: string) =>
+    id === match.teams[0].id ? "Team A" : id === match.teams[1].id ? "Team B" : "Team";
+  const lines = [result ? "Cricket result" : "Cricket score update"];
+  for (const innings of match.innings) {
+    const summary = summarizeInnings(innings, match.settings.ballsPerOver);
+    lines.push(
+      `${teamLabel(innings.battingTeamId)} ${summary.runs}/${summary.wickets} (${summary.overs} ov)${isSuperOver(innings) ? " · Super Over" : ""}`,
+    );
+  }
+  if (result) {
+    lines.push(
+      result.noResult
+        ? "No result"
+        : result.drawn
+          ? "Match drawn"
+          : result.tied
+            ? "Match tied"
+            : result.winnerTeamId
+              ? `${teamLabel(result.winnerTeamId)} won${result.decidedBySuperOver ? " the Super Over" : ""}`
+              : "Match completed",
+    );
+  }
   return lines.join("\n");
 }
