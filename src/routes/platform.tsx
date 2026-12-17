@@ -1115,13 +1115,16 @@ function Overview({
           Check scoring
         </Link>
       </div>
-      {can(role, "match.manage") && (
+      {can(role, "team.manage") && can(role, "members.manage") && (
         <SetupChecklist
-          counts={{
-            teams: data.teams.filter((team) => !team.external).length,
-            players: data.players.length,
-            members: data.members.length,
-            matches: data.matches.length,
+          evidence={{
+            kind,
+            teams: data.teams,
+            players: data.players,
+            members: data.members,
+            competitions: data.competitions,
+            fixtures: data.fixtures,
+            matches: data.matches,
           }}
           onOpen={onOpenSection}
         />

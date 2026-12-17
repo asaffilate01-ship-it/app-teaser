@@ -8,7 +8,7 @@ import {
   scorecardText,
   type ScorecardSheet,
 } from "@/lib/scorecard-share";
-import { resultPost, topPerformers } from "@/lib/social-posts";
+import { aggregateMatchUpdate, resultPost, topPerformers } from "@/lib/social-posts";
 import { resultPoster, sharePoster } from "@/lib/posters";
 import logoAsset from "@/assets/criclume-logo-on-dark.png.asset.json";
 
@@ -143,6 +143,7 @@ function drawScorecard(sheet: ScorecardSheet): Promise<Blob> {
 export function ScorecardShare({ match }: { match: CricketMatch }) {
   const [initials, setInitials] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showAggregate, setShowAggregate] = useState(false);
   const sheet = () => scorecardSheet(match, { initials });
   const name = fileSlug(`${match.teams[0].name}-v-${match.teams[1].name}`);
 
@@ -252,6 +253,42 @@ export function ScorecardShare({ match }: { match: CricketMatch }) {
   return (
     <div className="card-share" aria-label="Share scorecard">
       <p className="panel-kicker">Share scorecard</p>
+      <button
+        type="button"
+        className="app-chip-button"
+        aria-expanded={showAggregate}
+        onClick={() => setShowAggregate((current) => !current)}
+      >
+        <Copy className="size-4" /> Preview aggregate-only update
+      </button>
+      {showAggregate && (
+        <div className="surface-card space-y-2 p-3">
+          <p className="text-sm text-muted-foreground">
+            No team or player names, locations or links. Check that the scores would not identify a
+            junior match before sharing.
+          </p>
+          <pre className="whitespace-pre-wrap break-words text-sm">
+            {aggregateMatchUpdate(match)}
+          </pre>
+          <button
+            className="app-chip-button"
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(aggregateMatchUpdate(match));
+                toast.success("Aggregate update copied");
+              } catch {
+                toast.error("Could not copy. Select the preview text instead.");
+              }
+            }}
+          >
+            Copy aggregate update
+          </button>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Full scorecard exports may identify participants. Share only with the permitted audience.
+      </p>
       <div className="card-share-actions">
         <button
           type="button"

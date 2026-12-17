@@ -1,14 +1,19 @@
 import { Check, ChevronRight } from "lucide-react";
-import { buildSetupChecklist, setupProgress, type SetupStep } from "@/lib/setup-checklist";
+import {
+  buildOrganisationSetupChecklist,
+  setupProgress,
+  type SetupStep,
+  type OrganisationSetupEvidence,
+} from "@/lib/setup-checklist";
 
 export function SetupChecklist({
-  counts,
+  evidence,
   onOpen,
 }: {
-  counts: { teams: number; players: number; members: number; matches: number };
+  evidence: OrganisationSetupEvidence;
   onOpen: (section: SetupStep["section"]) => void;
 }) {
-  const steps = buildSetupChecklist(counts);
+  const steps = buildOrganisationSetupChecklist(evidence);
   const progress = setupProgress(steps);
   if (progress.done === progress.total) return null;
   const next = steps.find((step) => !step.done);
@@ -29,7 +34,9 @@ export function SetupChecklist({
           />
         </svg>
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">Get match-ready</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">
+            Organisation setup
+          </p>
           <h2 id="setup-title" className="mt-1 font-display text-2xl font-bold">
             {progress.done} of {progress.total} steps done
           </h2>
@@ -38,7 +45,10 @@ export function SetupChecklist({
           )}
         </div>
       </div>
-      <ol className="mt-5 grid gap-2 md:grid-cols-5">
+      <p className="mt-3 text-xs text-muted-foreground">
+        Based on loaded records only. Complete role, consent and match readiness checks separately.
+      </p>
+      <ol className="mt-5 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
         {steps.map((step, index) => (
           <li key={step.id}>
             <button

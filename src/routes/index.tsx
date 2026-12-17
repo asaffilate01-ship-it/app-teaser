@@ -1,19 +1,11 @@
 import { readSection, publicSections } from "@/lib/navigation";
+import { homeTitle, homeDescription, publicSectionLinks } from "@/lib/public-product-pages";
+import { ProductPageLinks } from "@/components/promo/PublicProductPage";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { helpCopy, searchHelpQuestions } from "@/lib/help-centre";
-import {
-  regions,
-  defaultRegion,
-  findRegion,
-  pricingRegionFor,
-  browserLocales,
-  pricingPreferenceKey,
-  readPricingPreference,
-  selectedPricingRegion,
-  type Region,
-} from "@/lib/pricing";
-import { getVisitorCountry } from "@/lib/visitor-country.functions";
+import { regions, defaultRegion, findRegion, type Region } from "@/lib/pricing";
+import { useVisitorRegion } from "@/hooks/use-visitor-region";
 import { I18nProvider, LanguageSelect } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-state";
 import type { Content } from "@/lib/content";
@@ -76,23 +68,42 @@ import { HeroShowcase, ScreensGallery, type ScreenShot } from "@/components/prom
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { section?: TabId } => {
     const section = readSection(search["section"], publicSections);
-    return { section: section ?? "home" };
+    return section && section !== "home" ? { section } : {};
   },
   head: () => ({
     meta: [
-      { title: "CricLume — See every ball. Shape every game." },
+      { title: homeTitle },
       {
         name: "description",
-        content:
-          "Free offline cricket scoring with safe sync, split scoring duties, live scores and alerts for fans, ground big screens, league hubs, club office, umpires, club websites and up to 16 phone cameras. Club, League and video plans.",
+        content: homeDescription,
       },
-      { property: "og:title", content: "CricLume — See every ball. Shape every game." },
+      { property: "og:title", content: homeTitle },
       {
         property: "og:description",
         content:
           "Ball-by-ball scoring, multi-angle phone video and live scores for cricket clubs and leagues.",
       },
       { property: "og:type", content: "website" },
+      {
+        "script:ld+json": {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "CricLume",
+          url: "https://criclume.com/",
+          logo: "https://criclume.com" + fullLogoAsset.url,
+        },
+      },
+      {
+        "script:ld+json": {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "CricLume",
+          url: "https://criclume.com/",
+          applicationCategory: "SportsApplication",
+          operatingSystem: "Web browser",
+          description: homeDescription,
+        },
+      },
       { property: "og:url", content: "https://criclume.com/" },
       {
         property: "og:image",
@@ -190,47 +201,6 @@ function HomepageRoot() {
   );
 }
 
-function useVisitorRegion() {
-  const [manual, setManual] = useState<Region>();
-  const [automatic, setAutomatic] = useState<Region>();
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(async () => {
-      let saved: Region | undefined;
-      try {
-        saved = readPricingPreference(window.localStorage.getItem(pricingPreferenceKey));
-      } catch {
-        // Pricing remains usable when browser storage is unavailable.
-      }
-      if (!active) return;
-      if (saved) {
-        setManual((current) => current ?? saved);
-        return;
-      }
-      const country = await getVisitorCountry()
-        .then((result) => result.country)
-        .catch(() => null);
-      if (active) setAutomatic(pricingRegionFor(country, browserLocales()));
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-  const setRegion = (region: Region) => {
-    setManual(region);
-    try {
-      window.localStorage.setItem(pricingPreferenceKey, region.code);
-    } catch {
-      // The selection still applies for the current visit.
-    }
-  };
-  return {
-    region: selectedPricingRegion(manual, automatic),
-    setRegion,
-    detected: Boolean(manual || automatic),
-  };
-}
-
 type RegionState = ReturnType<typeof useVisitorRegion>;
 
 function Homepage() {
@@ -254,7 +224,7 @@ function Homepage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col border-x border-border/60 md:max-w-none md:border-x-0">
-        <Header tab={tab} onHome={() => setTab("home")} onChange={setTab} />
+        <Header tab={tab} />
         <main
           id="main-content"
           tabIndex={-1}
@@ -281,31 +251,19 @@ function Homepage() {
             </section>
           </div>
         </main>
-        <SiteFooter onNavigate={setTab} />
-        <BottomNav tab={tab} onChange={setTab} />
+        <SiteFooter />
+        <BottomNav tab={tab} />
       </div>
     </div>
   );
 }
 
-function Header({
-  tab,
-  onHome,
-  onChange,
-}: {
-  tab: TabId;
-  onHome: () => void;
-  onChange: (t: TabId) => void;
-}) {
+function Header({ tab }: { tab: TabId }) {
   const { t } = useI18n();
   return (
     <header className="keep-palette sticky top-0 z-20 border-b border-border/15 bg-white px-5 py-3 shadow-sm backdrop-blur-xl md:px-8 md:py-4 lg:px-12">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
-        <button
-          onClick={onHome}
-          className="flex shrink-0 items-center gap-2.5"
-          aria-label="CricLume"
-        >
+        <a href="/" className="flex shrink-0 items-center gap-2.5" aria-label="CricLume">
           <img
             src={logoAsset.url}
             alt="CricLume"
@@ -313,16 +271,16 @@ function Header({
             width={1600}
             height={600}
           />
-        </button>
+        </a>
 
         {/* Desktop / tablet nav */}
         <nav className="hidden md:flex md:items-center md:gap-1">
           {tabMeta
             .filter((m) => m.id !== "login")
             .map((m) => (
-              <button
+              <a
                 key={m.id}
-                onClick={() => onChange(m.id)}
+                href={publicSectionLinks[m.id]}
                 aria-current={tab === m.id ? "page" : undefined}
                 className={`rounded-full px-2.5 py-2 text-sm font-semibold transition-colors lg:px-4 ${
                   tab === m.id
@@ -331,7 +289,7 @@ function Header({
                 }`}
               >
                 {t.nav[m.key]}
-              </button>
+              </a>
             ))}
           <Link
             to="/live"
@@ -345,13 +303,13 @@ function Header({
             className="theme-toggle-light-chrome ml-1"
             labels={{ toLight: t.nav.themeLight, toDark: t.nav.themeDark }}
           />
-          <button
-            onClick={() => onChange("login")}
+          <a
+            href={publicSectionLinks.login}
             aria-label={t.nav.login}
             className="brand-gradient glow ml-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-bold uppercase tracking-wider text-primary-foreground lg:ml-2 lg:px-5"
           >
             <Play className="size-3.5" /> <span className="hidden lg:inline">{t.nav.login}</span>
-          </button>
+          </a>
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
@@ -532,6 +490,13 @@ function HomeTab({ onNavigate, region }: { onNavigate: (t: TabId) => void; regio
         </section>
       </div>
 
+      <section aria-labelledby="choose-workflow" className="space-y-4">
+        <h2 id="choose-workflow" className="font-display text-2xl font-bold">
+          Choose what you want to do
+        </h2>
+        <ProductPageLinks />
+      </section>
+
       <section aria-labelledby="hero-plans" className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <h2
@@ -695,7 +660,7 @@ function SectionHeader({
   );
 }
 
-function SiteFooter({ onNavigate }: { onNavigate: (t: TabId) => void }) {
+function SiteFooter() {
   const { t } = useI18n();
   return (
     <footer className="keep-palette mt-10 border-t border-border/15 bg-white px-5 pb-28 pt-10 md:mt-16 md:px-8 md:pb-12 lg:px-12">
@@ -716,13 +681,13 @@ function SiteFooter({ onNavigate }: { onNavigate: (t: TabId) => void }) {
             {t.footer.explore}
           </p>
           {tabMeta.map((m) => (
-            <button
+            <a
               key={m.id}
-              onClick={() => onNavigate(m.id)}
+              href={publicSectionLinks[m.id]}
               className="block text-sm text-slate-600 hover:text-slate-900"
             >
               {t.nav[m.key]}
-            </button>
+            </a>
           ))}
         </div>
         <div className="space-y-2">
@@ -1234,7 +1199,7 @@ function GetStarted() {
   );
 }
 
-function BottomNav({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void }) {
+function BottomNav({ tab }: { tab: TabId }) {
   const { t } = useI18n();
   return (
     <nav
@@ -1248,8 +1213,8 @@ function BottomNav({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void
             const active = tab === id;
             return (
               <li key={id}>
-                <button
-                  onClick={() => onChange(id)}
+                <a
+                  href={publicSectionLinks[id]}
                   aria-current={active ? "page" : undefined}
                   className={`flex w-full flex-col items-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-wide transition-colors ${
                     active ? "text-primary" : "text-slate-500 hover:text-slate-900"
@@ -1263,7 +1228,7 @@ function BottomNav({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void
                     <Icon className="size-[18px]" />
                   </span>
                   {t.nav[key]}
-                </button>
+                </a>
               </li>
             );
           })}
