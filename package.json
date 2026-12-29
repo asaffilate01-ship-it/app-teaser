@@ -93,7 +93,7 @@
     "@lovable.dev/vite-tanstack-config": "2.31.0",
     "@playwright/test": "1.65.2",
     "@types/node": "^24.0.0",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
     "@types/tus-js-client": "^1.8.0",
